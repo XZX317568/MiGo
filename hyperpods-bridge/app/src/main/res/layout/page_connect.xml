@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- review-01：保留现有控件与设置键，按用途归组。 -->
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/pageScroll"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true"
+    android:scrollbars="none">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="@dimen/hp_page_margin"
+        android:paddingEnd="@dimen/hp_page_margin"
+        android:paddingTop="@dimen/hp_page_top_padding"
+        android:paddingBottom="@dimen/hp_page_bottom_padding">
+
+        <me.hyperpods.bridge.ui.IosCard
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+            <me.hyperpods.bridge.ui.IosRow
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:hpTitle="@string/paired_airpods_title"
+                app:hpKind="action"
+                app:hpFeature="action:choose_paired_airpods" />
+            <me.hyperpods.bridge.ui.IosRow
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:hpTitle="@string/row_auto_connect"
+                app:hpKind="toggle"
+                app:hpFeature="switch:auto_connect" />
+            <me.hyperpods.bridge.ui.IosRow
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:hpTitle="@string/multi_device_daily_title"
+                app:hpKind="toggle"
+                app:hpFeature="switch:multi_device" />
+        </me.hyperpods.bridge.ui.IosCard>
+
+        <me.hyperpods.bridge.ui.AutomaticReturnView
+            android:id="@+id/automaticReturnPolicy"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <me.hyperpods.bridge.ui.PeerAudioCardView
+            android:id="@+id/peerAudioCard"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/hp_card_gap" />
+
+    </LinearLayout>
+</androidx.core.widget.NestedScrollView>

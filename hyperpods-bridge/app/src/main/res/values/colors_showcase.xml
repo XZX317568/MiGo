@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 彩色图标方块与渐变横幅的色板（深浅两套）；普通文字色仍走 colors.xml 语义名。 -->
+<resources>
+    <color name="hp_tile_blue">#007AFF</color>
+    <color name="hp_tile_green">#34C759</color>
+    <color name="hp_tile_orange">#FF9500</color>
+    <color name="hp_tile_indigo">#5856D6</color>
+    <color name="hp_tile_teal">#30B0C7</color>
+    <color name="hp_support_hero_start">#1677FF</color>
+    <color name="hp_support_hero_end">#6A4CFF</color>
+    <color name="hp_onboarding_progress_track">#D9D9DE</color>
+</resources>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="device_info_unread">未读取</string>
+    <string name="row_find_left">左耳</string>
+    <string name="row_find_right">右耳</string>
+    <string name="row_find_left_sub">在左耳播放提示音</string>
+    <string name="row_find_right_sub">在右耳播放提示音</string>
+    <string name="dlg_find_tone_body">请先取下耳机。仅在已连接且音频路由确认为这副 AirPods 时播放提示音；不会接管其他设备的音频。</string>
+    <string name="btn_find_play">播放</string>
+    <string name="toast_find_unavailable">未确认目标 AirPods 音频路由，未播放</string>
+    <string name="footer_find_pods_hint">请先取下耳机，再选择左耳或右耳。提示音仅通过已确认的 AirPods 路由播放，退出页面、进入后台、断连、路由变化或 30 秒后停止。</string>
+</resources>

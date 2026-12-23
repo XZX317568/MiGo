@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tier_card_label">Detected Device Mode</string>
+    <string name="tier_no_root_title">Basic Mode</string>
+    <string name="tier_root_title">General Enhancement Setup</string>
+    <string name="tier_root_summary">Root access granted. If LSPosed is enabled, restart scoped host apps (or reboot) and refresh.</string>
+    <string name="tier_xiaomi_title">Xiaomi System Enhancements</string>
+    <string name="tier_paused">System enhancements are paused. In-app controls are still available.</string>
+    <string name="tier_verified">Verified: %1$s</string>
+    <string name="tier_separator">", "</string>
+    <string name="tier_settings">Bluetooth settings</string>
+    <string name="tier_widget">official widget</string>
+    <string name="tier_hub">Device Hub</string>
+    <string name="tier_island">Super Island</string>
+    <string name="tier_route">audio routing</string>
+    <string name="tier_vendor">vendor ID</string>
+    <string name="tier_multi">multi-device switching setup</string>
+    <string name="tier_probe_root_missing">Root access not detected. You can still use in-app controls.</string>
+    <string name="tier_no_root_quiet_hint">No enhancements detected yet. In-app controls are available.</string>
+    <string name="tier_probe_root_action">Check Root / Enhancements</string>
+    <string name="tier_reprobe_root_action">Recheck Root</string>
+    <string name="tier_probe_root_checking">Checking Root access…</string>
+    <string name="tier_probe_root_found">Root detected; device mode updated</string>
+
+    <string name="tier_check_xiaomi_ready">Xiaomi / HyperOS detected</string>
+</resources>

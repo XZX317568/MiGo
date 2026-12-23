@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="connection_switch_retry">耳机已切换，请重新点击开关</string>
+    <string name="connection_idle">控制服务待命</string>
+    <string name="connection_checking_selected_model">正在确认所选 AirPods 型号…</string>
+    <string name="connection_pairing_changed">配对已更新，等待确认 AirPods 型号</string>
+    <string name="connection_unsupported_model">不支持此型号：%1$s（仅支持非 Max AirPods）</string>
+    <string name="connection_model_changed">型号信息发生变化，请重新选择 AirPods</string>
+    <string name="connection_handshake_failed">控制握手失败，请重新连接</string>
+    <string name="connection_nearby_request">附近设备请求连接 AirPods</string>
+    <string name="connection_control_standby">控制待命：查看不会切换音频，播放或操作时连接</string>
+    <string name="connection_searching">正在查找 AirPods…</string>
+    <string name="connection_recovering_attempt">控制通道正在恢复（第 %1$d 次）</string>
+    <string name="connection_recovery_stopped">控制通道反复中断，已停止自动重连</string>
+    <string name="connection_stopped">控制服务已停止</string>
+    <string name="connection_automatic_disabled">本机自动连接已关闭；可手动连接控制服务</string>
+    <string name="connection_battery_synced">已连接 · 电量已同步</string>
+    <string name="connection_control_unavailable">蓝牙已连接；控制通道暂不可用，可重新连接控制服务</string>
+    <string name="connection_waiting_bluetooth">控制待命：等待系统连接耳机</string>
+    <string name="connection_no_candidate">未找到已配对 AirPods，可手动选择已配对设备</string>
+    <string name="connection_service_error">连接服务暂时异常</string>
+    <string name="connection_checking_named_model">正在确认 %1$s 型号…</string>
+    <string name="connection_channel_failed">无法建立控制通道</string>
+    <string name="connection_control_timeout">控制连接超时，请重试</string>
+    <string name="connection_control_failed">控制连接失败</string>
+    <string name="connection_channel_ready_checking_model">控制通道已连接，正在确认型号…</string>
+    <string name="connection_model_unconfirmed">未能确认型号，等待控制通道重试</string>
+    <string name="connection_control_ready">已连接，控制就绪</string>
+    <string name="connection_battery_unread">蓝牙已连接；未读到电量，控制通道已待命</string>
+    <string name="connection_control_disconnected">控制通道已断开</string>
+    <string name="connection_error_detail">%1$s：%2$s</string>
+</resources>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="paired_airpods_title">选择已配对 AirPods</string>
+    <string name="paired_airpods_help">这里列出手机配对过的蓝牙设备。同名耳机可按尾号区分。</string>
+    <string name="paired_airpods_read_failed">暂时读不到已配对设备。请刷新列表，或到蓝牙设置检查。</string>
+    <string name="paired_airpods_loading">正在读取已配对设备…</string>
+    <string name="paired_airpods_select">点选耳机后核实型号。暂不支持 AirPods Max。</string>
+    <string name="paired_airpods_empty">还没有配对设备。请先打开蓝牙设置，配对后回来选择耳机。</string>
+    <string name="paired_airpods_unnamed">未命名设备</string>
+    <string name="paired_airpods_refresh">刷新列表</string>
+    <string name="paired_airpods_settings">打开蓝牙设置</string>
+    <string name="paired_airpods_verifying">正在连接并核实型号…</string>
+    <string name="paired_airpods_connected">型号已确认，AirPods 已就绪。</string>
+    <string name="paired_airpods_unconfirmed">未能确认型号，请重新选择设备。</string>
+    <string name="paired_airpods_unsupported">此设备不受支持，仅支持非 Max AirPods。</string>
+    <string name="paired_airpods_invalid">设备地址无效或已取消配对，请刷新列表。</string>
+    <string name="paired_airpods_superseded">连接目标已更改，已取消此前请求。</string>
+</resources>

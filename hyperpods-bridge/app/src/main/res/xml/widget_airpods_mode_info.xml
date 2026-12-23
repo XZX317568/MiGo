@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  严格 1×1（1 列 = 40dp 起）：这是"点一下就切模式"的磁贴，不需要更大。
+  30 分钟周期性重绘：服务被系统杀掉后快照会变旧，靠这次重绘把磁贴翻成「未连接」。
+-->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/widget_mode_description"
+    android:initialLayout="@layout/widget_airpods_mode"
+    android:minWidth="40dp"
+    android:minHeight="40dp"
+    android:minResizeWidth="40dp"
+    android:minResizeHeight="40dp"
+    android:maxResizeWidth="72dp"
+    android:maxResizeHeight="72dp"
+    android:previewLayout="@layout/widget_airpods_mode"
+    android:resizeMode="none"
+    android:targetCellWidth="1"
+    android:targetCellHeight="1"
+    android:updatePeriodMillis="1800000"
+    android:widgetCategory="home_screen" />

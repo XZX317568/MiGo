@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 深色胶囊（电池小组件专用）：对齐小米原生「设备电量」组件 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="#FF1C1C1E" />
+    <corners android:radius="1000dp" />
+</shape>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  充电盒低电量提醒（手机本地设置）。
+  单独一个文件：这条提醒不经过耳机、不属于「设备能力」，文案也只在这一页出现。
+  文案是用户批准的原话，测试逐字钉住，不要改写。
+-->
+<resources>
+    <string name="row_case_low_battery_alert">充电盒低电量提醒</string>
+    <string name="row_case_low_battery_alert_sub">电量不高于 20% 时静默提醒</string>
+    <string name="notification_case_low_battery_title">充电盒电量低</string>
+    <string name="notification_case_low_battery_text">充电盒电量不高于 20%，记得充电。</string>
+</resources>

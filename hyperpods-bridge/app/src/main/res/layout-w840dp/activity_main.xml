@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/appRoot" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="horizontal" android:background="@color/hp_grouped_bg">
+    <ScrollView android:layout_width="280dp" android:layout_height="match_parent" android:fillViewport="true"
+        android:background="@color/hp_sidebar_bg">
+        <LinearLayout android:id="@+id/categorySidebar" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:orientation="vertical" android:padding="16dp" />
+    </ScrollView>
+    <LinearLayout android:layout_width="0dp" android:layout_height="match_parent"
+        android:layout_weight="1" android:orientation="vertical">
+    <FrameLayout
+        android:id="@+id/navBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="@dimen/hp_nav_height">
+
+        <FrameLayout
+            android:id="@+id/btnBack"
+            android:layout_width="@dimen/hp_nav_button"
+            android:layout_height="@dimen/hp_nav_button"
+            android:layout_gravity="start|center_vertical"
+            android:layout_marginStart="@dimen/hp_nav_button_margin"
+            android:background="@drawable/hp_ios_nav_circle"
+            android:elevation="2dp">
+
+            <ImageView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:layout_marginStart="-2dp"
+                android:src="@drawable/hp_ios_chevron_left"
+                android:contentDescription="@string/app_nav_back" />
+        </FrameLayout>
+
+        <TextView
+            android:id="@+id/tvNavTitle"
+            style="@style/HpText.NavTitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:paddingTop="4dp"
+            android:paddingBottom="4dp"
+            android:text="@string/app_device_fallback" />
+
+        <TextView
+            android:id="@+id/btnNavAction"
+            style="@style/HpText.NavAction"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="end|center_vertical"
+            android:visibility="gone"
+            android:minHeight="@dimen/hp_nav_button"
+            android:gravity="center"
+            android:paddingStart="8dp"
+            android:paddingEnd="@dimen/hp_page_margin"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp"
+            android:text="@string/app_nav_reconnect" />
+
+        <View
+            android:id="@+id/navHairline"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/hp_separator_height"
+            android:layout_gravity="bottom"
+            android:alpha="0"
+            android:background="@color/hp_separator" />
+    </FrameLayout>
+
+    <FrameLayout
+        android:id="@+id/pageContainer"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+    </LinearLayout>
+</LinearLayout>

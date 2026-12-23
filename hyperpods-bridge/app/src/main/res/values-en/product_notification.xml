@@ -1,0 +1,7 @@
+<resources>
+    <string name="notification_card_compact_trio">L %1$s · R %2$s · Case %3$s</string>
+    <string name="notification_strength_unknown">Strength</string>
+    <string name="notification_strength_value">Strength %1$d%%</string>
+    <string name="notification_strength_sent">Strength %1$d%% · Sent</string>
+    <string name="notification_strength_description">Adaptive strength %1$d%%. 0 lets in more ambient sound; 100 provides stronger noise cancellation</string>
+</resources>

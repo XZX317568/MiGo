@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/pageScroll" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:fillViewport="true" android:scrollbars="none">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:paddingStart="@dimen/hp_page_margin"
+        android:paddingEnd="@dimen/hp_page_margin" android:paddingTop="@dimen/hp_page_top_padding"
+        android:paddingBottom="@dimen/hp_page_bottom_padding">
+        <TextView style="@style/HpText.SectionFooter" android:text="@string/product_experiments_detail" />
+        <me.hyperpods.bridge.ui.IosCard android:layout_width="match_parent" android:layout_height="wrap_content">
+            <me.hyperpods.bridge.ui.IosRow android:layout_width="match_parent" android:layout_height="wrap_content"
+                app:hpTitle="@string/transparency_title" app:hpSubtitle="@string/transparency_experiment_detail"
+                app:hpKind="nav" app:hpFeature="action:transparency_tuning" />
+            <me.hyperpods.bridge.ui.IosRow android:layout_width="match_parent" android:layout_height="wrap_content"
+                app:hpTitle="@string/head_title" app:hpSubtitle="@string/product_experiments_head"
+                app:hpKind="nav" app:hpPage="head_gestures" />
+        </me.hyperpods.bridge.ui.IosCard>
+        <TextView style="@style/HpText.SectionHeader" android:tag="hp_header" android:text="@string/product_experiments_assistant" />
+        <me.hyperpods.bridge.ui.IosCard android:layout_width="match_parent" android:layout_height="wrap_content">
+            <me.hyperpods.bridge.ui.IosRow android:layout_width="match_parent" android:layout_height="wrap_content"
+                app:hpTitle="@string/enhancement_root_test_action" app:hpSubtitle="@string/enhancement_root_test_detail"
+                app:hpKind="action" app:hpFeature="action:assistant_root_test" />
+        </me.hyperpods.bridge.ui.IosCard>
+        <TextView style="@style/HpText.SectionHeader" android:tag="hp_header" android:text="@string/experimental_health_title" />
+        <me.hyperpods.bridge.ui.IosCard android:layout_width="match_parent" android:layout_height="wrap_content">
+            <me.hyperpods.bridge.ui.IosRow
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:hpTitle="@string/experimental_hrm_title"
+                app:hpSubtitle="@string/experimental_hrm_detail"
+                app:hpKind="toggle"
+                app:hpFeature="toggle:hrm" />
+            <me.hyperpods.bridge.ui.IosRow
+                android:id="@+id/rowHearingAid"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:hpTitle="@string/row_hearing_aid"
+                app:hpSubtitle="@string/row_hearing_aid_sub_off"
+                app:hpKind="nav"
+                app:hpPage="hha" />
+        </me.hyperpods.bridge.ui.IosCard>
+        <TextView style="@style/HpText.SectionFooter" android:text="@string/experimental_health_detail" />
+    </LinearLayout>
+</androidx.core.widget.NestedScrollView>

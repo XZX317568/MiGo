@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="offline_audio_title">Personalize your audio</string>
+    <string name="offline_audio_body">Connect to see available volume, ear detection and microphone settings.</string>
+    <string name="offline_gestures_title">Customize your gestures</string>
+    <string name="offline_gestures_body">Connect to see which press and swipe controls your earbuds support.</string>
+    <string name="offline_timing_title">Set your own pace</string>
+    <string name="offline_timing_body">Connect to see available press speed, hold duration and hearing settings.</string>
+    <string name="offline_calls_title">Take calls on your earbuds</string>
+    <string name="offline_calls_body">Connect to see available call, mute and voice prompt settings.</string>
+    <string name="offline_find_title">Find an earbud by sound</string>
+    <string name="offline_find_body">Take your earbuds out of your ears first. Once connected, choose the left or right earbud to play a sound.</string>
+    <string name="offline_battery_title">Explore charging options</string>
+    <string name="offline_battery_body">Connect to see which charging settings your earbuds support.</string>
+    <string name="offline_device_title">About your earbuds</string>
+    <string name="offline_device_body">Connect to see the model, serial number and firmware version.</string>
+    <string name="offline_version_title">Check your firmware</string>
+    <string name="offline_version_body">Connect to see the firmware version reported by your earbuds.</string>
+    <string name="offline_eq_title">Fine-tune your sound</string>
+    <string name="offline_eq_body">Connect compatible earbuds to adjust bass, mids and treble.</string>
+    <string name="offline_hearing_title">Explore hearing settings</string>
+    <string name="offline_hearing_body">Connect to see which hearing features your earbuds support.</string>
+    <string name="offline_choose_action">Choose action</string>
+</resources>

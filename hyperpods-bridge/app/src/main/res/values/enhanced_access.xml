@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="enhanced_access_intro">App 电量、聆听模式、普通耳机设置、低电提醒、查找、诊断和偏好迁移，以及系统融合与多设备增强均已全部免费开放。</string>
+    <string name="enhanced_access_features">系统融合与多设备增强</string>
+    <string name="enhanced_access_free_controls">电量、聆听模式、EQ、普通手势设置与查找等 App 控制；可用选项随型号和本次耳机回报而定。</string>
+    <string name="enhanced_access_free_connection">配对选择、连接排障、低电提醒、兼容检查、诊断与偏好迁移。</string>
+    <string name="enhanced_access_free_popup">MiGo 自定义开盖卡与原生超级岛均可在系统显示设置中按需开关。</string>
+    <string name="enhanced_setup_title">本机增强配置清单</string>
+    <string name="enhanced_setup_detail">“待确认”表示暂时没有收到最新状态，无需重复配置。</string>
+    <string name="enhanced_setup_access_on">系统增强已开启</string>
+    <string name="enhanced_setup_access_paused">系统增强已暂停</string>
+    <string name="enhanced_setup_paused_detail">设置已保留，蓝牙音频和基础功能仍可用。部分系统功能可能要重启手机后才会停用。</string>
+    <string name="enhanced_setup_ready_count">已确认 %1$d 项可用。各项状态见下方。</string>
+    <string name="enhanced_setup_available">已就绪</string>
+    <string name="enhanced_setup_unconfirmed">待确认</string>
+    <string name="enhanced_setup_paused">已暂停</string>
+    <string name="enhanced_setup_pending">待配置</string>
+    <string name="enhanced_setup_unsupported">暂不可用</string>
+    <string name="enhanced_setup_verify">按需配置</string>
+    <string name="enhanced_setup_bluetooth">系统蓝牙详情</string>
+    <string name="enhanced_setup_bluetooth_detail">在系统耳机页查看电量、调整聆听模式。</string>
+    <string name="enhanced_setup_hub">融合设备卡</string>
+    <string name="enhanced_setup_hub_detail">在小米融合设备中心快速控制耳机。</string>
+    <string name="enhanced_setup_island">原生超级岛</string>
+    <string name="enhanced_setup_island_detail">通过系统入口查看连接与跨设备状态。</string>
+    <string name="enhanced_setup_widget">官方电池组件</string>
+    <string name="enhanced_setup_widget_detail">让耳机电量显示在小米官方 2×2 电池组件中。</string>
+    <string name="enhanced_setup_multi">与苹果设备共用</string>
+    <string name="enhanced_setup_multi_detail">看清声音归属，手动切回这台手机。</string>
+    <string name="enhanced_setup_open_bluetooth">打开蓝牙设置</string>
+    <string name="enhanced_setup_open_guide">查看配置步骤</string>
+    <string name="enhanced_setup_hub_step_badge">配置引导 · 共 3 步</string>
+    <string name="enhanced_setup_open_repair">去检查修复</string>
+    <string name="enhanced_setup_close">知道了</string>
+    <string name="enhanced_setup_hub_steps">1. 在 LSPosed 中打开 MiGo，启用模块并勾选推荐作用域。\n\n2. 连接 AirPods 后打开小米融合设备中心，选择耳机。\n\n3. 看不到卡片时，先运行“检测与修复”。若刚升级模块后仍无卡片，先结束通话并暂停播放，再重启手机，随后重新打开融合设备中心。</string>
+    <string name="enhanced_setup_open_island">配置超级岛</string>
+    <string name="enhanced_setup_open_widget">查看组件配置</string>
+    <string name="enhanced_setup_open_connect">配置多设备策略</string>
+    <string name="enhanced_setup_check">兼容检查</string>
+    <string name="enhanced_setup_technical">技术详情</string>
+    <string name="enhanced_setup_technical_close">收起技术详情</string>
+    <string name="enhanced_setup_technical_intro">以下为最近的系统组件检测信息。系统、模块或相关应用升级后需要重新确认。</string>
+    <string name="enhanced_setup_technical_item">%1$s\n%2$s · %3$s</string>
+    <string name="enhanced_setup_host_unknown">尚未读到组件版本</string>
+    <string name="enhanced_setup_no_host">系统显示与蓝牙能力</string>
+    <string name="enhanced_setup_open_failed">无法打开这个入口，请使用兼容检查查看下一步。</string>
+</resources>

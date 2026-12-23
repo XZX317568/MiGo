@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="transparency_title">通透调音 · 实验</string>
+    <string name="transparency_experiment_detail">环境声、左右平衡与音色。手动开启，首批适配 AirPods Pro 2（A3049）。</string>
+    <string name="transparency_intro">调节通透模式下的环境声。手动开启，首批适配 AirPods Pro 2（A3049）。</string>
+    <string name="transparency_back">返回</string>
+    <string name="transparency_read">开启本次实验并读取</string>
+    <string name="transparency_retry">重新检查并读取</string>
+    <string name="transparency_refresh">重新读取耳机设置</string>
+    <string name="transparency_stop">关闭本次实验连接</string>
+    <string name="transparency_enabled">应用通透调音</string>
+    <string name="transparency_shared">设置保存在耳机上，与苹果设备共用。离开此页会关闭实验连接，已写入的设置会保留。</string>
+    <string name="transparency_gain_group">环境声与平衡</string>
+    <string name="transparency_amplification">环境声放大</string>
+    <string name="transparency_amplification_hint">向右增加环境声，保留当前左右平衡。</string>
+    <string name="transparency_balance">左右平衡</string>
+    <string name="transparency_balance_hint">负值偏左，正值偏右，0 为居中。</string>
+    <string name="transparency_gain_limit">可调范围随另一项设置变化，避免任何一侧超出范围。</string>
+    <string name="transparency_left">左耳</string>
+    <string name="transparency_right">右耳</string>
+    <string name="transparency_tone">音色</string>
+    <string name="transparency_tone_hint">向左更浑厚，向右更明亮。</string>
+    <string name="transparency_noise">环境噪声抑制</string>
+    <string name="transparency_noise_hint">向右增强抑制。</string>
+    <string name="transparency_conversation">对话增强</string>
+    <string name="transparency_apply">应用此项</string>
+    <string name="transparency_apply_control">应用%1$s</string>
+    <string name="transparency_ear_control">%1$s · %2$s</string>
+    <string name="transparency_value">%1$s：%2$d</string>
+    <string name="transparency_off">尚未开启 · 不会自动修改耳机设置</string>
+    <string name="transparency_unavailable">当前无法开启实验连接</string>
+    <string name="transparency_reading">正在读取完整设置…</string>
+    <string name="transparency_ready">已读取耳机当前设置</string>
+    <string name="transparency_writing">正在重新读取并修改此项…</string>
+    <string name="transparency_verifying">耳机已受理，正在核对回读…</string>
+    <string name="transparency_confirmed">已通过耳机回读确认</string>
+    <string name="transparency_not_applied">目标值未确认，已显示耳机当前设置</string>
+    <string name="transparency_accepted_unconfirmed">耳机已受理，但未能确认结果；请重新读取</string>
+    <string name="transparency_error">实验连接已关闭</string>
+    <string name="transparency_reason_session">耳机或会话已变化。重新连接目标耳机后再读取。</string>
+    <string name="transparency_reason_unavailable">需要当前耳机已建立完整控制连接并受本机系统支持。返回首页查看连接与兼容性。</string>
+    <string name="transparency_reason_connection">未能建立或保持调音连接。确认耳机已连接后重试。</string>
+    <string name="transparency_reason_timeout">耳机未在规定时间内响应。可以手动重试。</string>
+    <string name="transparency_reason_value">设置格式或可调范围已变化。重新读取后再调整。</string>
+    <string name="transparency_reason_rejected">耳机拒绝了请求。重新读取后再试。</string>
+</resources>

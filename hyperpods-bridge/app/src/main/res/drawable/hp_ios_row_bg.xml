@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 行的按下反馈：Apple 是"整行变灰"，不是 Android 的波纹，所以用 selector 而不是 ripple。 -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_pressed="true" android:drawable="@color/hp_press_highlight" />
+    <item android:state_focused="true" android:drawable="@color/hp_press_highlight" />
+    <item android:drawable="@android:color/transparent" />
+</selector>

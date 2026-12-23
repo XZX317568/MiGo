@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="battery_home_missing">No reading yet</string>
+    <string name="ble_observation_idle">Earbud battery</string>
+    <string name="ble_observation_scanning">Reading battery…</string>
+    <string name="ble_observation_reading">Battery estimate updated</string>
+    <string name="ble_observation_unowned">Confirm your earbuds</string>
+    <string name="ble_observation_none">Open the case</string>
+    <string name="ble_observation_permission">Read battery levels</string>
+    <string name="ble_observation_bluetooth">Turn on Bluetooth first</string>
+    <string name="ble_observation_location">Turn on Location first</string>
+    <string name="ble_observation_unsupported">Nearby scan is unavailable</string>
+    <string name="ble_observation_pair">Pair and select your AirPods first</string>
+    <string name="ble_observation_failed">Scan failed</string>
+    <string name="ble_observation_wait">Try again shortly</string>
+    <string name="ble_observation_cancelled">Scan stopped</string>
+    <string name="ble_observation_refresh">Refresh battery</string>
+    <string name="ble_observation_refresh_description">Refresh nearby earbud battery levels</string>
+    <string name="ble_observation_stop">Stop</string>
+    <string name="ble_observation_grant">Allow scanning</string>
+    <string name="ble_observation_settings">Open settings</string>
+    <string name="ble_battery_approximate">Broadcast estimate · %1$d seconds ago</string>
+    <string name="ble_battery_percent">About %1$d%%</string>
+    <string name="battery_reading_age">Earphone report · %1$d seconds ago</string>
+</resources>

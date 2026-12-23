@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Auto Backup (< API 31) rules.
+  allowBackup=false since stage 4 (2026-10-26): earbud MAC / IRK / activation state should never
+  reach a cloud backup. These rules stay as a second line of defense — if a ROM ignores the flag
+  or a future edit flips it back, the paired identity key (IRK, a long-term Bluetooth secret)
+  still stays excluded. SharedPreferences are addressed by file name inside the sharedpref domain.
+-->
+<full-backup-content>
+    <exclude domain="sharedpref" path="hyperpods_lid_identity.xml" />
+</full-backup-content>

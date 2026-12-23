@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mode_change_unconfirmed">耳机未确认切换，已显示当前模式</string>
+    <string name="mode_change_send_failed">模式切换未发送，请稍后再试</string>
+</resources>

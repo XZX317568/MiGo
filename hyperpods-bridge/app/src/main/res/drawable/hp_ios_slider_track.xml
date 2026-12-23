@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- UISlider 轨道：4 高、圆角 2；已选部分走强调色（AppCompat SeekBar 认 background/progress 两个 id）。 -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@android:id/background">
+        <shape android:shape="rectangle">
+            <size android:height="@dimen/hp_slider_track" />
+            <corners android:radius="2dp" />
+            <solid android:color="@color/hp_slider_track_bg" />
+        </shape>
+    </item>
+    <item android:id="@android:id/progress">
+        <clip>
+            <shape android:shape="rectangle">
+                <size android:height="@dimen/hp_slider_track" />
+                <corners android:radius="2dp" />
+                <solid android:color="@color/hp_slider_track_fill" />
+            </shape>
+        </clip>
+    </item>
+</layer-list>

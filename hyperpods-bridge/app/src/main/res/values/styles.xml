@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  文字样式表。字号/字重按 Apple HIG；颜色走语义色（浅深色各自在 values/values-night 里）。
+  ⚠ 页面里不要写 android:textSize/android:textColor —— 一律用这里的样式，改版才改得动。
+-->
+<resources>
+
+    <style name="HpText">
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:textColor">@color/hp_label</item>
+    </style>
+
+    <!-- 20 / Medium（设备名；Apple 用的是 SF 的 semibold，Android 上最接近的是 sans-serif-medium） -->
+    <style name="HpText.Title3">
+        <item name="android:textSize">@dimen/hp_text_title3</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:letterSpacing">-0.01</item>
+    </style>
+
+    <!-- 17 / Semibold（导航栏标题，居中） -->
+    <style name="HpText.NavTitle">
+        <item name="android:textSize">@dimen/hp_text_nav</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+    </style>
+
+    <!-- 17 / Regular，强调色：导航栏返回按钮旁边那个「上一页标题」（Apple 一直是这样） -->
+    <style name="HpText.NavBack">
+        <item name="android:textSize">@dimen/hp_text_nav</item>
+        <item name="android:textColor">@color/hp_nav_tint</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:maxWidth">140dp</item>
+    </style>
+
+    <!-- 17 / Regular，强调色：导航栏右侧动作（「名称」页的「完成」） -->
+    <style name="HpText.NavAction">
+        <item name="android:textSize">@dimen/hp_text_nav</item>
+        <item name="android:textColor">@color/hp_nav_tint</item>
+    </style>
+
+    <!-- 分组脚注：13 / 次要色，与行标题左对齐（Apple 在每个分组下面给解释的那一行灰字） -->
+    <style name="HpText.SectionFooter">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textSize">@dimen/hp_text_footnote</item>
+        <item name="android:textColor">@color/hp_label2</item>
+        <item name="android:paddingStart">@dimen/hp_footer_h_padding</item>
+        <item name="android:paddingEnd">@dimen/hp_footer_h_padding</item>
+        <item name="android:paddingTop">@dimen/hp_footer_top_gap</item>
+        <item name="android:paddingBottom">@dimen/hp_footer_bottom_gap</item>
+    </style>
+
+    <!-- 17 / Regular（行标题、正文） -->
+    <style name="HpText.Body">
+        <item name="android:textSize">@dimen/hp_text_body</item>
+    </style>
+
+    <!-- 17 / Regular 次要色（行的当前值、说明） -->
+    <style name="HpText.Body.Secondary">
+        <item name="android:textColor">@color/hp_label2</item>
+    </style>
+
+    <!-- 17 / Regular 强调色（可点动作行） -->
+    <style name="HpText.Body.Tint">
+        <item name="android:textColor">@color/hp_action_text</item>
+    </style>
+
+    <style name="HpDialogAction" parent="Widget.MaterialComponents.Button.TextButton.Dialog">
+        <item name="android:textColor">@color/hp_action_text</item>
+    </style>
+
+    <style name="HpText.Body.Error">
+        <item name="android:textColor">?attr/colorError</item>
+    </style>
+
+    <!-- 15 / Regular（滑杆当前值） -->
+    <style name="HpText.Subheadline">
+        <item name="android:textSize">@dimen/hp_text_subheadline</item>
+        <item name="android:textColor">@color/hp_label2</item>
+    </style>
+
+    <!-- 13 / Regular 次要色（行副标题、说明） -->
+    <style name="HpText.Footnote">
+        <item name="android:textSize">@dimen/hp_text_footnote</item>
+        <item name="android:textColor">@color/hp_label2</item>
+    </style>
+
+    <!-- 13sp readable supporting labels. -->
+    <style name="HpText.Caption">
+        <item name="android:textSize">@dimen/hp_text_caption</item>
+        <item name="android:textColor">@color/hp_label2</item>
+    </style>
+
+    <!-- 分区表头：13 / Regular 次要色，与行标题左对齐 -->
+    <style name="HpText.SectionHeader">
+        <item name="android:textSize">@dimen/hp_text_section_header</item>
+        <item name="android:textColor">@color/hp_label2</item>
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:paddingStart">@dimen/hp_row_h_padding</item>
+        <item name="android:paddingEnd">@dimen/hp_row_h_padding</item>
+        <item name="android:paddingTop">@dimen/hp_header_top_gap</item>
+        <item name="android:paddingBottom">@dimen/hp_header_bottom_gap</item>
+    </style>
+
+    <!-- 头图两耳电量的 L / R 圆徽章（背景 = drawable/hp_hero_badge 的 systemGray 实心圆）。
+         字色故意用**页面底色** hp_grouped_bg：官方那枚徽章的字是"挖空"出来的（深色页面上看到的就是黑字），
+         这样浅色/深色两种模式都自动和官方一致，不需要再配一套色。 -->
+    <style name="HpText.HeroBadge">
+        <item name="android:textSize">@dimen/hp_hero_badge_text</item>
+        <item name="android:textColor">@color/hp_grouped_bg</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:gravity">center</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+
+    <!-- 滑杆：轨道 4 高、旋钮 28，两端各留半个旋钮的余量（AbsSeekBar 自己按 thumb 宽度算内缩） -->
+    <style name="HpSeekBar" parent="Widget.AppCompat.SeekBar">
+        <item name="android:progressDrawable">@drawable/hp_ios_slider_track</item>
+        <item name="android:thumb">@drawable/hp_ios_slider_thumb</item>
+        <item name="android:maxHeight">@dimen/hp_slider_track</item>
+        <item name="android:minHeight">@dimen/hp_slider_track</item>
+        <item name="android:splitTrack">false</item>
+        <item name="android:focusable">true</item>
+    </style>
+    <style name="HpText.Battery" parent="HpText.Footnote">
+        <item name="android:scrollHorizontally">false</item>
+        <item name="android:textColor">@color/hp_label2</item>
+    </style>
+
+    <style name="HpFloatingBottomSheet" parent="Widget.Design.BottomSheet.Modal">
+        <item name="android:background">@android:color/transparent</item>
+        <item name="backgroundTint">@android:color/transparent</item>
+        <item name="android:elevation">0dp</item>
+        <item name="elevation">0dp</item>
+    </style>
+
+    <style name="HpFloatingBottomSheetDialog" parent="Theme.MaterialComponents.DayNight.BottomSheetDialog">
+        <item name="bottomSheetStyle">@style/HpFloatingBottomSheet</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:background">@android:color/transparent</item>
+        <item name="android:colorBackground">@android:color/transparent</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:enforceNavigationBarContrast">false</item>
+    </style>
+</resources>

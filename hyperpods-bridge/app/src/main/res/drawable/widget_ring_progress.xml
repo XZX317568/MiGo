@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 进度环：深灰底 + #3DDC5B 绿弧（对齐小米原生设备电量组件）。
+     2026-10-22：底色由浅改深，环加粗到 9dp（42dp 直径：innerRadiusRatio=1.75 / thicknessRatio=2.33）。 -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@android:id/background">
+        <shape
+            android:innerRadiusRatio="1.75"
+            android:shape="ring"
+            android:thicknessRatio="2.33"
+            android:useLevel="false">
+            <solid android:color="#FF3A3A3C" />
+        </shape>
+    </item>
+    <item android:id="@android:id/secondaryProgress">
+        <shape
+            android:innerRadiusRatio="1.75"
+            android:shape="ring"
+            android:thicknessRatio="2.33"
+            android:useLevel="false">
+            <solid android:color="#00000000" />
+        </shape>
+    </item>
+    <item android:id="@android:id/progress">
+        <rotate
+            android:fromDegrees="-90"
+            android:pivotX="50%"
+            android:pivotY="50%"
+            android:toDegrees="-90">
+            <shape
+                android:innerRadiusRatio="1.75"
+                android:shape="ring"
+                android:thicknessRatio="2.33"
+                android:useLevel="true">
+                <solid android:color="#FF3DDC5B" />
+            </shape>
+        </rotate>
+    </item>
+</layer-list>

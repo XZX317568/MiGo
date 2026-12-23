@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="hp_support_page_bg">@color/hp_grouped_bg</color>
+    <color name="hp_support_page_surface">@color/hp_card_bg</color>
+    <color name="hp_support_page_secondary">#68686E</color>
+    <color name="hp_support_page_secondary_pressed">#5E5E64</color>
+    <color name="hp_support_page_channel_track">#EDEDF0</color>
+    <color name="hp_support_page_channel_selected_bg">#FFFFFF</color>
+
+    <dimen name="hp_support_page_margin">16dp</dimen>
+    <dimen name="hp_support_page_top">12dp</dimen>
+    <dimen name="hp_support_page_bottom">32dp</dimen>
+    <dimen name="hp_support_page_card_radius">24dp</dimen>
+    <dimen name="hp_support_page_card_inset">20dp</dimen>
+    <dimen name="hp_support_page_action_height">52dp</dimen>
+    <dimen name="hp_support_page_disclosure_height">48dp</dimen>
+    <dimen name="hp_support_page_channel_height">64dp</dimen>
+    <dimen name="hp_support_page_channel_radius">12dp</dimen>
+    <dimen name="hp_support_page_channel_stack_width">328dp</dimen>
+    <dimen name="hp_support_page_chevron_box">20dp</dimen>
+    <dimen name="hp_support_page_cta_radius">18dp</dimen>
+    <dimen name="hp_support_hero_radius">18dp</dimen>
+    <dimen name="hp_support_hero_padding">20dp</dimen>
+    <dimen name="hp_support_hero_tile">44dp</dimen>
+    <dimen name="hp_support_feature_tile">30dp</dimen>
+    <dimen name="hp_support_page_gap_small">4dp</dimen>
+    <dimen name="hp_support_page_gap_label">8dp</dimen>
+    <dimen name="hp_support_page_gap_action">12dp</dimen>
+    <dimen name="hp_support_page_gap_content">16dp</dimen>
+    <dimen name="hp_support_page_gap_section">20dp</dimen>
+    <dimen name="hp_support_page_gap_card">24dp</dimen>
+
+    <style name="HpText.SupportTitle" parent="HpText.Title3">
+        <item name="android:textSize">32sp</item>
+        <item name="android:letterSpacing">-0.025</item>
+    </style>
+    <style name="HpText.SupportCardTitle" parent="HpText.Title3" />
+    <style name="HpText.SupportBody" parent="HpText.Body">
+        <item name="android:fontFamily">sans-serif-medium</item>
+    </style>
+    <style name="HpText.SupportDetail" parent="HpText.Subheadline">
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textColor">@color/hp_support_secondary_text</item>
+    </style>
+    <style name="HpText.SupportFootnote" parent="HpText.Footnote">
+        <item name="android:textColor">@color/hp_support_secondary_text</item>
+    </style>
+    <style name="HpText.SupportChannel" parent="HpText.SupportBody">
+        <item name="android:lineSpacingExtra">4dp</item>
+    </style>
+</resources>

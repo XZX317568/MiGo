@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="hp_tile_blue">#0A84FF</color>
+    <color name="hp_tile_green">#30D158</color>
+    <color name="hp_tile_orange">#FF9F0A</color>
+    <color name="hp_tile_indigo">#5E5CE6</color>
+    <color name="hp_tile_teal">#40C8E0</color>
+    <color name="hp_support_hero_start">#0B5CD6</color>
+    <color name="hp_support_hero_end">#4A36C9</color>
+    <color name="hp_onboarding_progress_track">#3A3A3C</color>
+</resources>

@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- review-01：保留现有控件与设置键，按用途归组。 -->
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/pageScroll"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true"
+    android:scrollbars="none">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="@dimen/hp_page_margin"
+        android:paddingEnd="@dimen/hp_page_margin"
+        android:paddingTop="@dimen/hp_page_top_padding"
+        android:paddingBottom="@dimen/hp_page_bottom_padding">
+
+        <me.hyperpods.bridge.ui.IosCard
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+            <me.hyperpods.bridge.ui.IosRow
+                android:id="@+id/rowName"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:hpTitle="@string/row_name"
+                app:hpKind="nav"
+                app:hpDialog="rename"
+                app:hpValue="@string/app_device_fallback" />
+        </me.hyperpods.bridge.ui.IosCard>
+        <me.hyperpods.bridge.ui.IosCard
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/hp_card_gap">
+            <me.hyperpods.bridge.ui.IosRow
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:hpTitle="@string/row_about_name"
+                app:hpKind="info"
+                app:hpFeature="info:about_name"
+                app:hpValue="@string/app_battery_unknown" />
+            <me.hyperpods.bridge.ui.IosRow
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:hpTitle="@string/row_about_model"
+                app:hpKind="info"
+                app:hpFeature="info:about_model"
+                app:hpValue="@string/app_battery_unknown" />
+            <me.hyperpods.bridge.ui.IosRow
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:hpTitle="@string/row_about_serial"
+                app:hpKind="info"
+                app:hpFeature="info:about_serial"
+                app:hpValue="@string/app_battery_unknown" />
+            
+            <me.hyperpods.bridge.ui.IosRow
+                android:id="@+id/rowVersion"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:hpTitle="@string/row_version"
+                app:hpKind="nav"
+                app:hpPage="version"
+                app:hpValue="@string/app_battery_unknown" />
+        </me.hyperpods.bridge.ui.IosCard>
+    </LinearLayout>
+</androidx.core.widget.NestedScrollView>

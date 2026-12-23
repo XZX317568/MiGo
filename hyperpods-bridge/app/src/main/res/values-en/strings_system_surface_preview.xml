@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="native_battery_preview_title">System battery widget</string>
+    <string name="native_battery_preview_entry">See the official system Batteries 2×2 widget</string>
+    <string name="native_battery_preview_headline">A glance.\nAll your batteries.</string>
+    <string name="native_battery_preview_intro">Bring separate AirPods battery levels to the official system Batteries widget.</string>
+    <string name="native_battery_preview_caption">Official Batteries 2×2 · Static layout illustration</string>
+    <string name="native_battery_preview_description" formatted="false">Static, non-interactive illustration of the official system Batteries 2×2 widget. Four green battery rings: left earbud 86% and right earbud 84% on top, case 72% and phone 68% below. All readings are examples, not current device data.</string>
+    <string name="native_battery_preview_detail">Left earbud, right earbud, case and phone, shown separately. Native battery rings, without opening the app.</string>
+    <string name="native_battery_preview_compatibility">Requires the official system Batteries 2×2 widget and an enabled module. Real watches and controllers take priority in their existing slots; visible items depend on devices and valid readings. After a system update, check the official widget in Diagnostics &amp; repair.</string>
+</resources>

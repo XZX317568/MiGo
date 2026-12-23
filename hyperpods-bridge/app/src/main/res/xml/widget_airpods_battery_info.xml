@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  30 分钟重绘一次：服务被系统杀掉后不会再写快照，靠这次周期性重绘让 WidgetPresentation
+  的陈旧判定把旧电量翻成空环（updatePeriodMillis="0" 会让那个判定永远跑不到）。
+
+  严格 2×1：
+  Android 经验公式 minWidth ≈ 70*n - 30
+  2 列 = 110dp；3 列 = 180dp
+  之前 170dp 会被算成 3 列。
+-->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/widget_battery_description"
+    android:initialLayout="@layout/widget_airpods_battery"
+    android:minWidth="110dp"
+    android:minHeight="56dp"
+    android:minResizeWidth="110dp"
+    android:minResizeHeight="56dp"
+    android:maxResizeWidth="110dp"
+    android:maxResizeHeight="56dp"
+    android:previewImage="@drawable/widget_preview_battery"
+    android:previewLayout="@layout/widget_airpods_battery"
+    android:resizeMode="none"
+    android:targetCellWidth="2"
+    android:targetCellHeight="1"
+    android:updatePeriodMillis="1800000"
+    android:widgetCategory="home_screen" />

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/pageScroll"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true"
+    android:scrollbars="none">
+    <me.hyperpods.bridge.ui.HeadGestureSettingsView
+        android:id="@+id/headGestureSettings"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingStart="@dimen/hp_page_margin"
+        android:paddingEnd="@dimen/hp_page_margin"
+        android:paddingTop="@dimen/hp_page_top_padding"
+        android:paddingBottom="@dimen/hp_page_bottom_padding" />
+</androidx.core.widget.NestedScrollView>

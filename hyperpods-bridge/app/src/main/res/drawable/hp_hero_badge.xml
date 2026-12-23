@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  头图上「L / R」那枚圆徽章（官方 iPad 截图 ipad-01-home-top.jpg：直径 ≈17px ÷ 1.4389 px/pt ≈ 12pt 的
+  systemGray 实心圆，字母是"挖空"的 —— 圆铺 systemGray，字母取页面底色）。
+  这里只画圆，字母与字色在 styles.xml 的 HpText.HeroBadge（字色 = @color/hp_grouped_bg）。
+-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="oval">
+    <solid android:color="@color/hp_gray" />
+</shape>

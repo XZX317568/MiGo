@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="public_preview_bluetooth_description" formatted="false">Static Bluetooth control illustration, not interactive. AirPods Pro 2 with sample battery levels: left 86%, right 84%, case 72%. Transparency is selected above. Below, Adaptive expands into a strength slider at 65%. 0 means more ambient sound; 100 means more noise control.</string>
+    <string name="public_preview_adaptive_strength" formatted="false">Adaptive · 65%</string>
+    <string name="public_preview_phone">Phone</string>
+    <string name="public_preview_battery_samples">Layout illustration · All readings are samples</string>
+</resources>

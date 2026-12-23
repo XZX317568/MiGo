@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bt_preview_entry">See it ›</string>
+    <string name="bt_preview_entry_description">View the system Bluetooth details picture</string>
+    <string name="bt_preview_title">Bluetooth preview</string>
+    <string name="bt_preview_headline">Mode and strength.\nOne place.</string>
+    <string name="bt_preview_intro">Select Adaptive. Its icon expands into a strength slider.</string>
+    <string name="bt_preview_picture_description" formatted="false">Static before-and-after picture of system Bluetooth details: AirPods Pro 2 with sample battery levels of 86% left, 84% right and 72% case. Above, Transparency is selected and four mode icons sit side by side. Below, Adaptive is selected. Off is hidden and the Adaptive icon expands in place into a pill-shaped strength slider at a sample strength of 65%, with a white icon thumb and visible dots at both ends. Transparency and Noise Cancellation sit beside it. Only Sound and Playback and Controls and Gestures appear below. The picture is not interactive.</string>
+    <string name="bt_preview_slider_description" formatted="false">Static Adaptive mode detail: its icon expands in place into a strength slider, with a white icon thumb at a sample strength of 65% and dots at both ends. Transparency and Noise Cancellation sit beside it. The picture is not interactive.</string>
+    <string name="bt_preview_before">01 · Choose a listening mode</string>
+    <string name="bt_preview_after">02 · Adaptive expands in place</string>
+    <string name="bt_preview_demo">Illustrative preview · Sample battery levels</string>
+    <string name="bt_preview_compatibility">Available options depend on the model and system version. Enable the module in LSPosed for system enhancements.</string>
+    <string name="bt_preview_support_action">Support MiGo</string>
+</resources>

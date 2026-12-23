@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      System AirPods control page lives in Settings (MiuiHeadsetFragment),
+      not on the generic Bluetooth connection page.
+      2026-10-22 secbatt2：重新加回 com.miui.securitycenter ——
+      手机管家「设备电量」原生小组件靠它改写 Cursor 才能显示 AirPods。
+      漏勾这个作用域用户侧表现是"小组件里没有耳机"，且没有任何报错。
+      模块已经启用过时，LSPosed 不会因为 scope.list 多了一行就自动勾上，要在作用域里手动勾手机管家。
+    -->
+    <string-array name="xposed_scope">
+        <item>com.miui.voiceassist</item>
+        <item>com.tencent.mm</item>
+        <item>com.tencent.mobileqq</item>
+        <item>com.android.mms</item>
+        <item>com.android.settings</item>
+        <item>com.android.bluetooth</item>
+        <item>com.xiaomi.bluetooth</item>
+        <!-- 2026-10-18：融合设备中心（小米互联）。用于在耳机页里追加「快捷设置」入口。 -->
+        <item>com.milink.service</item>
+        <!-- 2026-10-22：手机管家「设备电量」原生小组件（Cursor 改写 + 签名级接收器）。 -->
+        <item>com.miui.securitycenter</item>
+    </string-array>
+</resources>

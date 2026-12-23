@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="native_battery_preview_title">官方电池小组件</string>
+    <string name="native_battery_preview_entry">查看系统官方「电池」2×2 小组件效果</string>
+    <string name="native_battery_preview_headline">抬眼之间，\n电量尽收眼底。</string>
+    <string name="native_battery_preview_intro">让 AirPods 的分体电量，出现在系统官方「电池」小组件里。</string>
+    <string name="native_battery_preview_caption">官方「电池」2×2 · 静态布局示意</string>
+    <string name="native_battery_preview_description" formatted="false">系统官方电池2×2小组件的静态布局示意，不可操作。四个绿色电量环，上排左耳86%、右耳84%，下排充电盒72%、手机68%。均为示例电量，不是当前设备读数。</string>
+    <string name="native_battery_preview_detail">左右耳、充电盒与手机，分开显示。保留系统原生电量环，不用再打开 App 查看。</string>
+    <string name="native_battery_preview_compatibility">需系统提供官方「电池」2×2 小组件，并启用模块。手表、手柄等真实设备优先占用原有槽位；显示项随设备与有效读数而定。系统更新后，可在「检测与修复」中检查官方组件适配。</string>
+</resources>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="hp_offline_art_height">128dp</dimen>
+    <dimen name="hp_offline_action_width">144dp</dimen>
+    <dimen name="hp_offline_text_width">320dp</dimen>
+</resources>

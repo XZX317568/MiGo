@@ -1,0 +1,54 @@
+<Widget>
+  <!-- Synthetic input for binder, patch anchor and slot tests. -->
+  <VariableBinders>
+    <ContentProviderBinder name="getDeviceBattery" uri="test:getWearableAndHeadSetData">
+      <Variable name="airpodDeviceLevel" column="headsetBattery" />
+      <Variable name="gamepadDeviceLevel" column="gamingControllerBattery" />
+      <Variable name="wearableDeviceLevel" column="wearableBattery" />
+      <Variable name="wearableDeviceType" column="wearableType" />
+      <Trigger><FunctionCommand target="setDevicesInfo" /></Trigger>
+    </ContentProviderBinder>
+  </VariableBinders>
+  <Function name="setDevicesInfo">
+    <VariableCommand name="device_arr_cur_index" expression="0" />
+    <IfCommand ifCondition="#airpodDeviceLevel}0"><Consequent>
+      <VariableCommand name="device_type" type="number[]" index="#device_arr_cur_index" expression="3" />
+      <VariableCommand name="device_battery_level" index="#device_arr_cur_index" expression="#airpodDeviceLevel" />
+      <VariableCommand name="device_arr_cur_index" expression="#device_arr_cur_index+1" />
+    </Consequent></IfCommand>
+    <IfCommand ifCondition="#handleStatus"><Consequent>
+      <VariableCommand name="device_type" type="number[]" index="#device_arr_cur_index" expression="4" />
+      <VariableCommand name="device_battery_level" index="#device_arr_cur_index" expression="#handleDeviceLevel" />
+      <VariableCommand name="device_arr_cur_index" expression="#device_arr_cur_index+1" />
+    </Consequent></IfCommand>
+    <IfCommand ifCondition="#gamepadDeviceLevel}0"><Consequent>
+      <VariableCommand name="device_type" type="number[]" index="#device_arr_cur_index" expression="5" />
+      <VariableCommand name="device_battery_level" index="#device_arr_cur_index" expression="#gamepadDeviceLevel" />
+      <VariableCommand name="device_arr_cur_index" expression="#device_arr_cur_index+1" />
+    </Consequent></IfCommand>
+    <IfCommand ifCondition="!strIsEmpty(@wearableDeviceLevel)"><Consequent>
+      <VariableCommand name="device_type" type="number[]" index="#device_arr_cur_index" expression="1" />
+      <VariableCommand name="device_battery_level" index="#device_arr_cur_index" expression="@wearableDeviceLevel" />
+      <VariableCommand name="device_arr_cur_index" expression="#device_arr_cur_index+1" />
+    </Consequent></IfCommand>
+    <VariableCommand name="isShowMultiple" expression="#device_arr_cur_index}0" />
+    <IfCommand ifCondition="#device_arr_cur_index{4"><Consequent>
+      <VariableCommand name="device_type" type="number[]" index="#device_arr_cur_index" expression="ifelse(#isShowMultiple==1,0,-1)" />
+      <VariableCommand name="device_battery_level" index="#device_arr_cur_index" expression="ifelse(#isShowMultiple==1,#batteryLevel,0)" />
+      <VariableCommand name="device_arr_cur_index" expression="#device_arr_cur_index+1" />
+    </Consequent></IfCommand>
+    <LoopCommand count="4" loopCondition="#device_arr_cur_index{4">
+      <VariableCommand name="device_type" type="number[]" index="#device_arr_cur_index" expression="-1" />
+      <VariableCommand name="device_battery_level" index="#device_arr_cur_index" expression="0" />
+      <VariableCommand name="device_arr_cur_index" expression="#device_arr_cur_index+1" />
+    </LoopCommand>
+  </Function>
+  <Image name="device_icon_0" srcExp="@deviceIcon_multi" srcid="int(#device_type[0])"></Image>
+  <Image name="chargeStatus_icon_multi_0" visibility="#chargeIcon_visibility**#is_phone_0"><Animation /></Image>
+  <Image name="device_icon_1" srcExp="@deviceIcon_multi" srcid="int(#device_type[1])"></Image>
+  <Image name="chargeStatus_icon_multi_1" visibility="#chargeIcon_visibility**#is_phone_1"><Animation /></Image>
+  <Image name="device_icon_2" srcExp="@deviceIcon_multi" srcid="int(#device_type[2])"></Image>
+  <Image name="chargeStatus_icon_multi_2" visibility="#chargeIcon_visibility**#is_phone_2"><Animation /></Image>
+  <Image name="device_icon_3" srcExp="@deviceIcon_multi" srcid="int(#device_type[3])"></Image>
+  <Image name="chargeStatus_icon_multi_3" visibility="#chargeIcon_visibility**#is_phone_3"><Animation /></Image>
+</Widget>

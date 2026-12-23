@@ -1,0 +1,21 @@
+<resources>
+    <string name="setting_value_sent">Sent · waiting for headset confirmation</string>
+    <string name="setting_value_failed">Change failed</string>
+    <string name="setting_values_changed">Headset settings changed. Reopen to adjust.</string>
+    <string name="setting_value_recalled">Last read</string>
+    <string name="setting_value_written">Last set</string>
+    <string name="setting_value_local">Set on this phone</string>
+    <string name="setting_option_on">On</string>
+    <string name="setting_option_off">Off</string>
+    <string name="setting_hold_pair">Set up both earbuds</string>
+    <string name="setting_hold_other_side">Set both earbuds · Choose %1$s</string>
+    <string name="setting_hold_modes_select">Listening modes</string>
+    <string name="hold_modes_minimum">Choose at least two modes.</string>
+    <string name="hold_left_action">Left · %1$s</string>
+    <string name="hold_right_action">Right · %1$s</string>
+    <string name="hold_cycle_modes">Modes to cycle through</string>
+    <string name="hold_modes_shared">Shared by both earbuds</string>
+    <string name="hold_mode_count">%1$d modes</string>
+    <string name="hold_initial_choices">Choose a press-and-hold action for each earbud.</string>
+    <string name="setting_value_pending_short">Pending</string>
+</resources>

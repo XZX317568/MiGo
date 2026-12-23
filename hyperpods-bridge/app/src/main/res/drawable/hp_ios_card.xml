@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 分组卡片：iOS inset grouped table 的白底、10pt 连续圆角（圆角值见 dimens/hp_card_radius）。 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/hp_card_bg" />
+    <corners android:radius="@dimen/hp_card_radius" />
+</shape>

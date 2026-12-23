@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bt_preview_entry">查看效果 ›</string>
+    <string name="bt_preview_entry_description">查看系统蓝牙详情页效果图</string>
+    <string name="bt_preview_title">蓝牙页预览</string>
+    <string name="bt_preview_headline">模式与强度，\n一处完成。</string>
+    <string name="bt_preview_intro">选中自适应，图标原位展开为强度滑块。</string>
+    <string name="bt_preview_device" translatable="false">AirPods Pro 2</string>
+    <string name="bt_preview_picture_description" formatted="false">系统蓝牙详情页静态前后对照：AirPods Pro 2，左耳86%、右耳84%、充电盒72%的示例电量。上方是普通聆听模式行，通透模式选中，四项图标并列。下方选中自适应后，关闭选项收起，自适应图标原位展开为胶囊形强度滑块；示例强度65%，白色滑钮带自适应图标，两端提示点可见，两旁是通透模式与降噪。下方仅展示声音与播放、控制与手势两条设置目录。图片不可操作。</string>
+    <string name="bt_preview_slider_description" formatted="false">自适应模式的静态局部图：图标原位展开为强度滑块，白色带图标滑钮定格在65%的示例强度，两端有提示点，两旁是通透模式与降噪。图片不可操作。</string>
+    <string name="bt_preview_before">01 · 切换聆听模式</string>
+    <string name="bt_preview_after">02 · 自适应，原位展开</string>
+    <string name="bt_preview_demo">效果示意 · 电量为示例</string>
+    <string name="bt_preview_compatibility">实际选项随耳机型号与系统版本而定。系统增强需在 LSPosed 中启用模块。</string>
+    <string name="bt_preview_support_action">支持 MiGo</string>
+</resources>

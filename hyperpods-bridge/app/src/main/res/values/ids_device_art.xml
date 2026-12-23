@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ROM slot name for offline production-hook replay; not an App layout element. -->
+    <item name="headset_icon" type="id" />
+    <item name="ivItem" type="id" />
+    <item name="icon" type="id" />
+    <item name="imageViewHeadset" type="id" />
+    <item name="imageViewFindHeadset" type="id" />
+    <item name="imageViewBox" type="id" />
+    <item name="imageViewBoxLayout" type="id" />
+</resources>

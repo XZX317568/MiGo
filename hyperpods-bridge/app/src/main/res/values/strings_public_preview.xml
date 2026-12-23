@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="public_preview_bluetooth_description" formatted="false">蓝牙页静态控件示意，不可操作。AirPods Pro 2，示例电量为左耳86%、右耳84%、充电盒72%。上方选中通透模式；下方选中自适应，图标展开为65%强度滑块。0为更多环境声，100为更强降噪。</string>
+    <string name="public_preview_adaptive_strength" formatted="false">自适应 · 65%</string>
+    <string name="public_preview_phone">手机</string>
+    <string name="public_preview_battery_samples">布局示意 · 所有电量均为示例</string>
+</resources>

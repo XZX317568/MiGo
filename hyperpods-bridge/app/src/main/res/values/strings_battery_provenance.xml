@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="battery_age_unknown">更新时间未知</string>
+    <string name="battery_case_report_age">充电盒报告 · %1$s</string>
+    <string name="battery_case_history_age">充电盒报告 · %1$s</string>
+    <string name="battery_case_history_label">充电盒</string>
+    <string name="battery_history_compact_trio">左%1$s 右%2$s 盒%3$s</string>
+    <!-- 折叠面只显示断开状态；完整电量保留在展开面及读屏三格文案中。 -->
+    <string name="battery_history_compact_offline">未连接</string>
+    <string name="battery_history_compact_trio_offline">未连接 · 左%1$s 右%2$s 盒%3$s</string>
+    <string name="notification_text_offline_with_age">未连接 · %1$s</string>
+    <string name="native_health_experimental_title">健康实验</string>
+    <string name="native_experiments_title">实验功能</string>
+    <string name="nav_summary_experiments">听力辅助 · 轻扫放大</string>
+    <string name="nav_summary_experiments_hrm">听力辅助 · 环境声 · 心率</string>
+    <string name="native_experimental_hrm_detail">实验设置；App 暂不显示心率读数。</string>
+</resources>

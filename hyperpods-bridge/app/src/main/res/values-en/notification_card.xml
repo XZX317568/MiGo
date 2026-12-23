@@ -1,0 +1,16 @@
+<resources>
+    <string name="notification_card_left">Left</string>
+    <string name="notification_card_right">Right</string>
+    <string name="notification_card_case">Case</string>
+    <string name="notification_card_device">Headset</string>
+    <string name="notification_card_ambient">Ambient</string>
+    <string name="notification_card_anc">ANC</string>
+    <string name="notification_card_adaptive">Adaptive</string>
+    <string name="notification_card_pending">Switching: %1$s…</string>
+    <string name="notification_card_failed">Failed · still %1$s</string>
+    <string name="notification_card_command_failed">Couldn’t switch modes. Try again later.</string>
+    <string name="notification_card_selected">%1$s, selected</string>
+    <string name="notification_card_charging">%1$s, charging</string>
+    <string name="notification_card_connected">Connected</string>
+    <string name="notification_card_compact_pair">L %1$s · R %2$s</string>
+</resources>

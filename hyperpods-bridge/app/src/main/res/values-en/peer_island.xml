@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="row_peer_island">Device switching island</string>
+    <string name="row_peer_island_sub">Show when another device is using your AirPods and when switching back</string>
+</resources>

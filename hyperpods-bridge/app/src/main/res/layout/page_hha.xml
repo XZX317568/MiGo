@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  听力辅助的二级页（Apple 官方听力健康截图里，这一行是导航行 Hearing Assistance，副标题显示 Hearing Aid is On）。
+
+  2026-10-15 nativeui30「按真实用途归类」：原先挂在「手势」页的「滑动调增益」挪到这里。
+  它协议上是 0x2F HPS Gain Swipe —— 轻扫耳机柄调节**环境声放大**，属于助听那一套，
+  不是控制手势（此前按"Apple 界面里有没有"把它归成"Pro 专属手势"，那是按出处归类，错的）。
+  这一行没有服务端 id 之外的证据：值域未确认（OI-D1），所以只做开关、不猜档位。
+  规则：卡片/行一律走 me.hyperpods.bridge.ui 里的 iOS 组件与 @style/HpText.*、@dimen/*_token，
+  页面里不写死字号、颜色、间距（AppResTest 会拦硬编码文案，token 由 IosMetricsTest 钉住）。
+-->
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/pageScroll"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true"
+    android:scrollbars="none">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="@dimen/hp_page_margin"
+        android:paddingEnd="@dimen/hp_page_margin"
+        android:paddingTop="@dimen/hp_page_top_padding"
+        android:paddingBottom="@dimen/hp_page_bottom_padding">
+
+        <me.hyperpods.bridge.ui.IosCard
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+            <me.hyperpods.bridge.ui.IosRow
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:hpTitle="@string/row_hearing_aid_switch"
+                app:hpSubtitle="@string/row_hearing_aid_switch_sub"
+                app:hpKind="toggle"
+                app:hpFeature="switch:hearing_aid" />
+        </me.hyperpods.bridge.ui.IosCard>
+
+        <TextView
+            style="@style/HpText.SectionFooter"
+            android:text="@string/footer_hearing_aid" />
+
+        <!-- 轻扫调节环境声放大（协议 0x2F HPS Gain Swipe，注入侧 toggleKey 相同）。
+             能力门控与助听器一致（HEARING_AID），两端同一批型号上出现/收起。 -->
+        <TextView
+            style="@style/HpText.SectionHeader"
+            android:tag="hp_header"
+            android:text="@string/sec_hearing_amplification" />
+
+        <me.hyperpods.bridge.ui.IosCard
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+            <me.hyperpods.bridge.ui.IosRow
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:hpTitle="@string/row_hps_gain_swipe"
+                app:hpSubtitle="@string/row_hps_gain_swipe_sub"
+                app:hpKind="toggle"
+                app:hpFeature="toggle:hps_gain_swipe" />
+        </me.hyperpods.bridge.ui.IosCard>
+
+    </LinearLayout>
+</androidx.core.widget.NestedScrollView>

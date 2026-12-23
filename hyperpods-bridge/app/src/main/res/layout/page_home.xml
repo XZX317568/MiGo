@@ -1,0 +1,204 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/pageScroll"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true"
+    android:scrollbars="none">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="@dimen/hp_page_margin"
+        android:paddingEnd="@dimen/hp_page_margin"
+        android:paddingTop="@dimen/hp_page_top_padding"
+        android:paddingBottom="@dimen/hp_page_bottom_padding">
+
+        
+<LinearLayout android:id="@+id/homeHeader" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:paddingTop="@dimen/hp_hero_top_padding" android:paddingBottom="@dimen/hp_hero_bottom_padding">
+<LinearLayout android:id="@+id/heroLeftColumn" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center_horizontal">
+        <ImageView android:id="@+id/heroProductImage" android:layout_width="match_parent" android:layout_height="@dimen/hp_review_hero_art_height" android:paddingStart="@dimen/hp_hero_bud_gap" android:paddingEnd="@dimen/hp_hero_bud_gap" android:scaleType="fitCenter" android:importantForAccessibility="no" android:src="@drawable/pair_pro2_left" />
+        <me.hyperpods.bridge.ui.IosBatteryView android:id="@+id/batteryLeft" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="@dimen/hp_hero_battery_gap" app:hpBatteryRing="true" app:hpBatteryWidth="@dimen/hp_hero_battery_width" app:hpBatteryHeight="@dimen/hp_hero_battery_height" />
+        <TextView android:id="@+id/heroLeftBadge" style="@style/HpText.Caption" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="@dimen/hp_hero_pct_gap" android:gravity="center" android:text="@string/app_battery_left" />
+        <TextView android:id="@+id/tvBatteryLeft" style="@style/HpText.Battery" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:text="@string/app_battery_unknown" />
+    </LinearLayout>
+<LinearLayout android:id="@+id/heroRightColumn" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center_horizontal">
+        <ImageView android:id="@+id/heroRightImage" android:layout_width="match_parent" android:layout_height="@dimen/hp_review_hero_art_height" android:paddingStart="@dimen/hp_hero_bud_gap" android:paddingEnd="@dimen/hp_hero_bud_gap" android:scaleType="fitCenter" android:importantForAccessibility="no" android:src="@drawable/pair_pro2_right" />
+        <me.hyperpods.bridge.ui.IosBatteryView android:id="@+id/batteryRight" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="@dimen/hp_hero_battery_gap" app:hpBatteryRing="true" app:hpBatteryWidth="@dimen/hp_hero_battery_width" app:hpBatteryHeight="@dimen/hp_hero_battery_height" />
+        <TextView android:id="@+id/heroRightBadge" style="@style/HpText.Caption" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="@dimen/hp_hero_pct_gap" android:gravity="center" android:text="@string/app_battery_right" />
+        <TextView android:id="@+id/tvBatteryRight" style="@style/HpText.Battery" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:text="@string/app_battery_unknown" />
+    </LinearLayout>
+<LinearLayout android:id="@+id/heroCaseColumn" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center_horizontal">
+        <ImageView android:id="@+id/heroCaseImage" android:layout_width="match_parent" android:layout_height="@dimen/hp_review_hero_art_height" android:paddingStart="@dimen/hp_hero_bud_gap" android:paddingEnd="@dimen/hp_hero_bud_gap" android:scaleType="fitCenter" android:importantForAccessibility="no" android:src="@drawable/pair_pro2_case" />
+        <me.hyperpods.bridge.ui.IosBatteryView android:id="@+id/batteryCase" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="@dimen/hp_hero_battery_gap" app:hpBatteryRing="true" app:hpBatteryWidth="@dimen/hp_hero_battery_width" app:hpBatteryHeight="@dimen/hp_hero_battery_height" />
+        <TextView android:id="@+id/heroCaseBadge" style="@style/HpText.Caption" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="@dimen/hp_hero_pct_gap" android:gravity="center" android:text="@string/app_battery_case" />
+        <TextView android:id="@+id/tvBatteryCase" style="@style/HpText.Battery" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:text="@string/app_battery_unknown" />
+    </LinearLayout>
+</LinearLayout>
+        <TextView android:id="@+id/batteryObservationAge" style="@style/HpText.Caption"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:gravity="center" android:visibility="gone" />
+
+        <me.hyperpods.bridge.ui.ConnectionRecoveryView
+            android:id="@+id/connectionRecovery"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/hp_footer_top_gap" />
+
+        <me.hyperpods.bridge.ui.PeerAudioCardView
+            android:id="@+id/peerAudioCard"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/hp_footer_top_gap" />
+
+        <TextView
+            style="@style/HpText.SectionHeader"
+            android:tag="hp_header"
+            android:text="@string/sec_listening_modes" />
+
+        <me.hyperpods.bridge.ui.IosCard
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@android:color/transparent">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:paddingStart="0dp"
+                android:paddingEnd="0dp"
+                android:paddingTop="0dp"
+                android:paddingBottom="0dp">
+
+                
+                <me.hyperpods.bridge.ui.IosSegmented
+                    android:id="@+id/segNoise"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content" />
+            </LinearLayout>
+
+            
+        </me.hyperpods.bridge.ui.IosCard>
+
+        <TextView
+            style="@style/HpText.SectionHeader"
+            android:tag="hp_header"
+            android:text="@string/row_volume" />
+
+        <me.hyperpods.bridge.ui.IosCard
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@android:color/transparent">
+
+            <me.hyperpods.bridge.ui.IosRow
+                android:id="@+id/rowVolume"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:hpKind="volume" />
+        </me.hyperpods.bridge.ui.IosCard>
+
+        <me.hyperpods.bridge.ui.NotificationControlHintView
+            android:id="@+id/notificationControlHint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/hp_footer_top_gap" />
+
+        <me.hyperpods.bridge.ui.IosCard
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/hp_card_gap">
+            <me.hyperpods.bridge.ui.IosRow
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:hpTitle="@string/row_audio_routing"
+                app:hpKind="nav"
+                app:hpPage="sounds"
+                app:hpIcon="@drawable/hp_ios_ic_audio_routing" />
+            <me.hyperpods.bridge.ui.IosRow
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:hpTitle="@string/row_controls_gestures"
+                app:hpKind="nav"
+                app:hpPage="gestures"
+                app:hpIcon="@drawable/hp_ios_ic_controls" />
+            <me.hyperpods.bridge.ui.IosRow
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:hpTitle="@string/sec_a11y"
+                app:hpKind="nav"
+                app:hpPage="a11y"
+                app:hpIcon="@drawable/hp_ios_ic_a11y" />
+        </me.hyperpods.bridge.ui.IosCard>
+
+        <me.hyperpods.bridge.ui.IosCard
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/hp_card_gap">
+            <me.hyperpods.bridge.ui.IosRow
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:hpTitle="@string/sec_battery"
+                app:hpKind="nav"
+                app:hpPage="battery"
+                app:hpIcon="@drawable/hp_ios_ic_battery" />
+            <me.hyperpods.bridge.ui.IosRow
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:hpTitle="@string/sec_find"
+                app:hpKind="nav"
+                app:hpPage="find"
+                app:hpIcon="@drawable/hp_ios_ic_find" />
+        </me.hyperpods.bridge.ui.IosCard>
+
+        <TextView style="@style/HpText.SectionHeader" android:tag="hp_header" android:text="@string/section_extensions" />
+
+        <me.hyperpods.bridge.ui.IosCard
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+            <me.hyperpods.bridge.ui.IosRow
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:hpTitle="@string/product_connections_title"
+                app:hpKind="nav"
+                app:hpPage="connect"
+                app:hpIcon="@drawable/hp_ios_ic_connection" />
+            <me.hyperpods.bridge.ui.IosRow
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:hpTitle="@string/row_call_enhancement"
+                app:hpKind="nav"
+                app:hpPage="calls"
+                app:hpIcon="@drawable/hp_ios_ic_calls" />
+            <me.hyperpods.bridge.ui.IosRow
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:hpTitle="@string/system_display_title"
+                app:hpKind="nav"
+                app:hpPage="presentation"
+                app:hpIcon="@drawable/hp_ios_ic_display" />
+        </me.hyperpods.bridge.ui.IosCard>
+
+        <me.hyperpods.bridge.ui.IosCard
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/hp_card_gap">
+            <me.hyperpods.bridge.ui.IosRow
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:hpTitle="@string/product_device_info"
+                app:hpKind="nav"
+                app:hpPage="device"
+                app:hpIcon="@drawable/hp_ios_ic_info" />
+            <me.hyperpods.bridge.ui.IosRow
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:hpTitle="@string/help_settings_title"
+                app:hpKind="nav"
+                app:hpPage="more"
+                app:hpIcon="@drawable/hp_ios_ic_help" />
+        </me.hyperpods.bridge.ui.IosCard>
+
+    </LinearLayout>
+</androidx.core.widget.NestedScrollView>

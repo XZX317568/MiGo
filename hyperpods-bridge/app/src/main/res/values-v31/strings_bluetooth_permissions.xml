@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="diag_bluetooth_permission">需要附近设备权限才能连接耳机。</string>
+    <string name="connection_permission_detail">授予附近设备权限后，即可连接耳机并读取电量。</string>
+    <string name="connection_permission_settings_detail">请在 MiGo 设置中允许访问附近的设备。</string>
+    <string name="onboarding_permission_detail">「附近的设备」权限用于连接与控制 AirPods。暂不授权也可以继续浏览。</string>
+</resources>

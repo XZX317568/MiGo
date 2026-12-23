@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="row_peer_island">跨设备超级岛</string>
+    <string name="row_peer_island_sub">显示其他设备占用和切回状态</string>
+</resources>

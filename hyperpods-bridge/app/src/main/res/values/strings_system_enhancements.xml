@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="system_enhancements_title">系统增强</string>
+    <string name="system_enhancements_intro">@string/enhanced_access_intro</string>
+
+    <string name="system_enhancements_app_free">App 与日常功能</string>
+    <string name="system_enhancements_app_controls_title">耳机控制与设置</string>
+    <string name="system_enhancements_app_controls_detail">@string/enhanced_access_free_controls</string>
+    <string name="system_enhancements_app_connection_title">连接排障与提醒</string>
+    <string name="system_enhancements_app_connection_detail">@string/enhanced_access_free_connection</string>
+    <string name="system_enhancements_app_lid_title">开盖弹窗与快速连接</string>
+    <string name="system_enhancements_app_lid_detail">@string/enhanced_access_free_popup</string>
+
+    <string name="system_enhancements_system_bluetooth_title">系统蓝牙详情页</string>
+    <string name="system_enhancements_system_bluetooth_detail">电量与耳机控制，一页就够。</string>
+    <string name="system_enhancements_system_securitycenter_title">官方「电池」小组件</string>
+    <string name="system_enhancements_system_securitycenter_detail">手机管家提供设备电量，接入系统官方原生 2×2 电池组件。</string>
+    <string name="system_enhancements_system_hub_title">融合设备中心</string>
+    <string name="system_enhancements_system_hub_detail">原生噪声控制，切换聆听模式。</string>
+
+    <string name="system_enhancements_hero_title">让 AirPods，\n融入系统。</string>
+    <string name="system_enhancements_hero_detail">熟悉的系统界面，更完整的耳机体验。</string>
+    <string name="system_enhancements_show_free">了解 App 基础功能</string>
+    <string name="system_enhancements_hide_free">收起基础功能</string>
+    <string name="system_enhancements_expanded">已展开</string>
+    <string name="system_enhancements_collapsed">已收起</string>
+</resources>

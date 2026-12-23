@@ -1,0 +1,21 @@
+<resources>
+    <string name="setting_value_sent">已发送，等待耳机确认</string>
+    <string name="setting_value_failed">修改失败</string>
+    <string name="setting_values_changed">耳机设置已变化，请重新打开后调整</string>
+    <string name="setting_value_recalled">上次读取</string>
+    <string name="setting_value_written">上次设定</string>
+    <string name="setting_value_local">本机设置</string>
+    <string name="setting_option_on">开启</string>
+    <string name="setting_option_off">关闭</string>
+    <string name="setting_hold_pair">设置左右耳</string>
+    <string name="setting_hold_other_side">同时设置按住操作 · 请选择%1$s</string>
+    <string name="setting_hold_modes_select">切换的聆听模式</string>
+    <string name="hold_modes_minimum">至少选择两种模式。</string>
+    <string name="hold_left_action">左耳 · %1$s</string>
+    <string name="hold_right_action">右耳 · %1$s</string>
+    <string name="hold_cycle_modes">切换的聆听模式</string>
+    <string name="hold_modes_shared">两耳共用</string>
+    <string name="hold_mode_count">%1$d 种</string>
+    <string name="hold_initial_choices">请选择左右耳的按住操作。</string>
+    <string name="setting_value_pending_short">待确认</string>
+</resources>

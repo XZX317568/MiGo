@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="150" android:viewportHeight="150">
+    <!-- Keep paths literal: launchers and system splash screens inflate these outside the app. -->
+    <!-- The center 100 units occupy 72dp. -->
+    <group android:translateX="25" android:translateY="25">
+        <path android:fillColor="#153AC1" android:pathData="M 17 45 V 38 Q 17 15 40 15 H 60 Q 83 15 83 38 V 45 Z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M 46.4 45 H 35.2 L 35.6 39.8 Q 35.7 38.5 33.9 38.4 C 26.5 37.8 22.8 34.7 22.6 29.8 C 22.6 23.3 27.6 20.3 34.4 20.3 C 40.9 20.3 44.7 23.8 45.3 29.8 Z" />
+        <path android:fillColor="#1340B6" android:pathData="M 29.2 32.7 Q 26.8 31.9 27.7 28.9 L 28.5 26.6 Q 29.6 23.8 32.2 24.9 Q 34.7 25.9 33.6 28.6 L 32.9 30.9 Q 31.9 33.6 29.2 32.7 Z" />
+        <group android:scaleX="-1" android:translateX="100">
+            <path android:fillColor="#FFFFFF" android:pathData="M 46.4 45 H 35.2 L 35.6 39.8 Q 35.7 38.5 33.9 38.4 C 26.5 37.8 22.8 34.7 22.6 29.8 C 22.6 23.3 27.6 20.3 34.4 20.3 C 40.9 20.3 44.7 23.8 45.3 29.8 Z" />
+            <path android:fillColor="#1340B6" android:pathData="M 29.2 32.7 Q 26.8 31.9 27.7 28.9 L 28.5 26.6 Q 29.6 23.8 32.2 24.9 Q 34.7 25.9 33.6 28.6 L 32.9 30.9 Q 31.9 33.6 29.2 32.7 Z" />
+        </group>
+        <path android:fillColor="#FFFFFF" android:pathData="M 16.5 52 Q 16.5 50 18.5 50 H 81.5 Q 83.5 50 83.5 52 V 59 Q 83.5 81 60 81 H 40 Q 16.5 81 16.5 59 Z" />
+        <path android:fillColor="#285DF4" android:pathData="M 47.8 60 H 52.2 A 2.3 2.3 0 0 1 52.2 64.6 H 47.8 A 2.3 2.3 0 0 1 47.8 60 Z" />
+    </group>
+</vector>

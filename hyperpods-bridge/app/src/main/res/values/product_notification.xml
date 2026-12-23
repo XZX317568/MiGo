@@ -1,0 +1,7 @@
+<resources>
+    <string name="notification_card_compact_trio">左 %1$s · 右 %2$s · 盒 %3$s</string>
+    <string name="notification_strength_unknown">强度</string>
+    <string name="notification_strength_value">强度 %1$d%%</string>
+    <string name="notification_strength_sent">强度 %1$d%% · 已发送</string>
+    <string name="notification_strength_description">自适应强度 %1$d%%。0 为更多环境声，100 为更强降噪</string>
+</resources>

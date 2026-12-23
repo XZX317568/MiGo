@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="paired_airpods_title">Choose paired AirPods</string>
+    <string name="paired_airpods_help">All paired Bluetooth devices are listed. Use the ID ending to tell matching names apart.</string>
+    <string name="paired_airpods_read_failed">Could not read paired devices. Refresh the list or check Bluetooth settings.</string>
+    <string name="paired_airpods_loading">Reading paired devices…</string>
+    <string name="paired_airpods_select">Select your AirPods to check the model. AirPods Max is unsupported.</string>
+    <string name="paired_airpods_empty">No paired devices yet. Pair your AirPods in Bluetooth settings, then return to choose them.</string>
+    <string name="paired_airpods_unnamed">Unnamed device</string>
+    <string name="paired_airpods_refresh">Refresh list</string>
+    <string name="paired_airpods_settings">Open Bluetooth settings</string>
+    <string name="paired_airpods_verifying">Connecting and verifying the model…</string>
+    <string name="paired_airpods_connected">Model confirmed. AirPods are ready.</string>
+    <string name="paired_airpods_unconfirmed">Could not confirm the model. Choose the device again.</string>
+    <string name="paired_airpods_unsupported">This device is not supported. Choose AirPods other than Max.</string>
+    <string name="paired_airpods_invalid">Invalid address or device no longer paired. Refresh the list.</string>
+    <string name="paired_airpods_superseded">The connection target changed. The earlier request was cancelled.</string>
+</resources>

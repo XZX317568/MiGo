@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- UISlider 旋钮：28 白圆 + 0.5pt 描边（真机的柔和投影画不进 drawable，用描边代替）。 -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="oval">
+            <size android:width="@dimen/hp_slider_thumb" android:height="@dimen/hp_slider_thumb" />
+            <solid android:color="@color/hp_slider_thumb_color" />
+            <stroke android:width="0.5dp" android:color="@color/hp_slider_thumb_stroke" />
+        </shape>
+    </item>
+</layer-list>

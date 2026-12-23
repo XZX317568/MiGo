@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 空环（未读数）：深灰，与原生组件的占位环一致 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:innerRadiusRatio="1.75"
+    android:shape="ring"
+    android:thicknessRatio="2.33"
+    android:useLevel="false">
+    <solid android:color="#FF3A3A3C" />
+</shape>

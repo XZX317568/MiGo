@@ -1,0 +1,167 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 2×1 扁胶囊：内容随格子缩放，高度用 weight 居中 -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_pill_bg_dark"
+    android:paddingStart="8dp"
+    android:paddingTop="6dp"
+    android:paddingEnd="8dp"
+    android:paddingBottom="6dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center"
+        android:orientation="horizontal">
+
+        <!-- 左耳 -->
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1">
+
+            <ImageView
+                android:id="@+id/widget_empty_left"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:layout_gravity="center"
+                android:contentDescription="@null"
+                android:src="@drawable/widget_ring_empty" />
+
+            <ProgressBar
+                android:id="@+id/widget_ring_left"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:layout_gravity="center"
+                android:indeterminate="false"
+                android:max="100"
+                android:progress="0"
+                android:progressDrawable="@drawable/widget_ring_progress"
+                android:visibility="gone" />
+
+            <ImageView
+                android:id="@+id/widget_icon_left"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:layout_gravity="center"
+                android:contentDescription="@string/widget_label_left"
+                android:scaleType="fitCenter"
+                android:src="@drawable/widget_ic_earbud"
+                android:visibility="visible" />
+        </FrameLayout>
+
+        <!-- 右耳 -->
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1">
+
+            <ImageView
+                android:id="@+id/widget_empty_right"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:layout_gravity="center"
+                android:contentDescription="@null"
+                android:src="@drawable/widget_ring_empty" />
+
+            <ProgressBar
+                android:id="@+id/widget_ring_right"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:layout_gravity="center"
+                android:indeterminate="false"
+                android:max="100"
+                android:progress="0"
+                android:progressDrawable="@drawable/widget_ring_progress"
+                android:visibility="gone" />
+
+            <ImageView
+                android:id="@+id/widget_icon_right"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:layout_gravity="center"
+                android:contentDescription="@string/widget_label_right"
+                android:scaleType="fitCenter"
+                android:src="@drawable/widget_ic_earbud"
+                android:visibility="visible" />
+        </FrameLayout>
+
+        <!-- 充电盒 -->
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1">
+
+            <ImageView
+                android:id="@+id/widget_empty_case"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:layout_gravity="center"
+                android:contentDescription="@null"
+                android:src="@drawable/widget_ring_empty" />
+
+            <ProgressBar
+                android:id="@+id/widget_ring_case"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:layout_gravity="center"
+                android:indeterminate="false"
+                android:max="100"
+                android:progress="0"
+                android:progressDrawable="@drawable/widget_ring_progress"
+                android:visibility="gone" />
+
+            <ImageView
+                android:id="@+id/widget_icon_case"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:layout_gravity="center"
+                android:contentDescription="@string/widget_label_case"
+                android:scaleType="fitCenter"
+                android:src="@drawable/widget_ic_case"
+                android:visibility="visible" />
+        </FrameLayout>
+
+        <!-- 空位 -->
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1">
+
+            <ImageView
+                android:id="@+id/widget_empty_extra"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:layout_gravity="center"
+                android:contentDescription="@null"
+                android:src="@drawable/widget_ring_empty" />
+
+            <ProgressBar
+                android:id="@+id/widget_ring_extra"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:layout_gravity="center"
+                android:indeterminate="false"
+                android:max="100"
+                android:progress="0"
+                android:progressDrawable="@drawable/widget_ring_progress"
+                android:visibility="gone" />
+
+            <ImageView
+                android:id="@+id/widget_icon_extra"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:layout_gravity="center"
+                android:contentDescription="@null"
+                android:scaleType="fitCenter"
+                android:src="@drawable/widget_ic_phone"
+                android:visibility="visible" />
+        </FrameLayout>
+    </LinearLayout>
+</FrameLayout>

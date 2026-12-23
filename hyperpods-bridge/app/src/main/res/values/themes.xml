@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.HyperPodsBridge" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/hp_tint</item>
+        <item name="colorSecondary">@color/hp_tint</item>
+        <item name="buttonBarPositiveButtonStyle">@style/HpDialogAction</item>
+        <item name="buttonBarNegativeButtonStyle">@style/HpDialogAction</item>
+        <item name="buttonBarNeutralButtonStyle">@style/HpDialogAction</item>
+        <item name="android:windowBackground">@color/hp_grouped_bg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:enforceStatusBarContrast">false</item>
+        <item name="android:enforceNavigationBarContrast">false</item>
+        <!-- 深色由 values-night 提供，禁止系统"强制深色"再翻一次色 -->
+        <item name="android:forceDarkAllowed">false</item>
+    </style>
+</resources>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="hp_enhancement_soft">#182A43</color>
+    <color name="hp_enhancement_primary">#0061CC</color>
+    <color name="hp_enhancement_success">#63E68B</color>
+    <color name="hp_enhancement_success_bg">#142E1D</color>
+
+    <color name="hp_support_outline">#38383E</color>
+    <color name="hp_support_battery_icon_bg">#183A30</color>
+    <color name="hp_support_battery_icon">#6FD2AF</color>
+    <color name="hp_support_hub_icon_bg">#302440</color>
+    <color name="hp_support_hub_icon">#C4A3EC</color>
+    <color name="hp_recovery_banner_bg">#2B2012</color>
+    <color name="hp_recovery_banner_stroke">#4DFF9F0A</color>
+    <color name="hp_recovery_banner_accent">#FFB340</color>
+</resources>

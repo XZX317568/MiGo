@@ -1,0 +1,309 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <!-- Do NOT set neverForLocation — HyperOS may hide manufacturer ads (Find My case). -->
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- 2026-10-05 移除 USE_FULL_SCREEN_INTENT：全项目没有任何 setFullScreenIntent 调用点，
+         声明它只会让权限清单变长（Android 14+ 还会把该权限限定给通话/闹钟类应用）。
+         将来真要用全屏通知，再加回来并在 README 的权限清单里说明。 -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- 主页那条 Volume 滑杆要读写系统媒体音量（Apple 的 AirPods 页上就是它）。
+         这是 normal 级权限，安装即授予；不申请就只能显示一条动不了的滑杆。 -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- Non-UI calls use the explicit MANAGE_ONGOING_CALLS AppOp, configured, verified
+         and restored by HeadCallPermission. No install-time signature permission is requested. -->
+
+    <!-- 2026-10-16 移除 permission.CONTROL：全项目零使用（只出现在这条声明和一句 KDoc 注释里）。
+         留着它会让审阅者误以为控制面受该权限保护。真正的调用方校验在 onTransact()。
+         （见 docs/open-items.md OI-K7 与 docs/retractions.md R16。） -->
+
+    <!-- ★ A2DP/HFP 桥广播的签名级闸门（OI-K8，挑刺第 14 轮）。
+         为什么需要：BluetoothA2dpBridge 在**蓝牙进程**（uid 1002，持 BLUETOOTH_PRIVILEGED）里注册了
+         RECEIVER_EXPORTED 的动态接收器，收到的 extra 直接变成对**任意已配对设备**的
+         setConnectionPolicy / connect / disconnect。动态接收器不受 Android 14 隐式广播限制，
+         所以此前**任意 0 权限 App** 发一条 A2DP_POLICY 就能借蓝牙进程的特权身份改用户设备状态。
+         为什么用 signature 级而不是 uid 白名单：接收器在蓝牙进程、发送方在本 App 进程，
+         uid 比对必然误伤（挑刺第 2 轮踩过，见 retractions R17 与第 8 轮回退）。
+         signature 级由 **OS 按签名**校验：只有同签名的本 App 拿得到，第三方一律被系统丢弃。 -->
+    <permission
+        android:name="${applicationId}.permission.A2DP_CONTROL"
+        android:protectionLevel="signature"
+        android:label="Control HyperPods A2DP bridge" />
+    <!-- 本 App 既是发送方，也自动持有自己声明的 signature 权限。 -->
+    <uses-permission android:name="${applicationId}.permission.A2DP_CONTROL" />
+
+    <!-- ★ 电量卡「充电位」广播的签名级闸门（挑刺第 15 轮，同 OI-K8 族）。
+        为什么需要：BatteryUiInjector 在**设置进程**（uid 1000）里注册 RECEIVER_EXPORTED 的动态
+         接收器监听 CHARGING_STATE，收到的 extra 直接写进系统卡的 mIsLeftCharging 等字段。
+         此前**任意 0 权限 App** 发一条设定页面的同名广播就能伪造充电位（"在充电"图标由它说了算）。
+         信号本身不敏感，但"设备上任何 App 都能改系统设置页的显示"是不该有的可达面。
+         同样用 signature 级由 OS 按签名校验 —— 不自己比 uid（见 retractions R17 的教训）。 -->
+    <permission
+        android:name="${applicationId}.permission.CHARGING_STATE"
+        android:protectionLevel="signature"
+        android:label="Publish HyperPods charging state" />
+    <uses-permission android:name="${applicationId}.permission.CHARGING_STATE" />
+
+    <!-- ★ 蓝牙元数据桥广播的签名级闸门(2026-10-17 daily7,同 OI-K8 家族的第二代漏网之鱼)。
+         为什么需要:它最初为 BatteryMetadataBridge 声明(该文件 2026-11-22 已删);当时它在**蓝牙进程**(uid 1002,持 BLUETOOTH_PRIVILEGED)里注册了
+         RECEIVER_EXPORTED 的动态接收器监听 BT_BATTERY_META,收到的 extra 会经
+         AdapterService / DatabaseManager **写系统蓝牙元数据**(可伪造电量)。
+         此前**任意 0 权限 App** 发一条同名广播就能借蓝牙进程的特权身份改设备元数据;
+         同项目另外三处动态注册都带了签名级权限(BatteryUiInjector / BluetoothA2dpBridge /
+         FastConnectBatteryFeed),只有这一处漏了 —— 而 lint 不检查动态注册的权限参数。
+         2026-10-22 secbatt2 起这条权限**有真实收发方了**:App 进程的
+         SecurityCenterBatteryFeed 用它把 AACP 电量发给**手机管家进程**里
+         SecurityCenterBatteryHook 注册的接收器(「设备电量」小组件的数据源)。
+         接收器在 securitycenter 进程、发送方是 App 进程,跨进程不能比 uid(R17),
+         只能由 OS 按签名校验 —— 这正是本站的意义。原先蓝牙进程那只
+         BT_BATTERY_META 接收器已随 BatteryMetadataBridge 删除(2026-11-22);
+         权限的现行真实收发方仍是 SecurityCenterBatteryFeed → SecurityCenterBatteryHook。 -->
+    <permission
+        android:name="${applicationId}.permission.BATTERY_METADATA"
+        android:protectionLevel="signature"
+        android:label="Publish HyperPods battery metadata" />
+    <uses-permission android:name="${applicationId}.permission.BATTERY_METADATA" />
+
+    <!-- 开盖自定义卡片：Android 10+ 从后台起 Activity 需要它（用户手动授予） -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- App only: explicit release check/download and user-confirmed system installer. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <!-- Allow system apps to see us for bindService; voice assistants for long-press -->
+    <queries>
+        <intent>
+            <action android:name="android.settings.MANAGE_UNKNOWN_APP_SOURCES" />
+            <data android:scheme="package" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="content" android:mimeType="application/vnd.android.package-archive" />
+        </intent>
+        <package android:name="com.milink.service" />
+        <package android:name="com.miui.securitycenter" />
+        <package android:name="com.xiaomi.bluetooth" />
+        <package android:name="com.android.settings" />
+        <package android:name="com.apple.bnd" />
+        <package android:name="com.android.bluetooth" />
+        <package android:name="com.google.android.bluetooth" />
+        <package android:name="com.miui.voiceassist" />
+        <package android:name="com.xiaomi.voiceassistant" />
+        <package android:name="com.tencent.mm" />
+        <package android:name="com.tencent.mobileqq" />
+        <package android:name="com.android.mms" />
+        <intent>
+            <action android:name="android.intent.action.SENDTO" />
+            <data android:scheme="smsto" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VOICE_COMMAND" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.ASSIST" />
+        </intent>
+    </queries>
+
+    <!-- 2026-10-26 阶段 4：耳机 MAC / IRK 不该上云（目标文档 §4.5 拍板 false）。
+         rules 文件保留为双保险：ROM 忽略该属性或工具误改回 true 时仍排除 IRK。 -->
+    <application
+        android:name=".BridgeApp"
+        android:allowBackup="false"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:theme="@style/Theme.HyperPodsBridge">
+
+        <!-- LSPosed module metadata (classic) -->
+        <meta-data
+            android:name="xposedmodule"
+            android:value="true" />
+        <meta-data
+            android:name="xposeddescription"
+            android:value="HyperPods: inject AirPods controls into HyperOS system settings" />
+        <meta-data
+            android:name="xposedminversion"
+            android:value="93" />
+        <meta-data
+            android:name="xposedscope"
+            android:resource="@array/xposed_scope" />
+
+        <activity
+            android:name=".ui.MainActivity"
+            android:theme="@style/Theme.HyperPodsBridge.Launch"
+            android:exported="true"
+            android:excludeFromRecents="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- 开盖自定义卡片：透明、不进最近任务、不抢锁屏 -->
+        <activity
+            android:name=".ui.LidPopupActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:launchMode="singleTop"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <activity android:name=".ui.TransparencyTuningActivity"
+            android:exported="false"
+            android:label="@string/transparency_title" />
+
+        <!-- Visible bridge to open 小爱 (own activity → then root am start) -->
+        <activity
+            android:name=".ui.AssistantBridgeActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true" />
+
+        <!-- Settings binds across UID. Each Binder transaction is authenticated before
+             lazy protocol activation; onBind/onStartCommand do not initialize the backend. -->
+        <service
+            android:name=".service.AirPodsControlService"
+            android:exported="true"
+            android:stopWithTask="false"
+            android:foregroundServiceType="connectedDevice">
+            <intent-filter>
+                <action android:name="me.hyperpods.bridge.action.BIND_CONTROL" />
+            </intent-filter>
+        </service>
+
+        <!-- Native XiaoAI has a different signing key; each transaction validates its actual UID/version. -->
+        <service android:name=".head.voice.HeadVoiceBridgeService"
+            android:enabled="true" android:exported="true" />
+        <!-- Dedicated app adapters have different signing keys; every Binder operation checks
+             the actual pinned host UID/version and its current connection. -->
+        <service android:name=".head.comms.HeadCommsBridgeService"
+            android:enabled="true" android:exported="true" />
+        <service android:name=".head.comms.HeadGestureInCallService"
+            android:exported="true" android:permission="android.permission.BIND_INCALL_SERVICE">
+            <intent-filter><action android:name="android.telecom.InCallService" /></intent-filter>
+            <meta-data android:name="android.telecom.IN_CALL_SERVICE_UI" android:value="false" />
+            <meta-data android:name="android.telecom.IN_CALL_SERVICE_RINGING" android:value="false" />
+        </service>
+        <service android:name=".head.comms.HeadGestureNotificationListener"
+            android:exported="true" android:label="@string/notification_listener_label"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>
+        </service>
+
+        <!-- Protected platform bond changes invalidate only the named device's admission state. -->
+        <receiver
+            android:name=".protocol.AirPodsPairingReceiver"
+            android:exported="true"
+            android:permission="android.permission.BLUETOOTH_PRIVILEGED">
+            <intent-filter>
+                <action android:name="android.bluetooth.device.action.BOND_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Host restart recovery: the platform authenticates the Bluetooth sender; only the
+             persisted, still-paired identity is replayed to the fixed Xiaomi host. -->
+        <receiver
+            android:name=".service.LidIdentityReceiver"
+            android:exported="true"
+            android:permission="android.permission.BLUETOOTH_PRIVILEGED" />
+
+        <receiver
+            android:name=".service.BootReceiver"
+            android:exported="false">
+            <!-- System recovery broadcasts and our own alarm remain reachable. The custom retry
+                 action must not let another UID activate InternalControlService. -->
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <!-- 每次 install -r 都会杀掉进程:没有这条,服务要等到有人绑它才回来 -->
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <service
+            android:name=".service.InternalControlService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
+
+        <!--
+          只读跨进程通道（2026-10-17 daily9，OI-K26）：蓝牙进程（uid 1002）读不到 App 私有 prefs
+          （权限 0600 上下 + SELinux），而 BluetoothHooks.readVendorPref() 需要知道用户有没有关掉
+          「双设备」伪装。这条通道只回答白名单里的布尔值（见 ExposedPrefs），写入方法直接抛异常。
+          故意不加签名级权限：合法读取方是蓝牙进程，它拿不到本 App 的签名权限；暴露面仅「一个布尔」，
+          已在 README 的「安全模型」里写明。
+        -->
+        <!-- Widget evidence only; Binder UID is checked against the actual host package. -->
+        <provider
+            android:name=".service.HostEvidenceProvider"
+            android:authorities="${applicationId}.host-evidence"
+            android:exported="true" />
+
+        <provider
+            android:name=".service.VendorPrefProvider"
+            android:authorities="${applicationId}.vendor"
+            android:exported="true"
+            android:enabled="true" />
+
+        <!--
+          标准安卓 AppWidget（澎湃「安卓小部件」入口）。
+          不要打 miuiWidget=true：未过小米审核时会在小部件中心显示「正在努力适配中」。
+          审核通过前用安卓小部件通道；主进程加载，保证可添加、可刷新。
+        -->
+        <!--
+          融合设备中心耳机页的「HyperPods 快捷设置」入口打开的就是它：
+          半屏浮层，只放电量 + 四个聆听模式 + 打开完整 App。
+        -->
+        <!-- Retired addressless relay; native hub controls use their admitted Binder session. -->
+        <receiver
+            android:name=".service.ModeBridgeReceiver"
+            android:enabled="false"
+            android:exported="false" />
+
+        <!-- Public UI entry only; launch extras never execute commands. -->
+        <activity
+            android:name=".ui.QuickSettingsActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:label="@string/qs_entry"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <!-- Desktop battery display is provided only by the system's official MAML widget.
+             Do not register HyperPods AppWidget providers here. -->
+
+        <!-- 2026-11-13 B1b / D-16：快捷设置磁贴已随通知卡一起取消（磁贴服务类已删）。
+             不要把这个服务再声明回来 —— 守卫在 OfficialWidgetOnlyTest（清单/入口）、
+             SurfaceVisualParityTest（磁贴类文件必须已消失）与 ExportedSurfaceInventoryTest（导出面清单）。 -->
+        <activity android:name=".ui.DiagnosticSupportActivity" android:exported="false" />
+        <activity android:name=".ui.PreferenceTransferActivity" android:exported="false" />
+        <provider
+            android:name=".ui.UpdateFileProvider"
+            android:authorities="${applicationId}.updates"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/update_paths" />
+        </provider>
+    </application>
+</manifest>

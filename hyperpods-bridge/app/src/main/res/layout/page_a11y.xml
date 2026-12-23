@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/pageScroll"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true"
+    android:scrollbars="none">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="@dimen/hp_page_margin"
+        android:paddingEnd="@dimen/hp_page_margin"
+        android:paddingTop="@dimen/hp_page_top_padding"
+        android:paddingBottom="@dimen/hp_page_bottom_padding">
+
+        
+        <TextView
+            style="@style/HpText.SectionHeader"
+            android:tag="hp_header"
+            android:text="@string/sec_press_speed" />
+
+        <me.hyperpods.bridge.ui.IosCard
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+
+            <me.hyperpods.bridge.ui.IosOptionRow
+                android:id="@+id/a11yOptPress0"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+
+            <me.hyperpods.bridge.ui.IosOptionRow
+                android:id="@+id/a11yOptPress1"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+
+            <me.hyperpods.bridge.ui.IosOptionRow
+                android:id="@+id/a11yOptPress2"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+        </me.hyperpods.bridge.ui.IosCard>
+
+        <TextView
+            style="@style/HpText.SectionFooter"
+            android:text="@string/footer_press_speed" />
+
+        
+        <TextView
+            style="@style/HpText.SectionHeader"
+            android:tag="hp_header"
+            android:text="@string/sec_hold_duration" />
+
+        <me.hyperpods.bridge.ui.IosCard
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+
+            <me.hyperpods.bridge.ui.IosOptionRow
+                android:id="@+id/a11yOptHold0"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+
+            <me.hyperpods.bridge.ui.IosOptionRow
+                android:id="@+id/a11yOptHold1"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+
+            <me.hyperpods.bridge.ui.IosOptionRow
+                android:id="@+id/a11yOptHold2"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+        </me.hyperpods.bridge.ui.IosCard>
+
+        <TextView
+            style="@style/HpText.SectionFooter"
+            android:text="@string/footer_hold_duration" />
+
+        
+        <TextView
+            style="@style/HpText.SectionHeader"
+            android:tag="hp_header"
+            android:text="@string/sec_noise_control" />
+
+        <me.hyperpods.bridge.ui.IosCard
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+            <me.hyperpods.bridge.ui.IosRow
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:hpTitle="@string/row_one_bud_anc"
+                app:hpKind="toggle"
+                app:hpFeature="toggle:one_bud_anc" />
+        </me.hyperpods.bridge.ui.IosCard>
+
+        <TextView
+            style="@style/HpText.SectionFooter"
+            android:text="@string/footer_one_bud_anc" />
+
+        
+        <TextView
+            style="@style/HpText.SectionHeader"
+            android:tag="hp_header"
+            android:text="@string/sec_chime_volume" />
+
+        <me.hyperpods.bridge.ui.IosCard
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+            <me.hyperpods.bridge.ui.IosRow
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:hpKind="slider"
+                app:hpFeature="slider:chime_volume"
+                app:hpShowValue="true" />
+        </me.hyperpods.bridge.ui.IosCard>
+
+        <TextView
+            style="@style/HpText.SectionFooter"
+            android:text="@string/footer_chime_volume" />
+
+        
+
+
+        <TextView style="@style/HpText.SectionHeader" android:tag="hp_header" android:text="@string/sec_hearing_health" />
+        <me.hyperpods.bridge.ui.IosCard android:layout_width="match_parent" android:layout_height="wrap_content">
+            <me.hyperpods.bridge.ui.IosRow
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:hpTitle="@string/row_hearing_assist"
+                app:hpKind="toggle"
+                app:hpFeature="toggle:hearing_assist" />
+            <me.hyperpods.bridge.ui.IosRow
+                android:id="@+id/rowHearingProtection"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:hpTitle="@string/row_ppe"
+                app:hpKind="nav"
+                app:hpPage="hpp" />
+        </me.hyperpods.bridge.ui.IosCard>
+    </LinearLayout>
+</androidx.core.widget.NestedScrollView>

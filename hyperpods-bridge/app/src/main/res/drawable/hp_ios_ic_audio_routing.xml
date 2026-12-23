@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="@dimen/hp_nav_icon_size"
+    android:height="@dimen/hp_nav_icon_size"
+    android:viewportWidth="29"
+    android:viewportHeight="29">
+
+    <path
+        android:fillColor="@color/hp_ic_audio_routing"
+        android:pathData="M14.5,0 A14.5,14.5 0 1,1 14.5,29 A14.5,14.5 0 1,1 14.5,0 Z" />
+
+    <path
+        android:name="speaker"
+        android:fillColor="@color/hp_ic_nav_glyph"
+        android:pathData="M6.6,11.5H9.2L13.3,8.1Q14.2,7.4 14.2,8.6V20.4Q14.2,21.6 13.3,20.9L9.2,17.5H6.6Q5.8,17.5 5.8,16.7V12.3Q5.8,11.5 6.6,11.5Z" />
+    <path
+        android:name="nearWave"
+        android:strokeColor="@color/hp_ic_nav_glyph"
+        android:strokeWidth="1.7"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M16.8,11.6C18.5,13.2 18.5,15.8 16.8,17.4" />
+    <path
+        android:name="farWave"
+        android:strokeColor="@color/hp_ic_nav_glyph"
+        android:strokeWidth="1.7"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M19.6,9.1C22.8,12.1 22.8,16.9 19.6,19.9" />
+</vector>

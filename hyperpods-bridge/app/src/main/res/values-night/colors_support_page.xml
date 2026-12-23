@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="hp_support_page_bg">@color/hp_grouped_bg</color>
+    <color name="hp_support_page_surface">@color/hp_card_bg</color>
+    <color name="hp_support_page_secondary">#A6A6AB</color>
+    <color name="hp_support_page_secondary_pressed">#C6C6CC</color>
+    <color name="hp_support_page_channel_track">#1C1C1E</color>
+    <color name="hp_support_page_channel_selected_bg">#3A3A3C</color>
+</resources>

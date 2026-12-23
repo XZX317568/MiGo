@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  版本（主页「关于」段里的「版本 ›」点进来的那一页）。
+  官方 iPad 截图上这一页只有一行：固件版本（值由 MainActivity 通过 info:about_firmware 写）。
+  导航栏标题是「版本」（MainActivity 的 PAGE_TITLES 用 @string/row_version）。
+
+  规则：卡片/行一律走 me.hyperpods.bridge.ui 里的 iOS 组件与 @style/HpText.*、@dimen/*_token，
+  页面里不写死字号、颜色、间距（AppResTest 会拦硬编码文案，token 由 IosMetricsTest 钉住）。
+-->
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/pageScroll"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true"
+    android:scrollbars="none">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="@dimen/hp_page_margin"
+        android:paddingEnd="@dimen/hp_page_margin"
+        android:paddingTop="@dimen/hp_page_top_padding"
+        android:paddingBottom="@dimen/hp_page_bottom_padding">
+
+        <me.hyperpods.bridge.ui.IosCard
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+            <me.hyperpods.bridge.ui.IosRow
+                android:id="@+id/rowFirmware"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:hpTitle="@string/row_firmware_version"
+                app:hpKind="info"
+                app:hpFeature="info:about_firmware"
+                app:hpValue="@string/app_battery_unknown" />
+        </me.hyperpods.bridge.ui.IosCard>
+
+    </LinearLayout>
+</androidx.core.widget.NestedScrollView>

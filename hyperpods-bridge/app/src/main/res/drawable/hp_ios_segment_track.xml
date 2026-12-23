@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- UISegmentedControl 的底槽：32 高、圆角 9、tertiarySystemFill 色。 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/hp_segment_bg" />
+    <corners android:radius="@dimen/hp_segment_radius" />
+</shape>

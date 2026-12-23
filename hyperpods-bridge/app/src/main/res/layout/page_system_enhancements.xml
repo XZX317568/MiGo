@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 两条路由复用同一视图：MainActivity 显式选择系统增强或本机支持登记，整页共用一个滚动容器。 -->
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/pageScroll"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/hp_support_page_bg"
+    android:fillViewport="true"
+    android:scrollbars="none">
+
+    <me.hyperpods.bridge.ui.SystemEnhancementsView
+        android:id="@+id/systemEnhancementsView"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+
+</androidx.core.widget.NestedScrollView>

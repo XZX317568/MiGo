@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  均衡器页：自定义均衡器开关 → 三个频段 → 还原。
+  关掉「自定义」时三个频段是灰的（app:hpEnabledBy）——Apple 的行为，别让用户以为自己能调。
+-->
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/pageScroll"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true"
+    android:scrollbars="none">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="@dimen/hp_page_margin"
+        android:paddingEnd="@dimen/hp_page_margin"
+        android:paddingTop="@dimen/hp_page_top_padding"
+        android:paddingBottom="@dimen/hp_page_bottom_padding">
+
+        <!-- 照 apple.com 官方图：这里是「推荐 / 自定义」两行单选（选中项右侧蓝勾），不是一个开关。
+             选「推荐」时下面的曲线变灰不可拖 —— Apple 也是这个行为。 -->
+        <me.hyperpods.bridge.ui.IosCard
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+
+            <me.hyperpods.bridge.ui.IosOptionRow
+                android:id="@+id/eqOptRecommended"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+
+            <me.hyperpods.bridge.ui.IosOptionRow
+                android:id="@+id/eqOptCustom"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+        </me.hyperpods.bridge.ui.IosCard>
+
+        <TextView
+            style="@style/HpText.SectionFooter"
+            android:text="@string/eq_official_note" />
+
+        <!-- 照 apple.com 官方图：不是三个横滑杆，而是一条曲线 + 三个可拖的节点（LOW/MID/HIGH 在下方）。
+             拖动写 setCustomEq(low, mid, high)；关掉「自定义均衡器」时整块变灰不可拖。 -->
+        <me.hyperpods.bridge.ui.IosCard
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/hp_card_gap">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingStart="@dimen/hp_row_h_padding"
+                android:paddingEnd="@dimen/hp_row_h_padding"
+                android:paddingTop="@dimen/hp_row_v_padding"
+                android:paddingBottom="@dimen/hp_row_v_padding">
+
+                <me.hyperpods.bridge.ui.IosEqGraph
+                    android:id="@+id/eqGraph"
+                    android:layout_width="match_parent"
+                    android:layout_height="@dimen/hp_eq_graph_height" />
+            </LinearLayout>
+        </me.hyperpods.bridge.ui.IosCard>
+
+        <me.hyperpods.bridge.ui.IosCard
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/hp_card_gap">
+
+            <me.hyperpods.bridge.ui.IosRow
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:hpTitle="@string/btn_reset"
+                app:hpKind="action"
+                app:hpFeature="action:eq_reset" />
+        </me.hyperpods.bridge.ui.IosCard>
+
+        <!-- 官方图（ipad-08）里「还原」这一卡下面什么都没有：
+             自加的脚注「选『推荐』时，曲线不可拖。」（footer_equalizer）官方没有，2026-10-11 删掉。
+             官方那张「试听卡」（歌手头像 + 播放键）需要无权分发的音频，不做（OI-H16 已收口）。 -->
+    </LinearLayout>
+</androidx.core.widget.NestedScrollView>

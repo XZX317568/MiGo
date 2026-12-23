@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="battery_display">电量显示</string>
+    <string name="row_lid_popup">开盖弹窗</string>
+    <string name="row_lid_popup_sub">开盖时弹出电量面板</string>
+    <string name="row_lid_island">超级岛电量</string>
+    <string name="row_lid_island_sub">关闭开盖弹窗时，通过超级岛显示电量</string>
+</resources>

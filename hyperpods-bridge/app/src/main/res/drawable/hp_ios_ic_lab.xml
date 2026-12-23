@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="@dimen/hp_nav_icon_size"
+    android:height="@dimen/hp_nav_icon_size"
+    android:viewportWidth="29"
+    android:viewportHeight="29">
+    <path
+        android:fillColor="@color/hp_purple"
+        android:pathData="M14.5,0 A14.5,14.5 0 1,1 14.5,29 A14.5,14.5 0 1,1 14.5,0 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="@color/hp_ic_nav_glyph"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M11.5,6H17.5 M12.5,6V12L7.5,20Q6.5,22 9,22H20Q22.5,22 21.5,20L16.5,12V6 M10.5,16H18.5" />
+</vector>

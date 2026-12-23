@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 融合设备中心卡片里「自适应」格子的图标选择器：选中态实色、未选中态星芒 30%（与宿主一致）。 -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_selected="true" android:drawable="@drawable/hp_hub_adaptive_on" />
+    <item android:drawable="@drawable/hp_hub_adaptive_off" />
+</selector>

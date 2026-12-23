@@ -1,0 +1,2 @@
+-keep class me.hyperpods.bridge.xposed.** { *; }
+-keep class de.robv.android.xposed.** { *; }

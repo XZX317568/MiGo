@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- review-01：保留现有控件与设置键，按用途归组。 -->
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/pageScroll"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true"
+    android:scrollbars="none">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="@dimen/hp_page_margin"
+        android:paddingEnd="@dimen/hp_page_margin"
+        android:paddingTop="@dimen/hp_page_top_padding"
+        android:paddingBottom="@dimen/hp_page_bottom_padding">
+
+<TextView style="@style/HpText.SectionHeader" android:tag="hp_header" android:text="@string/sec_press_hold" />
+<me.hyperpods.bridge.ui.IosCard android:layout_width="match_parent" android:layout_height="wrap_content">
+<me.hyperpods.bridge.ui.IosRow
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:hpTitle="@string/row_side_left"
+                app:hpKind="choice"
+                app:hpFeature="choice:press_hold_left"
+                app:hpDialog="press_hold" />
+<me.hyperpods.bridge.ui.IosRow
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:hpTitle="@string/row_side_right"
+                app:hpKind="choice"
+                app:hpFeature="choice:press_hold_right"
+                app:hpDialog="press_hold" />
+</me.hyperpods.bridge.ui.IosCard>
+
+<TextView style="@style/HpText.SectionHeader" android:tag="hp_header" android:text="@string/sec_press_actions" />
+<me.hyperpods.bridge.ui.IosCard android:layout_width="match_parent" android:layout_height="wrap_content">
+<me.hyperpods.bridge.ui.IosRow
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:hpTitle="@string/row_stem_single"
+                app:hpKind="choice"
+                app:hpFeature="choice:stem_single" />
+<me.hyperpods.bridge.ui.IosRow
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:hpTitle="@string/row_stem_double"
+                app:hpKind="choice"
+                app:hpFeature="choice:stem_double" />
+<me.hyperpods.bridge.ui.IosRow
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:hpTitle="@string/row_stem_triple"
+                app:hpKind="choice"
+                app:hpFeature="choice:stem_triple" />
+</me.hyperpods.bridge.ui.IosCard>
+
+<TextView style="@style/HpText.SectionHeader" android:tag="hp_header" android:text="@string/review_swipe" />
+<me.hyperpods.bridge.ui.IosCard android:layout_width="match_parent" android:layout_height="wrap_content">
+<me.hyperpods.bridge.ui.IosRow
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:hpTitle="@string/row_volume_swipe"
+                app:hpKind="toggle"
+                app:hpFeature="toggle:volume_swipe" 
+                app:hpSubtitle="@string/footer_volume_swipe" />
+<me.hyperpods.bridge.ui.IosRow android:layout_width="match_parent" android:layout_height="wrap_content" app:hpTitle="@string/row_volume_swipe_interval" app:hpKind="choice" app:hpFeature="choice:volume_swipe_interval" app:hpEnabledBy="toggle:volume_swipe" />
+</me.hyperpods.bridge.ui.IosCard>
+
+
+    </LinearLayout>
+</androidx.core.widget.NestedScrollView>

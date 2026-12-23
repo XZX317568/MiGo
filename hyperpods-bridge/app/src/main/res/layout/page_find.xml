@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  查找：把提示音播到左/右**某一侧**耳机（Apple「查找」页里我们协议能可靠做到的那一项）。
+  规则：卡片/行一律走 me.hyperpods.bridge.ui 里的 iOS 组件与 @style/HpText.*、@dimen/*_token，
+  页面里不写死字号、颜色、间距（AppResTest 会拦硬编码文案，token 由 IosMetricsTest 钉住）。
+
+  2026-10-11（本轮）：
+    · 旧的「双声道整条 + 盒寻物」两个入口撤掉 → 换成「左耳 / 右耳」两个声道按钮（各只在一侧发声）。
+      盒寻物入口**本期隐藏**：底层 AIDL playCaseFindSound / stopCaseFindSound 保留未删，只是不在页面上露出。
+    · 两行**复用** feature `action:find_pods`，左右靠 **row id**（rowFindLeft / rowFindRight）区分 ——
+      不新增 action 名，于是 AppFeature.kt 与 AppUiResourceTest 都不用动。
+    · 播放前由 MainActivity 先弹 App 风格的确认卡（先取下耳机），点「播放」才发声；
+      进入本页本身**不播**，也不会因为导航到这一页就出声。
+    · hpRequiresConnected：未连接时两行自动置灰不可点（只能连接态 + 已确认目标地址才可启动）。
+-->
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/pageScroll"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true"
+    android:scrollbars="none">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="@dimen/hp_page_margin"
+        android:paddingEnd="@dimen/hp_page_margin"
+        android:paddingTop="@dimen/hp_page_top_padding"
+        android:paddingBottom="@dimen/hp_page_bottom_padding">
+
+        <me.hyperpods.bridge.ui.IosCard
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+            <me.hyperpods.bridge.ui.IosRow
+                android:id="@+id/rowFindLeft"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:hpTitle="@string/row_find_left"
+                app:hpSubtitle="@string/row_find_left_sub"
+                app:hpKind="action"
+                app:hpFeature="action:find_pods"
+                app:hpRequiresConnected="true" />
+            <me.hyperpods.bridge.ui.IosRow
+                android:id="@+id/rowFindRight"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:hpTitle="@string/row_find_right"
+                app:hpSubtitle="@string/row_find_right_sub"
+                app:hpKind="action"
+                app:hpFeature="action:find_pods"
+                app:hpRequiresConnected="true" />
+        </me.hyperpods.bridge.ui.IosCard>
+
+        <TextView
+            style="@style/HpText.SectionFooter"
+            android:text="@string/footer_find_pods_hint" />
+
+    </LinearLayout>
+</androidx.core.widget.NestedScrollView>

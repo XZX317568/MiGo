@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="review_listening">聆听体验</string>
+    <string name="review_autoplay">自动播放</string>
+    <string name="review_swipe">音量轻扫</string>
+    <string name="review_crown">数码旋钮</string>
+    <string name="review_calls">通话</string>
+    <string name="review_assistant">语音助手</string>
+    <string name="review_charging">充电</string>
+    <string name="review_case">充电盒</string>
+    <string name="review_health">健康</string>
+    <string name="review_conversation_detail">讲话时降低媒体音量，并减少背景噪声。</string>
+    <string name="review_ear_detail">摘下一只耳机暂停当前播放，戴回时仅继续由 MiGo 暂停的内容。</string>
+    <string name="ear_playback_setup_title">检查连接与权限</string>
+    <string name="ear_playback_setup_action">检测与修复</string>
+    <string name="ear_playback_setup_detail">自动摘戴播放暂不可用。请在 LSPosed 启用 MiGo 并勾选蓝牙作用域。刚更新或改过作用域时，结束通话并暂停播放后重启手机。</string>
+    <string name="ear_playback_platform_unsupported">此系统暂不支持自动摘戴播放。已保留你的偏好，仍可手动控制播放。</string>
+    <string name="review_sleep_detail">入睡时自动暂停媒体播放。</string>
+    <string name="review_hr_unsupported">独立心率传感器仅适用于 Powerbeats Pro 2。</string>
+    <string name="review_hub_unavailable">暂时无法打开原生耳机卡片，请从融合设备中心进入。</string>
+    <string name="review_hub_connect">请先连接耳机，再打开融合设备卡片。</string>
+    <string name="eq_connect_to_adjust">连接耳机后可调整</string>
+    <string name="rename_name_required">请输入耳机名称</string>
+    <string name="rename_target_changed">已切换到另一副耳机，请重新打开改名</string>
+    <string name="setting_session_changed">耳机连接或机型已变化，请重新打开此设置</string>
+    <string name="diag_connection_timeout">暂未能恢复连接。请确认耳机在附近，完成配对后重试。</string>
+</resources>

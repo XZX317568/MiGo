@@ -1,0 +1,7 @@
+<resources>
+    <string name="head_app_details">Application details</string>
+    <string name="product_connections_title">Connections &amp; Devices</string>
+    <string name="product_device_info">Device information</string>
+    <string name="product_compatibility">Compatibility on this phone</string>
+    <string name="product_control_ready">Connected</string>
+</resources>

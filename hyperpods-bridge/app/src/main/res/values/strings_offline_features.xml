@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="offline_audio_title">调整聆听体验</string>
+    <string name="offline_audio_body">连接后查看音量、入耳检测和麦克风设置。</string>
+    <string name="offline_gestures_title">自定耳机手势</string>
+    <string name="offline_gestures_body">连接后查看支持的按压和轻扫操作。</string>
+    <string name="offline_timing_title">找到合适的按压节奏</string>
+    <string name="offline_timing_body">连接后查看按压速度、时长和听力设置。</string>
+    <string name="offline_calls_title">用耳机接听电话</string>
+    <string name="offline_calls_body">连接后查看接听、静音和语音提示选项。</string>
+    <string name="offline_find_title">用声音找耳机</string>
+    <string name="offline_find_body">请先取下耳机。连接后，可单独让左耳或右耳发出提示音。</string>
+    <string name="offline_battery_title">管理耳机充电</string>
+    <string name="offline_battery_body">连接后查看耳机支持的充电选项。</string>
+    <string name="offline_device_title">查看耳机详情</string>
+    <string name="offline_device_body">连接后查看型号、序列号和固件版本。</string>
+    <string name="offline_version_title">查看固件版本</string>
+    <string name="offline_version_body">连接后会在这里显示耳机的版本号。</string>
+    <string name="offline_eq_title">调出喜欢的音色</string>
+    <string name="offline_eq_body">连接兼容耳机后可调整低音、中音和高音。</string>
+    <string name="offline_hearing_title">查看听力设置</string>
+    <string name="offline_hearing_body">连接后查看耳机支持的听力功能。</string>
+    <string name="offline_choose_action">选择动作</string>
+</resources>

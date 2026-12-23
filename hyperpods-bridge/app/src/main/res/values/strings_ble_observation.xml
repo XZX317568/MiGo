@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="battery_home_missing">暂未读到电量</string>
+    <string name="ble_observation_idle">耳机电量</string>
+    <string name="ble_observation_scanning">读取电量中…</string>
+    <string name="ble_observation_reading">已更新预估电量</string>
+    <string name="ble_observation_unowned">请先确认耳机</string>
+    <string name="ble_observation_none">请打开充电盒</string>
+    <string name="ble_observation_permission">读取耳机电量</string>
+    <string name="ble_observation_bluetooth">请先打开蓝牙</string>
+    <string name="ble_observation_location">请先开启定位</string>
+    <string name="ble_observation_unsupported">此设备不支持附近扫描</string>
+    <string name="ble_observation_pair">请先配对并选择 AirPods</string>
+    <string name="ble_observation_failed">扫描失败</string>
+    <string name="ble_observation_wait">请稍后再试</string>
+    <string name="ble_observation_cancelled">扫描已停止</string>
+    <string name="ble_observation_refresh">刷新电量</string>
+    <string name="ble_observation_refresh_description">刷新附近耳机电量</string>
+    <string name="ble_observation_stop">停止</string>
+    <string name="ble_observation_grant">允许扫描</string>
+    <string name="ble_observation_settings">前往设置</string>
+    <string name="ble_battery_approximate">广播估值 · %1$d 秒前</string>
+    <string name="ble_battery_percent">约 %1$d%%</string>
+    <string name="battery_reading_age">耳机报告 · %1$d 秒前</string>
+</resources>

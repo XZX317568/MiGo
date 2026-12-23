@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/pageScroll"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true"
+    android:scrollbars="none">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="@dimen/hp_page_margin"
+        android:paddingEnd="@dimen/hp_page_margin"
+        android:paddingTop="@dimen/hp_page_top_padding"
+        android:paddingBottom="@dimen/hp_page_bottom_padding">
+
+        <me.hyperpods.bridge.ui.IosCard
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+            <me.hyperpods.bridge.ui.IosRow
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:hpTitle="@string/sec_advanced"
+                app:hpSubtitle="@string/more_sub_lab"
+                app:hpKind="nav"
+                app:hpIcon="@drawable/hp_ios_ic_pulse"
+                app:hpPage="lab" />
+            <me.hyperpods.bridge.ui.IosRow
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:hpTitle="@string/onboarding_title"
+                app:hpSubtitle="@string/more_sub_onboarding"
+                app:hpKind="nav"
+                app:hpIcon="@drawable/hp_ios_ic_guide"
+                app:hpPage="onboarding" />
+        </me.hyperpods.bridge.ui.IosCard>
+
+        <me.hyperpods.bridge.ui.IosCard
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/hp_card_gap">
+            <me.hyperpods.bridge.ui.IosRow
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:hpTitle="@string/product_experiments_title"
+                app:hpSubtitle="@string/product_experiments_summary"
+                app:hpKind="nav"
+                app:hpIcon="@drawable/hp_ios_ic_lab"
+                app:hpPage="experiments" />
+        </me.hyperpods.bridge.ui.IosCard>
+
+        <me.hyperpods.bridge.ui.IosCard
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/hp_card_gap">
+            <me.hyperpods.bridge.ui.IosRow
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:hpTitle="@string/sec_about_self"
+                app:hpSubtitle="@string/more_sub_about"
+                app:hpKind="nav"
+                app:hpIcon="@drawable/hp_ios_ic_info"
+                app:hpPage="about" />
+        </me.hyperpods.bridge.ui.IosCard>
+    </LinearLayout>
+</androidx.core.widget.NestedScrollView>

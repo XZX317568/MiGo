@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="hp_enhancement_title">32sp</dimen>
+    <dimen name="hp_enhancement_icon">36dp</dimen>
+    <dimen name="hp_enhancement_control_radius">24dp</dimen>
+    <dimen name="hp_enhancement_button_radius">24dp</dimen>
+    <dimen name="hp_support_feature_gap">6dp</dimen>
+    <dimen name="hp_support_outline_width">1dp</dimen>
+    <dimen name="hp_support_success_size">64dp</dimen>
+
+    <style name="HpText.EnhancementEyebrow" parent="HpText.Footnote">
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:letterSpacing">0.12</item>
+        <item name="android:textColor">@color/hp_bt_preview_secondary</item>
+    </style>
+    <style name="HpText.EnhancementTitle" parent="HpText.Title3">
+        <item name="android:textSize">@dimen/hp_enhancement_title</item>
+        <item name="android:letterSpacing">-0.025</item>
+    </style>
+    <style name="HpText.EnhancementFeature" parent="HpText.Body">
+        <item name="android:fontFamily">sans-serif-medium</item>
+    </style>
+    <style name="HpText.EnhancementChannel" parent="HpText.EnhancementFeature">
+        <item name="android:lineSpacingExtra">5dp</item>
+    </style>
+    <style name="HpText.EnhancementChannelDetail" parent="HpText.Subheadline">
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textColor">@color/hp_bt_preview_secondary</item>
+    </style>
+    <style name="HpText.EnhancementDetail" parent="HpText.Subheadline">
+        <item name="android:textColor">@color/hp_bt_preview_secondary</item>
+    </style>
+    <style name="HpText.EnhancementFootnote" parent="HpText.Footnote">
+        <item name="android:textColor">@color/hp_bt_preview_secondary</item>
+    </style>
+    <style name="HpText.EnhancementBadge" parent="HpText.Footnote">
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textColor">@color/hp_action_text</item>
+    </style>
+    <style name="HpText.EnhancementError" parent="HpText.EnhancementDetail">
+        <item name="android:textColor">?attr/colorError</item>
+    </style>
+
+    <color name="hp_enhancement_soft">#E8F1FF</color>
+    <color name="hp_enhancement_primary">#0067D8</color>
+    <color name="hp_enhancement_success">#248A3D</color>
+    <color name="hp_enhancement_success_bg">#E8F7ED</color>
+    <color name="hp_support_outline">#DEDFDF</color>
+    <color name="hp_support_battery_icon_bg">#E6F3EF</color>
+    <color name="hp_support_battery_icon">#16856A</color>
+    <color name="hp_support_hub_icon_bg">#F0EAFA</color>
+    <color name="hp_support_hub_icon">#7951B5</color>
+    <color name="hp_recovery_banner_bg">#FFF4E5</color>
+    <color name="hp_recovery_banner_stroke">#33FF9500</color>
+    <color name="hp_recovery_banner_accent">#C93400</color>
+</resources>

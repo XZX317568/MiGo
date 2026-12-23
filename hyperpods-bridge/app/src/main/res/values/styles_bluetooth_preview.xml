@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="hp_bt_preview_headline">32sp</dimen>
+    <color name="hp_bt_preview_bg">#F7F6F2</color>
+    <color name="hp_bt_preview_card">#FFFFFF</color>
+    <color name="hp_bt_preview_circle">#EBEBEB</color>
+    <color name="hp_bt_preview_secondary">#686A6E</color>
+    <color name="hp_bt_preview_blue">#007DFF</color>
+
+    <style name="HpText.BluetoothPreviewHeadline" parent="HpText.Title3">
+        <item name="android:textSize">@dimen/hp_bt_preview_headline</item>
+        <item name="android:letterSpacing">-0.025</item>
+    </style>
+    <style name="HpText.BluetoothPreviewSecondary" parent="HpText.Subheadline">
+        <item name="android:textColor">@color/hp_bt_preview_secondary</item>
+    </style>
+    <style name="HpText.BluetoothPreviewFootnote" parent="HpText.Footnote">
+        <item name="android:textColor">@color/hp_bt_preview_secondary</item>
+    </style>
+</resources>

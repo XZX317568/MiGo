@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 导航栏返回按钮的玻璃圆底（实测直径 ≈44pt）。浅色是近白、深色是 1C1C1E，带 0.5dp 微细描边以定义玻璃质感边缘。 -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_pressed="true">
+        <shape android:shape="oval">
+            <solid android:color="@color/hp_nav_circle_pressed" />
+            <stroke android:width="0.5dp" android:color="@color/hp_separator" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="oval">
+            <solid android:color="@color/hp_nav_circle" />
+            <stroke android:width="0.5dp" android:color="@color/hp_separator" />
+        </shape>
+    </item>
+</selector>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="onboarding_preview_heading">On-device example · %1$s</string>
+    <string name="onboarding_preview_replay">Replay example</string>
+    <string name="onboarding_preview_spoken">%1$s. %2$s</string>
+    <string name="onboarding_preview_volume_story">As you walk from a quiet room onto a busy street, the volume bar rises with the noise. Your volume stays unchanged.</string>
+    <string name="onboarding_preview_head_story">Experimental example: nod to answer a call or shake your head to decline. No gestures are tracked and no calls are handled here.</string>
+    <string name="onboarding_preview_island_story">The capsule at the top expands to show the earbuds and a sample charge of %1$s, then folds away. Its actual appearance varies by system version.</string>
+    <string name="onboarding_preview_popup_story">Open the lid and a MiGo battery card slides in. Sample readings: left earbud %1$s, right earbud %2$s, case %3$s.</string>
+    <string name="onboarding_preview_multi_story">Choose a phone or an iPad to play through the same AirPods. This example does not switch your audio source.</string>
+    <string name="onboarding_preview_conversation_story">As you speak, the music waveform gets smaller. When the conversation ends, the music returns. This example never uses the microphone or plays sound.</string>
+    <string name="onboarding_preview_environment">Ambient sound</string>
+    <string name="onboarding_preview_nod">Nod · Answer</string>
+    <string name="onboarding_preview_shake">Shake · Decline</string>
+    <string name="onboarding_preview_voice">Voice</string>
+    <string name="onboarding_preview_music">Music</string>
+    <string name="onboarding_preview_tablet">Tablet</string>
+</resources>

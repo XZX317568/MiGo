@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="@dimen/hp_nav_icon_size"
+    android:height="@dimen/hp_nav_icon_size"
+    android:viewportWidth="29"
+    android:viewportHeight="29">
+
+    <path
+        android:fillColor="@color/hp_ic_find_bg"
+        android:pathData="M14.5,0 A14.5,14.5 0 1,1 14.5,29 A14.5,14.5 0 1,1 14.5,0 Z" />
+    <path
+        android:fillColor="@color/hp_ic_find"
+        android:pathData="M14.5,14.5 m-11,0 a11,11 0 1 1 22,0 a11,11 0 1 1 -22,0" />
+    <path android:fillColor="#B4F6C9"
+        android:pathData="M14.5,14.5m-8.5,0a8.5,8.5 0 1,1 17,0a8.5,8.5 0 1,1 -17,0" />
+    <path android:fillColor="#6DE594"
+        android:pathData="M14.5,14.5m-6.3,0a6.3,6.3 0 1,1 12.6,0a6.3,6.3 0 1,1 -12.6,0" />
+    <path android:fillColor="#66FFFFFF"
+        android:pathData="M14.5,14.5L14.5,3.5A11,11 0 0,1 24.6,10.1Z" />
+    <path android:fillColor="@color/hp_ic_find_bg"
+        android:pathData="M14.5,14.5m-4.3,0a4.3,4.3 0 1,1 8.6,0a4.3,4.3 0 1,1 -8.6,0" />
+    <path
+        android:fillColor="@color/hp_ic_find_dot"
+        android:pathData="M14.5,14.5 m-3.4,0 a3.4,3.4 0 1 1 6.8,0 a3.4,3.4 0 1 1 -6.8,0" />
+</vector>

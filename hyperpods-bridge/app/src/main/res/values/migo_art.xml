@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 100-unit paths for the animated layer. The two platform vectors use literal copies. -->
+    <color name="migo_lid">#153AC1</color>
+    <color name="migo_grille">#1340B6</color>
+    <string name="migo_lid_path" translatable="false">M17 45V38Q17 15 40 15H60Q83 15 83 38V45Z</string>
+    <string name="migo_ear_path" translatable="false">M46.4 45H35.2L35.6 39.8Q35.7 38.5 33.9 38.4C26.5 37.8 22.8 34.7 22.6 29.8C22.6 23.3 27.6 20.3 34.4 20.3C40.9 20.3 44.7 23.8 45.3 29.8Z</string>
+    <string name="migo_grille_path" translatable="false">M29.2 32.7Q26.8 31.9 27.7 28.9L28.5 26.6Q29.6 23.8 32.2 24.9Q34.7 25.9 33.6 28.6L32.9 30.9Q31.9 33.6 29.2 32.7Z</string>
+    <string name="migo_front_path" translatable="false">M16.5 52Q16.5 50 18.5 50H81.5Q83.5 50 83.5 52V59Q83.5 81 60 81H40Q16.5 81 16.5 59Z</string>
+</resources>

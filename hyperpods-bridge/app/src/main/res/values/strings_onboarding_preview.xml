@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="onboarding_preview_heading">本机示例 · %1$s</string>
+    <string name="onboarding_preview_replay">重播示例</string>
+    <string name="onboarding_preview_spoken">%1$s。%2$s</string>
+    <string name="onboarding_preview_volume_story">从安静的房间走到街上，环境声变大，音量条随之升高。示例不会改变你的音量。</string>
+    <string name="onboarding_preview_head_story">实验功能示例：来电时，点头接听，摇头拒绝。这里不检测动作，也不处理来电。</string>
+    <string name="onboarding_preview_island_story">顶端的胶囊展开，露出耳机和示例电量 %1$s，然后收起。实际外观因系统版本而异。</string>
+    <string name="onboarding_preview_popup_story">打开盒盖，MiGo 电量卡滑入。示例读数：左耳 %1$s、右耳 %2$s、充电盒 %3$s。</string>
+    <string name="onboarding_preview_multi_story">一副 AirPods，可在手机和 iPad 之间选择播放设备。此示例不会切换音源。</string>
+    <string name="onboarding_preview_conversation_story">开口说话时，音乐波形变小；谈话结束，音乐恢复。示例不使用麦克风，也不播放声音。</string>
+    <string name="onboarding_preview_environment">环境声</string>
+    <string name="onboarding_preview_nod">点头 · 接听</string>
+    <string name="onboarding_preview_shake">摇头 · 拒绝</string>
+    <string name="onboarding_preview_voice">说话声</string>
+    <string name="onboarding_preview_music">音乐</string>
+    <string name="onboarding_preview_tablet">平板</string>
+</resources>

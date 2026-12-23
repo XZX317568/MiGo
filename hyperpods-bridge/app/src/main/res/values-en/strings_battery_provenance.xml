@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="battery_age_unknown">Update time unknown</string>
+    <string name="battery_case_report_age">Case report · %1$s</string>
+    <string name="battery_case_history_age">Case report · %1$s</string>
+    <string name="battery_case_history_label">Case</string>
+    <string name="battery_history_compact_trio">L%1$s R%2$s C%3$s</string>
+    <!-- Collapsed text keeps connection state; expanded content and the spoken trio retain every reading. -->
+    <string name="battery_history_compact_offline">Not connected</string>
+    <string name="battery_history_compact_trio_offline">Not connected · L%1$s R%2$s C%3$s</string>
+    <string name="notification_text_offline_with_age">Not connected · %1$s</string>
+    <string name="native_health_experimental_title">Health experiments</string>
+    <string name="native_experiments_title">Experiments</string>
+    <string name="nav_summary_experiments">Hearing assist · Ambient swipe</string>
+    <string name="nav_summary_experiments_hrm">Hearing assist · Swipe · Heart rate</string>
+    <string name="native_experimental_hrm_detail">Experimental control. The app does not display heart-rate readings.</string>
+</resources>

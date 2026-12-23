@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tier_card_label">当前设备档位</string>
+    <string name="tier_no_root_title">基础模式</string>
+    <string name="tier_root_title">通用增强设置</string>
+    <string name="tier_root_summary">已获得 Root 权限；若已开启 LSPosed 模块，请重启作用域宿主（或手机）后刷新。</string>
+    <string name="tier_xiaomi_title">小米系统增强</string>
+    <string name="tier_paused">系统增强已暂停，仍可使用 App 内控制。</string>
+    <string name="tier_verified">已验证：%1$s</string>
+    <string name="tier_separator">、</string>
+    <string name="tier_settings">蓝牙设置</string>
+    <string name="tier_widget">官方组件</string>
+    <string name="tier_hub">融合设备中心</string>
+    <string name="tier_island">超级岛</string>
+    <string name="tier_route">音频选路</string>
+    <string name="tier_vendor">厂商标识</string>
+    <string name="tier_multi">多设备回切环境</string>
+    <string name="tier_probe_root_missing">未检测到 Root 权限，可继续使用 App 内控制。</string>
+    <string name="tier_no_root_quiet_hint">尚未检测到增强能力，可使用 App 内控制。</string>
+    <string name="tier_probe_root_action">检测 Root / 系统增强</string>
+    <string name="tier_reprobe_root_action">重新检测 Root</string>
+    <string name="tier_probe_root_checking">正在检测 Root 权限…</string>
+    <string name="tier_probe_root_found">已检测到 Root 权限，已更新为对应档位</string>
+
+    <string name="tier_check_xiaomi_ready">已识别小米 / HyperOS 环境</string>
+</resources>

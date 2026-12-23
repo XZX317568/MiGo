@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="connection_switch_retry">AirPods changed. Tap the switch again.</string>
+    <string name="connection_idle">Control service on standby</string>
+    <string name="connection_checking_selected_model">Checking the selected AirPods model…</string>
+    <string name="connection_pairing_changed">Pairing updated; waiting to confirm the AirPods model</string>
+    <string name="connection_unsupported_model">Unsupported model: %1$s (only AirPods other than AirPods Max are supported)</string>
+    <string name="connection_model_changed">The reported model changed; select your AirPods again</string>
+    <string name="connection_handshake_failed">Control setup failed; reconnect to try again</string>
+    <string name="connection_nearby_request">A nearby device requested an AirPods connection</string>
+    <string name="connection_control_standby">Control on standby; viewing does not switch audio. Connects when you play or use a control</string>
+    <string name="connection_searching">Looking for AirPods…</string>
+    <string name="connection_recovering_attempt">Recovering the control connection (attempt %1$d)</string>
+    <string name="connection_recovery_stopped">The control connection keeps failing; automatic retries have stopped</string>
+    <string name="connection_stopped">Control service stopped</string>
+    <string name="connection_automatic_disabled">Automatic connection is off; you can connect the control service manually</string>
+    <string name="connection_battery_synced">Connected · Battery updated</string>
+    <string name="connection_control_unavailable">Bluetooth connected; control is unavailable. Reconnect the control service to try again</string>
+    <string name="connection_waiting_bluetooth">Control on standby; waiting for a Bluetooth connection</string>
+    <string name="connection_no_candidate">No paired AirPods found; you can choose a paired device manually</string>
+    <string name="connection_service_error">The connection service encountered a problem</string>
+    <string name="connection_checking_named_model">Checking the model of %1$s…</string>
+    <string name="connection_channel_failed">Could not create the control connection</string>
+    <string name="connection_control_timeout">Control connection timed out; try again</string>
+    <string name="connection_control_failed">Control connection failed</string>
+    <string name="connection_channel_ready_checking_model">Control channel connected; checking the model…</string>
+    <string name="connection_model_unconfirmed">Could not confirm the model; waiting to retry the control connection</string>
+    <string name="connection_control_ready">Connected · Controls ready</string>
+    <string name="connection_battery_unread">Bluetooth connected; battery unavailable. Control is on standby</string>
+    <string name="connection_control_disconnected">Control connection disconnected</string>
+    <string name="connection_error_detail">%1$s: %2$s</string>
+</resources>

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="review_listening">Listening experience</string>
+    <string name="review_autoplay">Automatic playback</string>
+    <string name="review_swipe">Volume swipe</string>
+    <string name="review_crown">Digital Crown</string>
+    <string name="review_calls">Calls</string>
+    <string name="review_assistant">Voice assistant</string>
+    <string name="review_charging">Charging</string>
+    <string name="review_case">Charging case</string>
+    <string name="review_health">Health</string>
+    <string name="review_conversation_detail">Lower media volume and reduce background noise when you speak.</string>
+    <string name="review_ear_detail">Remove an earbud to pause. Put it back to resume only the player MiGo paused.</string>
+    <string name="ear_playback_setup_title">Check connection and permissions</string>
+    <string name="ear_playback_setup_action">Diagnostics and recovery</string>
+    <string name="ear_playback_setup_detail">Automatic ear playback is unavailable. Enable MiGo and its Bluetooth scope in LSPosed. After an update or scope change, finish calls and pause playback before restarting your phone.</string>
+    <string name="ear_playback_platform_unsupported">This system does not support automatic ear playback. Your preference is saved; you can still control playback manually.</string>
+    <string name="review_sleep_detail">Pause media automatically when you fall asleep.</string>
+    <string name="review_hr_unsupported">The separate heart-rate sensor is available only on Powerbeats Pro 2.</string>
+    <string name="review_hub_unavailable">Cannot open the native headphone card. Open it from the device hub.</string>
+    <string name="review_hub_connect">Connect your headphones before opening their device card.</string>
+    <string name="eq_connect_to_adjust">Connect to adjust</string>
+    <string name="rename_name_required">Enter a name for your headphones</string>
+    <string name="rename_target_changed">Different headphones are connected. Reopen the name editor.</string>
+    <string name="setting_session_changed">The headphone connection or model changed. Reopen this setting.</string>
+    <string name="diag_connection_timeout">Connection was not restored. Check that your headphones are nearby and paired, then try again.</string>
+</resources>

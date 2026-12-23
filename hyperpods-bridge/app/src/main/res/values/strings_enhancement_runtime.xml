@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="enhancement_enabled_title">系统增强已启用</string>
+    <string name="enhancement_enabled_detail">实际可用项目以本机兼容性检查为准。暂停后仍可用 App 控制耳机，功能偏好会保留。</string>
+    <string name="enhancement_paused_title">系统增强已暂停</string>
+    <string name="enhancement_paused_detail">已请求停止系统页、融合中心、开盖提示和官方组件的增强。普通蓝牙音频和 App 控制继续可用。</string>
+    <string name="enhancement_pause_action">暂停系统增强</string>
+    <string name="enhancement_resume_action">恢复系统增强</string>
+    <string name="enhancement_reload_note">升级后若系统入口仍未更新，先结束通话并暂停播放，再重启手机加载新版模块；重启后重新打开对应入口检查。开关不会主动重启系统组件或切断蓝牙，设备识别标识会在下次重启蓝牙后完全更新。</string>
+    <string name="enhancement_save_failed">未能保存暂停状态，请重试</string>
+    <string name="enhancement_call_recovery_title">需要恢复通话权限</string>
+    <string name="enhancement_call_restore_pending">有一条通话权限恢复记录待处理。启动 App 不会申请 Root；你可以主动恢复原权限。</string>
+    <string name="enhancement_call_restore_action">恢复原通话权限</string>
+    <string name="enhancement_call_restore_confirm">这会申请 Root，只恢复本模块修改过的通话管理权限，不更换默认电话应用。头部动作通话功能须先关闭。</string>
+    <string name="enhancement_call_restoring">正在恢复原通话权限…</string>
+    <string name="enhancement_call_restore_done">通话权限恢复已完成</string>
+    <string name="enhancement_call_restore_failed">未能恢复原通话权限，记录已保留；请关闭头部动作通话功能后重试。</string>
+    <string name="enhancement_experimental_tools">实验工具</string>
+    <string name="enhancement_root_test_action">测试小爱 · 需要 Root</string>
+    <string name="enhancement_root_test_detail">仅用于验证当前系统的小爱启动链路。普通语音助手请求使用 Android 标准入口。</string>
+    <string name="enhancement_root_test_confirm">这次测试会申请 Root 并尝试打开小爱。测试结果只说明本次启动情况。</string>
+    <string name="enhancement_root_test_start">开始测试</string>
+    <string name="enhancement_root_test_failed">未能打开小爱测试页</string>
+    <string name="enhancement_cap_settings">系统蓝牙耳机页</string>
+    <string name="enhancement_cap_hub">系统融合中心卡片</string>
+    <string name="enhancement_cap_widget">小米官方电池小组件</string>
+    <string name="enhancement_reason_paused">系统增强已暂停，恢复后重新检测。</string>
+    <string name="enhancement_reason_wired">系统入口已正常生效。</string>
+    <string name="enhancement_reason_unwired">当前系统入口暂未生效，可在诊断中查看修复建议。</string>
+</resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="diag_bluetooth_permission">Nearby devices permission is needed to connect.</string>
+    <string name="connection_permission_detail">Grant the Nearby devices permission to connect and read battery levels.</string>
+    <string name="connection_permission_settings_detail">Allow Nearby devices access in MiGo settings.</string>
+    <string name="onboarding_permission_detail">Nearby devices access connects and controls your AirPods. You can keep browsing without it.</string>
+</resources>

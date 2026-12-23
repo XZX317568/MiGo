@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  IosRow 的声明式接口：一行的样子（标题/副标题/图标/种类）与它的能力（绑哪个 AIDL feature）
+  都写在布局里，Kotlin 侧只认种类 + feature 名。这样新增一行是"加一段 XML"，不用动渲染代码。
+
+  hpFeature 的语法（见 AppFeature.parse）：
+    toggle:<id>  通用开关（服务端 BoolFeature 表）
+    choice:<id>  通用选项（服务端 ChoiceFeature 表）
+    switch:<name> / slider:<name> / info:<name> / action:<name>  固定功能的具名通道
+-->
+<resources>
+    <declare-styleable name="IosRow">
+        <attr name="hpTitle" format="reference" />
+        <attr name="hpSubtitle" format="reference" />
+        <attr name="hpKind" format="enum">
+            <enum name="nav" value="0" />
+            <enum name="toggle" value="1" />
+            <enum name="choice" value="2" />
+            <enum name="info" value="3" />
+            <enum name="action" value="4" />
+            <enum name="slider" value="5" />
+            <enum name="status" value="6" />
+            <!-- 系统媒体音量行（Apple 主页分段控件下面那条 Volume）：不走 AIDL，走 AudioManager -->
+            <enum name="volume" value="7" />
+        </attr>
+        <attr name="hpFeature" format="string" />
+        <attr name="hpValue" format="reference" />
+        <attr name="hpPage" format="string" />
+        <attr name="hpDialog" format="string" />
+        <attr name="hpRangeMin" format="integer" />
+        <attr name="hpRangeMax" format="integer" />
+        <attr name="hpLabelStart" format="reference" />
+        <attr name="hpLabelEnd" format="reference" />
+        <attr name="hpEnabledBy" format="string" />
+        <attr name="hpRequiresCase" format="boolean" />
+        <attr name="hpRequiresConnected" format="boolean" />
+        <!-- 行首的彩色图标（Apple 的导航行：音频与路径 / 控制与手势 / 无障碍 / 电池 / 查找） -->
+        <attr name="hpIcon" format="reference" />
+        <!-- 仅当聆听模式等于某个值时才显示本行（"adaptive" = 选中自适应时才出现那条强度滑杆） -->
+        <attr name="hpVisibleWhenMode" format="string" />
+        <!-- 无标题滑杆是否在右侧显示数值（提示声音量官方显示 100%，自适应强度不显示） -->
+        <attr name="hpShowValue" format="boolean" />
+    </declare-styleable>
+
+    <!--
+      IosBatteryView 的可选尺寸。默认是列表里那枚 24×12（@dimen/hp_battery_track_*）；
+      头图上官方画得更大（实测 36×15pt），所以布局可以按令牌单独给尺寸。
+      不写这两个属性 = 老行为，列表里的电量图形完全不受影响。
+    -->
+    <declare-styleable name="IosBatteryView">
+        <attr name="hpBatteryRing" format="boolean" />
+        <attr name="hpBatteryWidth" format="dimension" />
+        <attr name="hpBatteryHeight" format="dimension" />
+    </declare-styleable>
+</resources>

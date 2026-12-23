@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="enhanced_access_intro">App battery readings, listening modes, ordinary earbud settings, low-battery alerts, finding earbuds, diagnostics, preference transfer, and all system integration enhancements are free.</string>
+    <string name="enhanced_access_features">System integration and device sharing</string>
+    <string name="enhanced_access_free_controls">Battery readings, listening modes, EQ, ordinary gesture settings and finding earbuds. Options depend on the model and current earbud reports.</string>
+    <string name="enhanced_access_free_connection">Paired-device selection, connection help, low-battery alerts, compatibility checks, diagnostics and preference transfer.</string>
+    <string name="enhanced_access_free_popup">Both the MiGo custom open-case card and the native island can be configured in system display settings.</string>
+    <string name="enhanced_setup_title">Enhancement setup on this phone</string>
+    <string name="enhanced_setup_detail">“Unconfirmed” means no recent status is available. You do not need to repeat setup.</string>
+    <string name="enhanced_setup_access_on">System enhancements enabled</string>
+    <string name="enhanced_setup_access_paused">System enhancements paused</string>
+    <string name="enhanced_setup_paused_detail">Settings are saved. Bluetooth audio and basic controls still work. Some system features may remain active until the phone restarts.</string>
+    <string name="enhanced_setup_ready_count">Confirmed ready on this phone: %1$d. See each feature below.</string>
+    <string name="enhanced_setup_available">Ready</string>
+    <string name="enhanced_setup_unconfirmed">Unconfirmed</string>
+    <string name="enhanced_setup_paused">Paused</string>
+    <string name="enhanced_setup_pending">Needs setup</string>
+    <string name="enhanced_setup_unsupported">Unavailable</string>
+    <string name="enhanced_setup_verify">Configure as needed</string>
+    <string name="enhanced_setup_bluetooth">System Bluetooth details</string>
+    <string name="enhanced_setup_bluetooth_detail">View battery levels and change listening modes in the system earbud page.</string>
+    <string name="enhanced_setup_hub">Integrated device card</string>
+    <string name="enhanced_setup_hub_detail">Control your earbuds from Xiaomi’s device center.</string>
+    <string name="enhanced_setup_island">Native island</string>
+    <string name="enhanced_setup_island_detail">See connection and device-sharing status through the system interface.</string>
+    <string name="enhanced_setup_widget">Official battery widget</string>
+    <string name="enhanced_setup_widget_detail">Show earbud battery levels in Xiaomi’s official 2×2 battery widget.</string>
+    <string name="enhanced_setup_multi">Share with Apple devices</string>
+    <string name="enhanced_setup_multi_detail">See where audio is playing and bring it back to this phone.</string>
+    <string name="enhanced_setup_open_bluetooth">Open Bluetooth settings</string>
+    <string name="enhanced_setup_open_guide">View setup steps</string>
+    <string name="enhanced_setup_hub_step_badge">Setup guide · 3 steps</string>
+    <string name="enhanced_setup_open_repair">Check &amp; repair</string>
+    <string name="enhanced_setup_close">Got it</string>
+    <string name="enhanced_setup_hub_steps">1. Open MiGo in LSPosed, enable the module and select its recommended scopes.\n\n2. Connect your AirPods, then open Xiaomi’s device center and select the earbuds.\n\n3. If the card is missing, run Check &amp; Repair. If it is still missing after a module update, end calls and pause playback, restart the phone, then reopen Xiaomi’s device center.</string>
+    <string name="enhanced_setup_open_island">Configure the island</string>
+    <string name="enhanced_setup_open_widget">View widget setup</string>
+    <string name="enhanced_setup_open_connect">Configure device sharing</string>
+    <string name="enhanced_setup_check">Compatibility check</string>
+    <string name="enhanced_setup_technical">Technical details</string>
+    <string name="enhanced_setup_technical_close">Hide technical details</string>
+    <string name="enhanced_setup_technical_intro">These are the most recent system component checks. Recheck after system, module, or app updates.</string>
+    <string name="enhanced_setup_technical_item">%1$s\n%2$s · %3$s</string>
+    <string name="enhanced_setup_host_unknown">Component version not read</string>
+    <string name="enhanced_setup_no_host">System display and Bluetooth capabilities</string>
+    <string name="enhanced_setup_open_failed">Could not open this entry. Use the compatibility check for the next step.</string>
+</resources>

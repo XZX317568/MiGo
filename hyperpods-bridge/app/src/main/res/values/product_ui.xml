@@ -1,0 +1,7 @@
+<resources>
+    <string name="head_app_details">应用技术详情</string>
+    <string name="product_connections_title">连接与设备</string>
+    <string name="product_device_info">设备信息</string>
+    <string name="product_compatibility">本机兼容性</string>
+    <string name="product_control_ready">已连接</string>
+</resources>

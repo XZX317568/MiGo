@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="transparency_title">Transparency tuning · Experimental</string>
+    <string name="transparency_experiment_detail">Ambient sound, balance and tone. Start manually; initially for AirPods Pro 2 (A3049).</string>
+    <string name="transparency_intro">Adjust ambient sound in Transparency mode. Start manually; initially for AirPods Pro 2 (A3049).</string>
+    <string name="transparency_back">Back</string>
+    <string name="transparency_read">Start this experiment and read</string>
+    <string name="transparency_retry">Check and read again</string>
+    <string name="transparency_refresh">Read headphone settings again</string>
+    <string name="transparency_stop">Close this experimental connection</string>
+    <string name="transparency_enabled">Apply transparency tuning</string>
+    <string name="transparency_shared">Settings stay on the headphones and are shared with Apple devices. Leaving this page closes the experimental connection; settings already written are kept.</string>
+    <string name="transparency_gain_group">Ambient sound and balance</string>
+    <string name="transparency_amplification">Ambient amplification</string>
+    <string name="transparency_amplification_hint">Move right for more ambient sound while keeping the current balance.</string>
+    <string name="transparency_balance">Left/right balance</string>
+    <string name="transparency_balance_hint">Negative favors left, positive favors right, and 0 is centered.</string>
+    <string name="transparency_gain_limit">The available range follows the other setting to keep both ears within range.</string>
+    <string name="transparency_left">Left ear</string>
+    <string name="transparency_right">Right ear</string>
+    <string name="transparency_tone">Tone</string>
+    <string name="transparency_tone_hint">Move left for a darker tone or right for a brighter tone.</string>
+    <string name="transparency_noise">Ambient noise reduction</string>
+    <string name="transparency_noise_hint">Move right for stronger reduction.</string>
+    <string name="transparency_conversation">Conversation boost</string>
+    <string name="transparency_apply">Apply this setting</string>
+    <string name="transparency_apply_control">Apply %1$s</string>
+    <string name="transparency_ear_control">%1$s · %2$s</string>
+    <string name="transparency_value">%1$s: %2$d</string>
+    <string name="transparency_off">Not started · No automatic setting changes</string>
+    <string name="transparency_unavailable">Experimental connection unavailable</string>
+    <string name="transparency_reading">Reading complete settings…</string>
+    <string name="transparency_ready">Current headphone settings received</string>
+    <string name="transparency_writing">Reading again and changing this setting…</string>
+    <string name="transparency_verifying">Headphones accepted the write; checking readback…</string>
+    <string name="transparency_confirmed">Confirmed by headphone readback</string>
+    <string name="transparency_not_applied">Target not confirmed; showing current headphone settings</string>
+    <string name="transparency_accepted_unconfirmed">Write accepted, but the result could not be confirmed. Read again.</string>
+    <string name="transparency_error">Experimental connection closed</string>
+    <string name="transparency_reason_session">The headphone session changed. Reconnect the intended headphones, then read again.</string>
+    <string name="transparency_reason_unavailable">Requires an active compatible AirPods control connection and device support. Check connection and compatibility on the home page.</string>
+    <string name="transparency_reason_connection">Could not establish or keep the tuning connection. Check the headphones are connected, then retry.</string>
+    <string name="transparency_reason_timeout">The headphones did not respond in time. You can retry manually.</string>
+    <string name="transparency_reason_value">The settings format or available range changed. Read again before adjusting.</string>
+    <string name="transparency_reason_rejected">The headphones rejected the request. Read again before retrying.</string>
+</resources>

@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Apple 系统语义色（深色）。与 values/colors.xml 一一对应，缺一个就会在深色下露出浅色值。 -->
+<resources>
+    <color name="hp_grouped_bg">#000000</color>          <!-- systemGroupedBackground (dark) -->
+    <color name="hp_card_bg">#1C1C1E</color>
+    <color name="hp_press_highlight">#1FFFFFFF</color>
+
+    <color name="hp_label">#FFFFFF</color>
+    <color name="hp_label2">#99EBEBF5</color>            <!-- rgba(235,235,245,.6) -->
+    <color name="hp_label3">#4DEBEBF5</color>
+    <color name="hp_separator">#A6545458</color>         <!-- rgba(84,84,88,.65) -->
+
+    <color name="hp_tint">#0A84FF</color>                <!-- systemBlue (dark) -->
+    <color name="hp_text_tint">#5AA8FF</color>
+    <color name="hp_text_tint_pressed">#A2D1FF</color>
+    <color name="hp_green">#30D158</color>
+    <color name="hp_red">#FF453A</color>
+    <color name="hp_orange">#FF9F0A</color>
+    <color name="hp_yellow">#FFD60A</color>
+    <color name="hp_purple">#BF5AF2</color>
+    <color name="hp_teal">#40C8E0</color>
+    <color name="hp_indigo">#5E5CE6</color>
+    <color name="hp_gray">#8E8E93</color>
+    <color name="hp_gray4">#3A3A3C</color>
+
+    <color name="hp_segment_bg">#2C2C2E</color>
+    <color name="hp_segment_thumb">#E5E5EA</color>
+    <color name="hp_segment_stroke">#00000000</color>
+    <color name="hp_segment_selected_tint">#000000</color>
+    <color name="hp_segment_unselected_tint">#FFFFFF</color>
+
+    <color name="hp_switch_off">#39393D</color>
+    <color name="hp_switch_on">#30D158</color>
+    <color name="hp_switch_thumb_color">#FFFFFF</color>
+    <color name="hp_switch_shadow">#40000000</color>
+
+    <color name="hp_slider_track_bg">#33EBEBF5</color>
+    <color name="hp_slider_track_fill">#0A84FF</color>
+    <color name="hp_slider_thumb_color">#FFFFFF</color>
+    <color name="hp_slider_thumb_stroke">#00000000</color>
+
+    <color name="hp_battery_track">#4DFFFFFF</color>
+    <color name="hp_battery_outline">#4DEBEBF5</color>
+    <color name="hp_eq_low">#FFD60A</color>
+    <color name="hp_eq_mid">#40C8E0</color>
+    <color name="hp_eq_high">#30D158</color>
+    <color name="hp_eq_curve">#64B5F6</color>
+    <color name="hp_eq_spectrum">#3DA8E063</color>
+    <color name="hp_nav_circle">#1C1C1E</color>
+    <color name="hp_nav_circle_pressed">#2C2C2E</color>
+    <color name="hp_battery_fill">#FFFFFF</color>
+
+    <!-- 主页 5 个导航行图标（深色）。与 values/colors.xml 一一对应，缺一个就编译不过/露浅色值。
+         深色值同样按 Apple 的 dark 语义色板（实测见 values/colors.xml 的注释）。 -->
+    <color name="hp_ic_audio_routing">#FF375F</color>     <!-- systemPink (dark) -->
+    <color name="hp_ic_controls">#8E8E93</color>          <!-- systemGray（图标色不随深浅反转） -->
+    <color name="hp_ic_a11y">#0A84FF</color>              <!-- systemBlue (dark) -->
+    <color name="hp_ic_battery">#30D158</color>           <!-- systemGreen (dark) -->
+    <color name="hp_ic_find">#30D158</color>
+    <color name="hp_ic_find_bg">#FFFFFF</color>
+    <color name="hp_ic_find_dot">#0A84FF</color>
+    <color name="hp_ic_nav_glyph">#FFFFFF</color>
+
+    <color name="hp_window_bg">@color/hp_grouped_bg</color>
+    <color name="hp_card_ripple">@color/hp_press_highlight</color>
+    <color name="hp_card_sub">@color/hp_label2</color>
+    <color name="hp_accent">@color/hp_tint</color>
+    <color name="hp_text_primary">@color/hp_label</color>
+    <color name="hp_text_secondary">@color/hp_label2</color>
+    <color name="hp_text_caption">@color/hp_label3</color>
+    <color name="hp_divider">@color/hp_separator</color>
+    <color name="hp_status_green">@color/hp_green</color>
+    <color name="hp_status_gray">@color/hp_gray</color>
+    <color name="hp_charging_green">@color/hp_green</color>
+    <color name="hp_low_battery_red">@color/hp_red</color>
+    <color name="hp_mode_unselected_bg">@color/hp_segment_bg</color>
+    <color name="hp_mode_unselected_tint">@color/hp_label2</color>
+    <color name="hp_mode_selected_bg">@color/hp_segment_thumb</color>
+    <color name="hp_mode_selected_tint">@color/hp_label</color>
+    <color name="hp_volume_track">#101012</color>
+    <color name="hp_volume_fill">#8B8B8F</color>
+    <color name="hp_volume_glyph">#404044</color>
+    <color name="hp_sidebar_bg">#17191C</color>
+    <color name="hp_adaptive_track">#353539</color>
+    <color name="hp_adaptive_thumb">#E5E5EA</color>
+    <color name="hp_adaptive_glyph">#000000</color>
+
+    <!-- 能力状态 pill（深色）：降饱和底 + 浅色文字。 -->
+    <color name="hp_pill_green_bg">#3330D158</color>
+    <color name="hp_pill_green_text">#63E68B</color>
+    <color name="hp_pill_orange_bg">#33FF9F0A</color>
+    <color name="hp_pill_orange_text">#FFB340</color>
+    <color name="hp_pill_red_bg">#33FF453A</color>
+    <color name="hp_pill_red_text">#FF7B72</color>
+    <color name="hp_pill_blue_bg">#330A84FF</color>
+    <color name="hp_pill_blue_text">#6BB3FF</color>
+    <color name="hp_pill_gray_bg">#338E8E93</color>
+    <color name="hp_pill_gray_text">#AEAEB2</color>
+
+    <!-- 诊断评分环（深色） -->
+    <color name="hp_diag_ring_track">#2C2C2E</color>
+    <color name="hp_diag_ring_green_end">#63E68B</color>
+    <color name="hp_diag_ring_orange_end">#FFD426</color>
+    <color name="hp_diag_ring_red_end">#FF7B72</color>
+    <color name="hp_diag_ring_blue_end">#64D2FF</color>
+    <color name="hp_diag_surface_inset">#262629</color>
+    <color name="hp_diag_row_action_bg">#343438</color>
+    <color name="hp_diag_row_action_stroke">#1AFFFFFF</color>
+    <color name="hp_lid_popup_surface">#F21C1C1E</color>
+    <color name="hp_lid_popup_stroke">#26FFFFFF</color>
+    <color name="hp_banner_surface">#F02C2C2E</color>
+    <color name="hp_banner_stroke">#29FFFFFF</color>
+</resources>

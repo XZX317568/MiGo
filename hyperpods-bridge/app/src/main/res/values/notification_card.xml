@@ -1,0 +1,17 @@
+<resources>
+    <color name="notification_mode_fill">#14007AFF</color>
+    <string name="notification_card_left">左耳</string>
+    <string name="notification_card_right">右耳</string>
+    <string name="notification_card_case">充电盒</string>
+    <string name="notification_card_device">耳机</string>
+    <string name="notification_card_ambient">通透</string>
+    <string name="notification_card_anc">降噪</string>
+    <string name="notification_card_adaptive">自适应</string>
+    <string name="notification_card_pending">正在切到%1$s…</string>
+    <string name="notification_card_failed">切换失败 · 仍是%1$s</string>
+    <string name="notification_card_command_failed">未能切换模式，请稍后再试</string>
+    <string name="notification_card_selected">%1$s，已选中</string>
+    <string name="notification_card_charging">%1$s，正在充电</string>
+    <string name="notification_card_connected">已连接</string>
+    <string name="notification_card_compact_pair">左 %1$s · 右 %2$s</string>
+</resources>

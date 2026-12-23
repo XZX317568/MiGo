@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="enhancement_enabled_title">System enhancements enabled</string>
+    <string name="enhancement_enabled_detail">Check this phone’s compatibility report for available features. Pausing keeps App controls available and preserves your preferences.</string>
+    <string name="enhancement_paused_title">System enhancements paused</string>
+    <string name="enhancement_paused_detail">Enhanced Settings pages, the device hub, lid prompts and official widget data are requested to stop. Normal Bluetooth audio and App controls remain available.</string>
+    <string name="enhancement_pause_action">Pause system enhancements</string>
+    <string name="enhancement_resume_action">Resume system enhancements</string>
+    <string name="enhancement_reload_note">If system features still show the old behavior after a module update, end calls and pause playback, then restart the phone to load the updated module. Reopen those features afterward to check. This switch does not restart system components or disconnect Bluetooth. The Bluetooth device identifier updates fully when Bluetooth next starts.</string>
+    <string name="enhancement_save_failed">Could not save the pause state. Try again.</string>
+    <string name="enhancement_call_recovery_title">Call permission recovery needed</string>
+    <string name="enhancement_call_restore_pending">A call-permission recovery record is pending. App startup does not request Root; you can restore the previous permission explicitly.</string>
+    <string name="enhancement_call_restore_action">Restore previous call permission</string>
+    <string name="enhancement_call_restore_confirm">This requests Root to restore only the call-management permission changed by this module. It does not change your default dialer. Head-action call handling must be off.</string>
+    <string name="enhancement_call_restoring">Restoring previous call permission…</string>
+    <string name="enhancement_call_restore_done">Call-permission recovery completed</string>
+    <string name="enhancement_call_restore_failed">Could not restore the previous call permission. The recovery record is kept. Turn off head-action call handling and try again.</string>
+    <string name="enhancement_experimental_tools">Experimental tools</string>
+    <string name="enhancement_root_test_action">Test XiaoAI · Requires Root</string>
+    <string name="enhancement_root_test_detail">Tests the XiaoAI launch path on this system. Regular assistant requests use Android’s standard entry points.</string>
+    <string name="enhancement_root_test_confirm">This test requests Root and attempts to open XiaoAI. The result describes this launch attempt only.</string>
+    <string name="enhancement_root_test_start">Start test</string>
+    <string name="enhancement_root_test_failed">Could not open the XiaoAI test</string>
+    <string name="enhancement_cap_settings">System Bluetooth headphone page</string>
+    <string name="enhancement_cap_hub">System device hub card</string>
+    <string name="enhancement_cap_widget">Xiaomi battery widget</string>
+    <string name="enhancement_reason_paused">System enhancements are paused. Resume to check them again.</string>
+    <string name="enhancement_reason_wired">Active in this system entry.</string>
+    <string name="enhancement_reason_unwired">This system entry is not active yet. Open diagnostics for repair steps.</string>
+</resources>

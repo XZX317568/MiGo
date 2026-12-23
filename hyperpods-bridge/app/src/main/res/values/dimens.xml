@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- App-only design tokens: HTML-inspired native layout, scalable text and touch targets. -->
+<resources>
+    <dimen name="hp_pill_radius">26dp</dimen>
+    <dimen name="hp_update_version">38sp</dimen>
+    <dimen name="hp_update_sheet_radius">32dp</dimen>
+    <dimen name="hp_nav_height">52dp</dimen>
+    <dimen name="hp_nav_button">44dp</dimen>
+    <dimen name="hp_nav_button_margin">13dp</dimen>
+    <dimen name="hp_connection_action_height">48dp</dimen>
+    <dimen name="hp_connection_action_gap">12dp</dimen>
+    <dimen name="hp_page_margin">16dp</dimen>
+    <dimen name="hp_page_top_padding">8dp</dimen>
+    <dimen name="hp_choice_top_padding">40dp</dimen>
+    <dimen name="hp_page_bottom_padding">36dp</dimen>
+    <dimen name="hp_header_top_gap">24dp</dimen>
+    <dimen name="hp_header_bottom_gap">8dp</dimen>
+
+    <dimen name="hp_card_radius">24dp</dimen>
+    <dimen name="hp_card_gap">24dp</dimen>
+
+    <dimen name="hp_row_min_height">52dp</dimen>
+    <dimen name="hp_row_h_padding">20dp</dimen>
+    <dimen name="hp_row_v_padding">11dp</dimen>
+    <dimen name="hp_separator_height">0.33dp</dimen>
+    <dimen name="hp_eq_graph_height">240dp</dimen>
+    <dimen name="hp_eq_graph_padding">16dp</dimen>
+    <dimen name="hp_eq_graph_label_gap">10dp</dimen>
+    <dimen name="hp_eq_node_radius">6dp</dimen>
+
+    <dimen name="hp_hero_art_row_height">64dp</dimen>
+    <dimen name="hp_hero_bud_width">46dp</dimen>
+    <dimen name="hp_hero_bud_height">64dp</dimen>
+    <dimen name="hp_hero_bud_gap">4dp</dimen>
+    <dimen name="hp_hero_case_width">75dp</dimen>
+    <dimen name="hp_hero_bud_col_width">58dp</dimen>
+
+    <dimen name="hp_hero_battery_width">30dp</dimen>
+    <dimen name="hp_hero_battery_height">30dp</dimen>
+    <dimen name="hp_hero_badge_size">12dp</dimen>
+    <dimen name="hp_hero_badge_gap">5dp</dimen>
+    <dimen name="hp_hero_badge_text">9dp</dimen>
+    <dimen name="hp_hero_case_gap">32dp</dimen>
+    <dimen name="hp_detail_max_width">800dp</dimen>
+    <dimen name="hp_hero_top_padding">16dp</dimen>
+    <dimen name="hp_hero_bottom_padding">24dp</dimen>
+    <dimen name="hp_hero_battery_gap">10dp</dimen>
+    <dimen name="hp_hero_pct_gap">2dp</dimen>
+
+    <dimen name="hp_row_subtitle_gap">3dp</dimen>
+    <dimen name="hp_row_icon">24dp</dimen>
+    <dimen name="hp_row_icon_gap">12dp</dimen>
+    <dimen name="hp_diagnostic_status_dot_size">8dp</dimen>
+    <dimen name="hp_chevron_width">8dp</dimen>
+    <dimen name="hp_chevron_height">14dp</dimen>
+    <dimen name="hp_row_trailing_gap">6dp</dimen>
+
+    <dimen name="hp_switch_width">56dp</dimen>
+    <dimen name="hp_switch_height">28dp</dimen>
+    <dimen name="hp_switch_thumb_width">34dp</dimen>
+    <dimen name="hp_switch_thumb_height">24dp</dimen>
+    <dimen name="hp_switch_thumb_inset">2dp</dimen>
+
+    <dimen name="hp_segment_height">32dp</dimen>
+    <dimen name="hp_segment_height_tall">52dp</dimen>
+    <dimen name="hp_segment_icon_row">52dp</dimen>
+    <dimen name="hp_segment_label_gap">6dp</dimen>
+    <!-- 标签行最小高度：原来是写死的 38dp，字体放大后两行标签会被裁掉。 -->
+    <dimen name="hp_segment_label_row">38dp</dimen>
+    <dimen name="hp_segment_radius">26dp</dimen>
+    <dimen name="hp_segment_item_radius">23dp</dimen>
+    <dimen name="hp_segment_padding">2dp</dimen>
+    <dimen name="hp_segment_gap">2dp</dimen>
+    <dimen name="hp_segment_icon">24dp</dimen>
+
+    <dimen name="hp_slider_track">4dp</dimen>
+    <dimen name="hp_slider_thumb">28dp</dimen>
+    <dimen name="hp_slider_row_gap">8dp</dimen>
+
+    <dimen name="hp_battery_track_width">24dp</dimen>
+    <dimen name="hp_battery_track_height">12dp</dimen>
+    <dimen name="hp_battery_radius">3.5dp</dimen>
+
+    <dimen name="hp_volume_row_icon">16dp</dimen>
+    <dimen name="hp_volume_row_icon_gap">12dp</dimen>
+    <dimen name="hp_volume_row_min_height">52dp</dimen>
+    <dimen name="hp_volume_row_slider_gap">8dp</dimen>
+
+    <dimen name="hp_footer_top_gap">7dp</dimen>
+    <dimen name="hp_footer_bottom_gap">7dp</dimen>
+    <dimen name="hp_footer_h_padding">20dp</dimen>
+    <dimen name="hp_footer_link_gap">2dp</dimen>
+
+    <dimen name="hp_option_row_min_height">52dp</dimen>
+    <dimen name="hp_option_row_h_padding">20dp</dimen>
+    <dimen name="hp_option_row_v_padding">11dp</dimen>
+    <dimen name="hp_option_row_check_size">14dp</dimen>
+    <dimen name="hp_option_row_check_gap">6dp</dimen>
+
+    <dimen name="hp_nav_icon_size">28dp</dimen>
+    <dimen name="hp_nav_icon_radius">6.5dp</dimen>
+    <dimen name="hp_nav_icon_gap">12dp</dimen>
+    <dimen name="hp_nav_icon_glyph">17dp</dimen>
+
+    <!-- 「连接与排障」状态行前的状态点（20261028-labui1）：与 17sp 行名同高量级，间距同导航图标 -->
+    <dimen name="hp_status_dot_size">10dp</dimen>
+    <dimen name="hp_status_dot_gap">12dp</dimen>
+
+    <dimen name="hp_text_title3">20sp</dimen>
+    <dimen name="hp_text_body">17sp</dimen>
+    <dimen name="hp_text_subheadline">15sp</dimen>
+    <dimen name="hp_text_footnote">13sp</dimen>
+    <dimen name="hp_text_caption">13sp</dimen>
+    <dimen name="hp_text_section_header">13sp</dimen>
+    <dimen name="hp_text_nav">17sp</dimen>
+    <dimen name="hp_hero_max_width">100dp</dimen>
+    <dimen name="hp_hero_max_height">110dp</dimen>
+    <dimen name="hp_hero_product_width">200dp</dimen>
+    <dimen name="hp_hero_product_height">140dp</dimen>
+    <dimen name="hp_review_hero_art_height">92dp</dimen>
+</resources>

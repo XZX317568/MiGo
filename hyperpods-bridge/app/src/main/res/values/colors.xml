@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  以 Apple 系统色为基础；正文与动作文字按实际背景保证可读对比度。
+  页面里一律用语义名（hp_label / hp_label2 / hp_tint …），不要在布局里写 #RRGGBB。
+-->
+<resources>
+    <color name="hp_grouped_bg">#F2F2F7</color>          <!-- systemGroupedBackground -->
+    <color name="hp_card_bg">#FFFFFF</color>             <!-- secondarySystemGroupedBackground -->
+    <color name="hp_press_highlight">#14000000</color>   <!-- 行按下的灰色高亮（Apple 不用波纹） -->
+
+    <color name="hp_label">#000000</color>               <!-- label -->
+    <color name="hp_label2">#68686E</color>             <!-- 小字号说明：白卡/分组/分段背景均至少 4.5:1 -->
+    <color name="hp_label3">#4D3C3C43</color>            <!-- tertiaryLabel   rgba(60,60,67,.3) -->
+    <color name="hp_separator">#4A3C3C43</color>         <!-- separator       rgba(60,60,67,.29) -->
+
+    <color name="hp_tint">#007AFF</color>                <!-- systemBlue -->
+    <color name="hp_text_tint">#0067D8</color>           <!-- 动作文字独立于图标、轨道与通知的原色 -->
+    <color name="hp_text_tint_pressed">#005CBD</color>   <!-- 灰色按下/焦点背景上的动作文字 -->
+    <color name="hp_green">#34C759</color>               <!-- systemGreen -->
+    <color name="hp_red">#FF3B30</color>                 <!-- systemRed -->
+    <color name="hp_orange">#FF9500</color>              <!-- systemOrange -->
+    <color name="hp_yellow">#FFCC00</color>              <!-- systemYellow -->
+    <color name="hp_purple">#AF52DE</color>              <!-- systemPurple -->
+    <color name="hp_teal">#30B0C7</color>                <!-- systemTeal -->
+    <color name="hp_indigo">#5856D6</color>              <!-- systemIndigo -->
+    <color name="hp_gray">#8E8E93</color>                <!-- systemGray -->
+    <color name="hp_gray4">#D1D1D6</color>
+
+    <color name="hp_segment_bg">#EDEDEF</color>          <!-- segmented track（tertiarySystemFill） -->
+    <color name="hp_segment_thumb">#FFFFFF</color>       <!-- 选中段的白胶囊 -->
+    <color name="hp_segment_stroke">#1F000000</color>
+    <color name="hp_segment_selected_tint">#000000</color>
+    <color name="hp_segment_unselected_tint">#993C3C43</color>
+
+    <color name="hp_switch_off">#E9E9EA</color>          <!-- UISwitch 关 -->
+    <color name="hp_switch_on">#34C759</color>           <!-- UISwitch 开 -->
+    <color name="hp_switch_thumb_color">#FFFFFF</color>
+    <color name="hp_switch_shadow">#26000000</color>
+
+    <color name="hp_slider_track_bg">#1F787880</color>   <!-- UISlider 底轨 -->
+    <color name="hp_slider_track_fill">#007AFF</color>   <!-- UISlider 已选轨道 -->
+    <color name="hp_slider_thumb_color">#FFFFFF</color>
+    <color name="hp_slider_thumb_stroke">#1F000000</color>
+
+    <color name="hp_battery_track">#33000000</color>
+    <color name="hp_battery_outline">#4D3C3C43</color>   <!-- 电量图形外框描边（tertiaryLabel 一档） -->
+    <!-- 均衡器曲线图（照 apple.com 官方图取色：三个节点黄/青/绿，曲线淡蓝） -->
+    <color name="hp_eq_low">#FFCC00</color>
+    <color name="hp_eq_mid">#30B0C7</color>
+    <color name="hp_eq_high">#34C759</color>
+    <color name="hp_eq_curve">#007AFF</color>
+    <color name="hp_eq_spectrum">#33A8E063</color>
+    <color name="hp_nav_circle">#FFFFFF</color>          <!-- 导航栏返回按钮的圆底（iOS 26/27 的玻璃圆） -->
+    <color name="hp_nav_circle_pressed">#E5E5EA</color>
+    <color name="hp_battery_fill">#000000</color>
+
+    <!-- 主页 5 个导航行图标：官方是"彩色圆角方块 + 白色图形"，我们自绘（见 drawable/hp_ios_ic_*）。
+         方块本身用下面这几个色（深浅两套），图形一律白色。
+         出处：2026-10-11 实测 docs/apple-ref/ipad-01-home-top.jpg（深色 iPad 截图，1.3015 px/pt）：
+           音频与路径 #F3375F（≈systemPink）、控制与手势 #98989A（≈systemGray）、无障碍 #158DF2（≈systemBlue）、
+           电池 #3CCD62（≈systemGreen）；「查找」是白底 + 亮绿圆环 + 蓝色中心点（实测环 #07CC37、点 ≈systemBlue）。
+         iPad 深色截图上的实测值都带 JPEG 混色（偏暗一档），所以按 Apple 语义色板落值。 -->
+    <color name="hp_ic_audio_routing">#FF2D55</color>     <!-- systemPink -->
+    <color name="hp_ic_controls">#8E8E93</color>          <!-- systemGray -->
+    <color name="hp_ic_a11y">#007AFF</color>              <!-- systemBlue（Apple 的无障碍图标就是蓝色） -->
+    <color name="hp_ic_battery">#34C759</color>           <!-- systemGreen -->
+    <color name="hp_ic_find">#34C759</color>              <!-- systemGreen：查找图标的圆环 -->
+    <color name="hp_ic_find_bg">#FFFFFF</color>           <!-- 查找图标的白色底方块 -->
+    <color name="hp_ic_find_dot">#007AFF</color>          <!-- 查找图标中心的蓝点 -->
+    <color name="hp_ic_nav_glyph">#FFFFFF</color>         <!-- 方块里的白色图形（深浅色都一样） -->
+
+    <!-- ── 旧名保留：与小部件/注入侧共用的资源不要删，值已换成 Apple 语义色 ── -->
+    <color name="hp_window_bg">@color/hp_grouped_bg</color>
+    <color name="hp_card_ripple">@color/hp_press_highlight</color>
+    <color name="hp_card_sub">@color/hp_label2</color>
+    <color name="hp_accent">@color/hp_tint</color>
+    <color name="hp_text_primary">@color/hp_label</color>
+    <color name="hp_text_secondary">@color/hp_label2</color>
+    <color name="hp_text_caption">@color/hp_label3</color>
+    <color name="hp_divider">@color/hp_separator</color>
+    <color name="hp_status_green">@color/hp_green</color>
+    <color name="hp_status_gray">@color/hp_gray</color>
+    <color name="hp_charging_green">@color/hp_green</color>
+    <color name="hp_low_battery_red">@color/hp_red</color>
+    <color name="hp_mode_unselected_bg">@color/hp_segment_bg</color>
+    <color name="hp_mode_unselected_tint">@color/hp_label2</color>
+    <color name="hp_mode_selected_bg">@color/hp_segment_thumb</color>
+    <color name="hp_mode_selected_tint">@color/hp_label</color>
+    <color name="hp_volume_track">#DCDCE0</color>
+    <color name="hp_volume_fill">#A6A6AA</color>
+    <color name="hp_volume_glyph">#505054</color>
+    <color name="hp_sidebar_bg">#E8E8ED</color>
+    <color name="hp_adaptive_track">#DCDCE2</color>
+    <color name="hp_adaptive_thumb">#FFFFFF</color>
+    <color name="hp_adaptive_glyph">#000000</color>
+
+    <!-- 能力状态 pill：浅底深字，保证对比度（不直接用纯色块压文字）。 -->
+    <color name="hp_pill_green_bg">#1A34C759</color>
+    <color name="hp_pill_green_text">#1D7A34</color>
+    <color name="hp_pill_orange_bg">#1AFF9500</color>
+    <color name="hp_pill_orange_text">#AD4600</color>
+    <color name="hp_pill_red_bg">#1AFF3B30</color>
+    <color name="hp_pill_red_text">#C81E1E</color>
+    <color name="hp_pill_blue_bg">#1A007AFF</color>
+    <color name="hp_pill_blue_text">#005EC4</color>
+    <color name="hp_pill_gray_bg">#1F8E8E93</color>
+    <color name="hp_pill_gray_text">#636366</color>
+
+    <!-- 诊断评分环：内盘微着色 + 柔和渐变端点（浅色） -->
+    <color name="hp_diag_ring_track">#E9E9EE</color>
+    <color name="hp_diag_ring_green_end">#30D158</color>
+    <color name="hp_diag_ring_orange_end">#FFB340</color>
+    <color name="hp_diag_ring_red_end">#FF6961</color>
+    <color name="hp_diag_ring_blue_end">#5AC8FA</color>
+    <color name="hp_diag_surface_inset">#F6F6FA</color>
+    <color name="hp_diag_row_action_bg">#FFFFFF</color>
+    <color name="hp_diag_row_action_stroke">#1A000000</color>
+    <color name="hp_lid_popup_surface">#F2FFFFFF</color>
+    <color name="hp_lid_popup_stroke">#14000000</color>
+    <color name="hp_banner_surface">#F02C2C2E</color>
+    <color name="hp_banner_stroke">#14FFFFFF</color>
+</resources>

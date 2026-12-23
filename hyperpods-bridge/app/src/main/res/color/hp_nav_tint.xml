@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  导航动作使用不透明文字色；按下改色反馈，避免降低透明度后文字难读。
+-->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_pressed="true" android:color="@color/hp_text_tint_pressed" />
+    <item android:state_focused="true" android:color="@color/hp_text_tint_pressed" />
+    <item android:color="@color/hp_text_tint" />
+</selector>
