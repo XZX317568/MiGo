@@ -661,14 +661,15 @@ class OnboardingActivityTest {
         assertEquals(OnboardingProgress.COMPLETE, prefs.getInt(OnboardingProgress.KEY, -1))
     }
 
-    @Test fun upgradedInstallationDoesNotAutomaticallyInterruptTheHomePage() {
+    @Test fun installerUpdateTimestampsDoNotMarkAFreshInstallationComplete() {
         @Suppress("DEPRECATION")
         val info = app.packageManager.getPackageInfo(app.packageName, 0)
         info.firstInstallTime = 1_000
         info.lastUpdateTime = 2_000
         shadowOf(app.packageManager).installPackage(info)
-        assertHome(launch().get())
-        assertEquals(OnboardingProgress.COMPLETE, prefs.getInt(OnboardingProgress.KEY, -1))
+        val activity = launch().get()
+        assertStep(activity, OnboardingProgress.WELCOME)
+        assertEquals(OnboardingProgress.WELCOME, prefs.getInt(OnboardingProgress.KEY, -1))
     }
 
     @Test fun hostEvidenceToggleDoesNotAlterCheckResults() {

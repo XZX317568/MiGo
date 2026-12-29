@@ -739,12 +739,11 @@ open class MainActivity : AppCompatActivity(), IosHost {
         // Existing render/preview callers keep their original route and never write first-run state.
         if (preview) return
         val stored = if (prefs.contains(OnboardingProgress.KEY)) prefs.getInt(OnboardingProgress.KEY, 0) else null
-        val existing = stored != null || prefs.contains(KEY_BLUETOOTH_PERMISSION_ASKED) || prefs.contains(KEY_NOTIFICATION_ASKED) ||
-            runCatching {
-                @Suppress("DEPRECATION")
-                val info = packageManager.getPackageInfo(packageName, 0)
-                info.lastUpdateTime > info.firstInstallTime
-            }.getOrDefault(false)
+        // Install/update timestamps are not reliable across installers: HyperOS can report a newer
+        // lastUpdateTime on a fresh install, which used to mark the guide complete before first open.
+        // Only an existing guide record or legacy permission prompt proves the app was used before.
+        val existing = stored != null || prefs.contains(KEY_BLUETOOTH_PERMISSION_ASKED) ||
+            prefs.contains(KEY_NOTIFICATION_ASKED)
         val progress = OnboardingProgress.initial(stored, existing)
         if (stored != progress) prefs.edit().putInt(OnboardingProgress.KEY, progress).apply()
         if (OnboardingProgress.needsGuide(progress)) {

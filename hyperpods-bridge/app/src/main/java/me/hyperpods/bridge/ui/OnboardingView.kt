@@ -329,6 +329,10 @@ class OnboardingView @JvmOverloads constructor(
             }
         }
         body.addView(highlights, rowParams())
+        body.addView(rowAction(R.string.transfer_import_entry).apply {
+            tag = "onboarding-import-preferences"
+            setOnClickListener { onImportPreferences?.invoke() }
+        }, rowParams(R.dimen.hp_connection_action_gap))
         primary.setText(R.string.setup_detect)
     }
 

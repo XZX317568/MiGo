@@ -27,7 +27,7 @@ object FeatureUiInjector {
      *
      * 历史逐构建记录见 CHANGELOG.md。
      */
-    internal const val BUILD_MARK = "20261230-offfix1"
+    internal const val BUILD_MARK = "20261230-guidefix1"
 
     private const val WEAR_CTRL = HostAnchors.WEAR_CTRL
     private const val AIRPODS_FRAGMENT = HostAnchors.AIRPODS_FRAGMENT
