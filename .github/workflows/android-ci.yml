@@ -30,6 +30,9 @@ jobs:
           SDK_MGR="$(command -v sdkmanager || ls "$SDK_ROOT"/cmdline-tools/*/bin/sdkmanager | tail -n 1)"
           yes | "$SDK_MGR" --sdk_root="$SDK_ROOT" --licenses >/dev/null || true
           "$SDK_MGR" --sdk_root="$SDK_ROOT" --install 'platform-tools' 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.0.12077973' 'cmake;3.22.1'
+      - name: Install ffmpeg (WidgetGlyphAssetTest decoder)
+        shell: bash
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - name: Unit tests, lint and debug APK
         shell: pwsh
         run: |
