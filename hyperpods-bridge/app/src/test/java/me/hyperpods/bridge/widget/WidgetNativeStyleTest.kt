@@ -53,10 +53,6 @@ class WidgetNativeStyleTest {
     fun theIconsAreLightForTheDarkPill() {
         for (f in listOf("widget_ic_earbud.xml", "widget_ic_case.xml", "widget_ic_phone.xml")) {
             val s = res("drawable/" + f)
-            if (f != "widget_ic_phone.xml") {
-                assertTrue(f, s.contains("@android:drawable/ic_lock_silent_mode_off"))
-                continue
-            }
             assertTrue("$f 应使用浅色描边", s.contains("#FFF5F5F7"))
             assertTrue("$f 不应再是深色", !s.contains("#FF1C1C1E"))
         }

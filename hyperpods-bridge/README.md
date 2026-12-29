@@ -113,7 +113,7 @@ if (!$IsWindows) { chmod +x gradlew }
 Invoke-HyperPodsGradle -Root $PWD.Path -Tasks @(':app:testDebugUnitTest', ':app:lintDebug', ':app:assembleDebug')
 ```
 
-调试包在 `hyperpods-bridge/app/build/outputs/apk/debug/`。公开构建使用系统资源和原创图形，不含 Apple 配对图片或微信原生来电适配。参见[贡献指南](../CONTRIBUTING.md)。
+调试包在 `hyperpods-bridge/app/build/outputs/apk/debug/`。参见[贡献指南](../CONTRIBUTING.md)。
 
 </details>
 

@@ -92,7 +92,7 @@ class ConnectionRecoveryRenderTest {
             View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.EXACTLY))
         shell.layout(0, 0, width, 800)
         if (state == ConnectionRecovery.State.DISCONNECTED || state == ConnectionRecovery.State.HIDDEN) {
-            val metersVisible = state == ConnectionRecovery.State.HIDDEN || me.hyperpods.bridge.BuildConfig.PUBLIC_ARTWORK
+            val metersVisible = state == ConnectionRecovery.State.HIDDEN
             for (id in listOf(R.id.batteryLeft, R.id.batteryRight, R.id.batteryCase,
                 R.id.tvBatteryLeft, R.id.tvBatteryRight, R.id.tvBatteryCase)) {
                 assertEquals(metersVisible, shell.findViewById<View>(id).isShown)

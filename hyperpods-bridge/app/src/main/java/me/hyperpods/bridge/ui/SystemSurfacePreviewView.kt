@@ -32,11 +32,7 @@ open class SystemSurfacePreviewView @JvmOverloads protected constructor(
         }, params())
         val smallGap = if (bluetoothPreview) 8 else 10
         addView(label(introduction, R.style.HpText_BluetoothPreviewSecondary), params(smallGap))
-        if (me.hyperpods.bridge.BuildConfig.PUBLIC_ARTWORK) {
-            val surface = if (bluetoothPreview) PublicPreviewIllustration.Surface.BLUETOOTH
-                else PublicPreviewIllustration.Surface.OFFICIAL_BATTERY
-            addView(PublicPreviewIllustration(context, surface), params(24))
-        } else addView(ImageView(context).apply {
+        addView(ImageView(context).apply {
             tag = if (bluetoothPreview) "preview-picture" else "surface-preview-picture"
             setImageResource(picture)
             adjustViewBounds = true

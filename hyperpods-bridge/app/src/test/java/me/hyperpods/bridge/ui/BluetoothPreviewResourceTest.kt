@@ -4,7 +4,6 @@ import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 import org.junit.Assert.*
 import org.junit.Test
-import me.hyperpods.bridge.BuildConfig
 import org.w3c.dom.Element
 
 class BluetoothPreviewResourceTest {
@@ -67,13 +66,6 @@ class BluetoothPreviewResourceTest {
         assertEquals(light, dark)
         for (folder in listOf("drawable-xxhdpi", "drawable-night-xxhdpi", "drawable-en-xxhdpi", "drawable-en-night-xxhdpi")) {
             for (name in listOf("hp_bluetooth_preview", "hp_adaptive_preview")) {
-                if (BuildConfig.PUBLIC_ARTWORK) {
-                    val res = File(main().parentFile.parentFile, "build/generated/publicArtwork/res")
-                    val alias = File(res, "$folder/$name.xml")
-                    assertTrue("Public source uses a framework resource", alias.readText().contains("@android:drawable/"))
-                    assertFalse(File(res, "$folder/$name.png").exists())
-                    continue
-                }
                 val file = File(main(), "res/$folder/$name.png")
                 assertTrue("Picture must be bundled: $folder/$name", file.isFile)
                 java.io.DataInputStream(file.inputStream()).use { png ->

@@ -1,2 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<inset xmlns:android="http://schemas.android.com/apk/res/android" android:drawable="@drawable/hp_public_adaptive" />
+<!-- Native adaptive person without head arc; compact sparkles at upper right. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="65dp" android:height="65dp" android:viewportWidth="130" android:viewportHeight="130">
+    <path android:fillColor="#FFE8E8E8" android:pathData="M65,65m-65,0a65,65 0,1 1,130 0a65,65 0,1 1,-130 0" />
+    <path android:fillColor="#FF0A0A0A" android:fillAlpha="0.6" android:fillType="evenOdd" android:pathData="M78,51C78,58.18 72.18,64 65,64C57.82,64 52,58.18 52,51C52,43.82 57.82,38 65,38C72.18,38 78,43.82 78,51ZM49.423,71H80.577C86.886,71 92,75.925 92,82C92,88.075 86.886,93 80.577,93H49.423C43.114,93 38,88.075 38,82C38,75.925 43.114,71 49.423,71Z" />
+    <group android:translateX="0" android:translateY="0">
+        <path android:fillColor="#FF0A0A0A" android:fillAlpha="0.6" android:pathData="M91,24L93.8,31.2L101,34L93.8,36.8L91,44L88.2,36.8L81,34L88.2,31.2Z" />
+        <path android:fillColor="#FF0A0A0A" android:fillAlpha="0.6" android:pathData="M80,19L81.4,22.6L85,24L81.4,25.4L80,29L78.6,25.4L75,24L78.6,22.6Z" />
+    </group>
+</vector>

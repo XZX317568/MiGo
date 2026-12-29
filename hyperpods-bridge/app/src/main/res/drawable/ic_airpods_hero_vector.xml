@@ -1,2 +1,86 @@
-<?xml version="1.0" encoding="utf-8"?>
-<inset xmlns:android="http://schemas.android.com/apk/res/android" android:drawable="@android:drawable/ic_lock_silent_mode_off" />
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="160dp"
+    android:height="100dp"
+    android:viewportWidth="160"
+    android:viewportHeight="100">
+
+    <!-- Left Earbud -->
+    <group
+        android:translateX="42"
+        android:translateY="10">
+        <!-- Earbud Head / Body -->
+        <path
+            android:fillColor="#F6F6F8"
+            android:strokeColor="#D1D1D6"
+            android:strokeWidth="1.2"
+            android:pathData="M 18,28 C 10,24 6,36 8,46 C 10,54 18,58 24,54 C 28,52 30,46 30,40 C 30,32 26,26 18,28 Z" />
+        <!-- Silicone Tip -->
+        <path
+            android:fillColor="#EBEBF0"
+            android:strokeColor="#C7C7CC"
+            android:strokeWidth="1"
+            android:pathData="M 8,46 C 2,42 0,34 6,28 C 10,24 14,26 16,30 C 12,34 10,40 8,46 Z" />
+        <!-- Black Outer Acoustic Vent -->
+        <path
+            android:fillColor="#2C2C2E"
+            android:pathData="M 23,34 C 22,34 21,36 21,38 C 21,40 22,42 23,42 C 24,42 25,40 25,38 C 25,36 24,34 23,34 Z" />
+        <!-- Stem -->
+        <path
+            android:fillColor="#F6F6F8"
+            android:strokeColor="#D1D1D6"
+            android:strokeWidth="1.2"
+            android:pathData="M 22,53 L 26,76 C 26,78 28,79 30,78 L 32,77 C 33,76 33,74 33,72 L 28,50 Z" />
+        <!-- Silver Stem Tip -->
+        <path
+            android:fillColor="#C7C7CC"
+            android:pathData="M 26,74 L 26.5,77 C 27,78.5 28.5,79 30,78.5 L 32,77.5 C 33,77 33.2,75.5 33,74 L 27.5,73 Z" />
+        <!-- Force Sensor Indentation Line -->
+        <path
+            android:fillColor="#00000000"
+            android:strokeColor="#BCBCC0"
+            android:strokeWidth="1"
+            android:strokeLineCap="round"
+            android:pathData="M 27,60 L 28,66" />
+    </group>
+
+    <!-- Right Earbud -->
+    <group
+        android:translateX="118"
+        android:translateY="10"
+        android:scaleX="-1">
+        <!-- Earbud Head / Body -->
+        <path
+            android:fillColor="#F6F6F8"
+            android:strokeColor="#D1D1D6"
+            android:strokeWidth="1.2"
+            android:pathData="M 18,28 C 10,24 6,36 8,46 C 10,54 18,58 24,54 C 28,52 30,46 30,40 C 30,32 26,26 18,28 Z" />
+        <!-- Silicone Tip -->
+        <path
+            android:fillColor="#EBEBF0"
+            android:strokeColor="#C7C7CC"
+            android:strokeWidth="1"
+            android:pathData="M 8,46 C 2,42 0,34 6,28 C 10,24 14,26 16,30 C 12,34 10,40 8,46 Z" />
+        <!-- Black Outer Acoustic Vent -->
+        <path
+            android:fillColor="#2C2C2E"
+            android:pathData="M 23,34 C 22,34 21,36 21,38 C 21,40 22,42 23,42 C 24,42 25,40 25,38 C 25,36 24,34 23,34 Z" />
+        <!-- Stem -->
+        <path
+            android:fillColor="#F6F6F8"
+            android:strokeColor="#D1D1D6"
+            android:strokeWidth="1.2"
+            android:pathData="M 22,53 L 26,76 C 26,78 28,79 30,78 L 32,77 C 33,76 33,74 33,72 L 28,50 Z" />
+        <!-- Silver Stem Tip -->
+        <path
+            android:fillColor="#C7C7CC"
+            android:pathData="M 26,74 L 26.5,77 C 27,78.5 28.5,79 30,78.5 L 32,77.5 C 33,77 33.2,75.5 33,74 L 27.5,73 Z" />
+        <!-- Force Sensor Indentation Line -->
+        <path
+            android:fillColor="#00000000"
+            android:strokeColor="#BCBCC0"
+            android:strokeWidth="1"
+            android:strokeLineCap="round"
+            android:pathData="M 27,60 L 28,66" />
+    </group>
+
+</vector>

@@ -1,5 +1,4 @@
 import java.util.Properties
-import groovy.json.JsonSlurper
 
 plugins {
     id("com.android.application")
@@ -30,68 +29,6 @@ val keystoreProps = Properties().apply {
 }
 val hasReleaseKeystore = keystoreProps.getProperty("storeFile") != null
 
-// Public archives keep this marker so a source rebuild cannot accidentally re-enable private art.
-val publicArtwork = providers.gradleProperty("hpPublicAssets")
-    .map { it.toBooleanStrict() }.orElse(rootProject.file("PUBLIC_SOURCE").exists()).get()
-val publicPolicyFile = rootProject.file("tools/public-artwork-policy.json")
-@Suppress("UNCHECKED_CAST")
-val publicPolicy = JsonSlurper().parse(publicPolicyFile) as Map<String, Any>
-@Suppress("UNCHECKED_CAST")
-val publicReplacements = publicPolicy["resourceReplacements"] as Map<String, String>
-val publicRes = layout.buildDirectory.dir("generated/publicArtwork/res")
-val publicAssets = layout.buildDirectory.dir("generated/publicArtwork/assets")
-val preparePublicResources = tasks.register<Sync>("preparePublicResources") {
-    inputs.file(publicPolicyFile)
-    inputs.files(fileTree("src/main/res")) // Includes removed/replaced names, not only retained bytes.
-    from("src/main/res") {
-        exclude { !it.isDirectory && publicReplacements.containsKey(it.file.nameWithoutExtension) }
-    }
-    into(publicRes)
-    doLast {
-        file("src/main/res").walkTopDown().filter { it.isFile }.forEach { original ->
-            val drawable = publicReplacements[original.nameWithoutExtension] ?: return@forEach
-            val relative = original.relativeTo(file("src/main/res"))
-            val target = publicRes.get().file(relative.parent + "/" + original.nameWithoutExtension + ".xml").asFile
-            target.parentFile.mkdirs()
-            val drawableReference = when (drawable) {
-                "hp_public_mode_off", "hp_public_transparency", "hp_public_adaptive", "hp_public_adaptive_on", "hp_public_anc" -> "@drawable/$drawable"
-                "ic_menu_manage", "ic_lock_silent_mode", "ic_lock_silent_mode_off" -> "@android:drawable/$drawable"
-                else -> error("Unexpected drawable in public policy: $drawable")
-            }
-            target.writeText("""<?xml version="1.0" encoding="utf-8"?>
-<inset xmlns:android="http://schemas.android.com/apk/res/android" android:drawable="$drawableReference" />
-""")
-        }
-        check(publicRes.get().asFile.walkTopDown().none { it.isFile &&
-            it.extension.lowercase() in setOf("png", "jpg", "jpeg", "webp") }) {
-            "A new raster resource needs an explicit public artwork policy before release."
-        }
-    }
-}
-val preparePublicAssets = tasks.register<Sync>("preparePublicAssets") {
-    inputs.file(publicPolicyFile)
-    from("src/main/assets") { exclude("widgetpatch/**") }
-    into(publicAssets)
-    doLast { publicAssets.get().file("public-artwork.json").asFile.writeText(publicPolicyFile.readText()) }
-}
-val includeWechatNative = providers.gradleProperty("hpIncludeWechatNative")
-    .map { it.toBooleanStrict() }
-    .orElse(file("src/main/cpp/wechat_owned/CMakeLists.txt").isFile && !rootProject.file("PUBLIC_SOURCE").exists())
-    .get()
-// A direct assembleRelease must obey the same rule as release.ps1.
-val artworkProject = project
-gradle.taskGraph.whenReady {
-    val hasReleaseTask = allTasks.any {
-        it.project == artworkProject && it.name.contains("Release") &&
-            !it.name.contains("Clean", ignoreCase = true)
-    }
-    check(publicArtwork || !hasReleaseTask) {
-        "Release requires -PhpPublicAssets=true. Private artwork is only available in local debug builds."
-    }
-    check(!includeWechatNative || !hasReleaseTask) {
-        "Release requires -PhpIncludeWechatNative=false. Private WeChat native bridge is excluded from public releases."
-    }
-}
 
 android {
     namespace = "me.hyperpods.bridge"
@@ -99,7 +36,6 @@ android {
 
     defaultConfig {
         applicationId = "me.hyperpods.bridge"
-        buildConfigField("boolean", "PUBLIC_ARTWORK", publicArtwork.toString())
         // 线协议探针（files/probe.cmd 往耳机发任意帧）只在显式 -Pwiretap=true 时编进调试包；
         // 交付给用户的 debug 包不能默认带这个入口。
         buildConfigField("boolean", "WIRETAP", project.hasProperty("wiretap").toString())
@@ -117,7 +53,6 @@ android {
             cmake {
                 cppFlags += "-std=c++17"
                 arguments += "-DANDROID_STL=c++_static"
-                arguments += "-DHP_INCLUDE_WECHAT_NATIVE=${if (includeWechatNative) "ON" else "OFF"}"
             }
         }
     }
@@ -188,11 +123,6 @@ android {
         }
     }
 
-    if (publicArtwork) {
-        sourceSets.getByName("main").res.setSrcDirs(listOf(publicRes))
-        sourceSets.getByName("main").assets.setSrcDirs(listOf(publicAssets))
-    }
-
     // Opt-in host-side rendering exercises the real shared widget without a phone/Bluetooth.
     if (project.hasProperty("hpUiRender")) {
         sourceSets.getByName("test").java.srcDir("src/renderTest/java")
@@ -221,7 +151,7 @@ android {
             res.srcDir("src/preview/res")
             res.srcDir("src/renderTest/res")
             // Local-only preview artwork lives under build/ so it never enters source control.
-            if (!publicArtwork) res.srcDir(layout.buildDirectory.dir("previewArtwork/res"))
+            res.srcDir(layout.buildDirectory.dir("previewArtwork/res"))
             manifest.srcFile("src/preview/AndroidManifest.xml")
         }
         if (project.hasProperty("hpUiRender")) sourceSets.getByName("test").java.srcDir("src/previewTest/java")
@@ -242,10 +172,6 @@ android {
     }
 
     ndkVersion = "27.0.12077973"
-}
-
-if (publicArtwork) tasks.named("preBuild") {
-    dependsOn(preparePublicResources, preparePublicAssets)
 }
 
 dependencies {

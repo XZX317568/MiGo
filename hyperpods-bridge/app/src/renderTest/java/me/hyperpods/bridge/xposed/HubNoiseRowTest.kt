@@ -201,32 +201,6 @@ class HubNoiseRowTest {
     }
 
     @Test
-    fun publicAdaptiveIconActuallyRendersTheHostWhiteAndBlueStates() {
-        assumeTrue(BuildConfig.PUBLIC_ARTWORK)
-        val context = activity()
-        val icon = requireNotNull(loadHubAdaptiveIcon(context, night = true))
-        val independent = requireNotNull(loadHubAdaptiveIcon(context, night = true))
-        icon.setBounds(12, 12, 84, 84)
-        independent.setBounds(12, 12, 84, 84)
-        fun assertInk(drawable: android.graphics.drawable.Drawable, expected: Int) {
-            val bitmap = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
-            try {
-                drawable.draw(Canvas(bitmap))
-                val pixels = IntArray(96 * 96)
-                bitmap.getPixels(pixels, 0, 96, 0, 0, 96, 96)
-                val ink = pixels.filter { Color.alpha(it) == 255 }
-                assertTrue("The original glyph must actually draw", ink.size > 20)
-                assertTrue("Every opaque stroke follows the host palette", ink.all { it == expected })
-            } finally { bitmap.recycle() }
-        }
-        for (selected in listOf(false, true, false)) {
-            icon.state = if (selected) intArrayOf(android.R.attr.state_selected) else intArrayOf()
-            assertInk(icon, if (selected) 0xff3482ff.toInt() else Color.WHITE)
-            assertInk(independent, Color.WHITE)
-        }
-    }
-
-    @Test
     fun adaptiveIconUsesDarkGrayTintOnLightCardsAndWhiteOnDarkCards() {
         val context = activity()
         val lightIcon = requireNotNull(loadHubAdaptiveIcon(context, night = false))

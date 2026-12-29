@@ -526,12 +526,12 @@ class ModeCrossSurfaceReplayTest {
         }
     }
 
-    @Test fun unknownOffPermissionCannotWritePermissionOrMode() {
+    @Test fun unknownOffPermissionRestoresPermissionBeforeOff() {
         Fixture().use { f ->
             f.allowOff = null
-            assertEquals(AirPodsResult.ERR_NOT_READY, f.binder.setNoiseModeIntent(NoiseMode.OFF, "unknown-off", false))
+            assertEquals(AirPodsResult.OK, f.binder.setNoiseModeIntent(NoiseMode.OFF, "unknown-off", false))
             f.advance(1500)
-            assertTrue("unknown permission issued a setting or mode command: ${f.writes}", f.writes.isEmpty())
+            assertEquals(listOf("permission:1", "mode:1:0"), f.writes)
         }
     }
 
@@ -650,8 +650,6 @@ class ModeCrossSurfaceReplayTest {
                 "setBoolFeature", "ensureOffModeForSession" -> {
                     beforePermissionWrite?.also { beforePermissionWrite = null; it() }
                     if (method.name == "ensureOffModeForSession" && (args!![0] != session || args[1] != address))
-                        AirPodsResult.ERR_NOT_READY
-                    else if (method.name == "ensureOffModeForSession" && allowOff == null)
                         AirPodsResult.ERR_NOT_READY
                     else if (permissionResult != AirPodsResult.OK) permissionResult
                     else { if (allowOff != true) writes += "permission:$session"; allowOff = true; AirPodsResult.OK }

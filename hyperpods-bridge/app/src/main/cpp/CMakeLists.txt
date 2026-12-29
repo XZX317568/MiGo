@@ -76,11 +76,3 @@ target_link_libraries(l2c_fcr_hook
 set_target_properties(l2c_fcr_hook PROPERTIES
         LINK_FLAGS "-Wl,--export-dynamic"
 )
-
-# The certified call bridge is process-local and loaded from the module APK by
-# its Java host. It has no Bluetooth native_init entrypoint. Public builds set
-# -DHP_INCLUDE_WECHAT_NATIVE=OFF so closed-source binary profiles are omitted.
-option(HP_INCLUDE_WECHAT_NATIVE "Build WeChat native call bridge" ON)
-if(ANDROID_ABI STREQUAL "arm64-v8a" AND HP_INCLUDE_WECHAT_NATIVE)
-    add_subdirectory(wechat_owned)
-endif()

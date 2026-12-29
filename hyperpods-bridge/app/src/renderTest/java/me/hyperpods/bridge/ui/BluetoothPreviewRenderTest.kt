@@ -88,22 +88,7 @@ class BluetoothPreviewRenderTest {
             }
             layout()
             assertFits(preview)
-            val picture: View = if (me.hyperpods.bridge.BuildConfig.PUBLIC_ARTWORK) {
-                val illustration = preview.findViewWithTag<PublicPreviewIllustration>("public-preview-illustration")
-                assertNotNull("Public build has an original illustration", illustration)
-                assertTrue(illustration.width > 0 && illustration.height > 0)
-                assertTrue(illustration.contentDescription.contains("86%"))
-                assertTrue(illustration.contentDescription.contains("65%"))
-                assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_YES, illustration.importantForAccessibility)
-                val labels = descendants(illustration).filterIsInstance<TextView>().map { it.text.toString() }
-                assertTrue(labels.containsAll(listOf("86%", "84%", "72%")))
-                assertTrue(labels.contains(activity.getString(R.string.public_preview_adaptive_strength)))
-                assertTrue(labels.contains("0 · ${activity.getString(R.string.slider_label_ambient)}"))
-                assertTrue(labels.contains("100 · ${activity.getString(R.string.slider_label_noise_control)}"))
-                assertTrue("Public preview does not load a substituted picture", descendants(preview).filterIsInstance<ImageView>().isEmpty())
-                illustration
-            } else {
-                val bitmapPicture = preview.findViewWithTag<ImageView>("preview-picture")
+            val picture: View = preview.findViewWithTag<ImageView>("preview-picture").also { bitmapPicture ->
                 assertNotNull(bitmapPicture.drawable)
                 assertTrue(bitmapPicture.adjustViewBounds)
                 assertTrue(bitmapPicture.contentDescription.contains("86%"))
@@ -117,7 +102,6 @@ class BluetoothPreviewRenderTest {
                 val bitmap = (bitmapPicture.drawable as android.graphics.drawable.BitmapDrawable).bitmap
                 assertEquals("Keep the whole picture at its natural aspect ratio",
                     bitmapPicture.width.toFloat() / bitmap.width, bitmapPicture.height.toFloat() / bitmap.height, .002f)
-                bitmapPicture
             }
             assertFalse(descendants(picture).any { it.isClickable || it.isFocusable })
             assertEquals(1, descendants(preview).count { it.isClickable })

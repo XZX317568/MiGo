@@ -1,2 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
-<inset xmlns:android="http://schemas.android.com/apk/res/android" android:drawable="@android:drawable/ic_lock_silent_mode_off" />
+<!--
+  主页音量行左端那个小喇叭（自绘近似 SF Symbols 的 speaker.wave.2.fill，单色）。
+  与那 5 个导航行图标不同：这里**只有图形、没有彩色方块**，颜色走 @color/hp_label2（次要色）。
+  尺寸 = @dimen/hp_volume_row_icon，供 IosRow 的 volume 种类使用。
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="@dimen/hp_volume_row_icon"
+    android:height="@dimen/hp_volume_row_icon"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+
+    <!-- 喇叭本体 -->
+    <path
+        android:fillColor="@color/hp_label2"
+        android:pathData="M3.6,9.4 L6.8,9.4 L11.0,5.8 L11.0,18.2 L6.8,14.6 L3.6,14.6 Z" />
+    <!-- 两道声波 -->
+    <path
+        android:strokeColor="@color/hp_label2"
+        android:strokeWidth="1.7"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M14.6,9.0 A4.0,4.0 0 0 1 14.6,15.0" />
+    <path
+        android:strokeColor="@color/hp_label2"
+        android:strokeWidth="1.7"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M17.4,6.6 A7.6,7.6 0 0 1 17.4,17.4" />
+</vector>

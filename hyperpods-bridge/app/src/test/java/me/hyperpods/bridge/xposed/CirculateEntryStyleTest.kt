@@ -3,7 +3,6 @@ package me.hyperpods.bridge.xposed
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import me.hyperpods.bridge.BuildConfig
 import java.io.File
 
 /**
@@ -22,23 +21,10 @@ class CirculateEntryStyleTest {
         // 宿主规则（实测）：未选中纯白 #ffffffff，选中蓝 #ff3482ff。
         val off = resource("res/drawable/hp_hub_adaptive_off.xml")
         val on = resource("res/drawable/hp_hub_adaptive_on.xml")
-        if (BuildConfig.PUBLIC_ARTWORK) {
-            assertTrue(off.contains("@drawable/hp_public_adaptive"))
-            assertTrue(on.contains("@drawable/hp_public_adaptive"))
-            val injector = source("xposed/CirculateInjector.kt")
-            assertTrue("公共几何图标按宿主深浅色与选中态着色", injector.contains("loadHubAdaptiveIcon(moduleContext, night = NightMode.isNight(context))"))
-            val icon = injector.substringAfter("internal fun loadHubAdaptiveIcon(")
-            assertTrue(icon.contains("BuildConfig.PUBLIC_ARTWORK"))
-            assertTrue(icon.contains("android.R.attr.state_selected"))
-            assertTrue(icon.contains("HUB_ADAPTIVE_SELECTED_COLOR, hubAdaptiveUnselectedColor(night)"))
-            assertFalse(off.contains("android:pathData"))
-            assertFalse(on.contains("android:pathData"))
-        } else {
-            assertTrue("未选中必须是纯白", off.contains("#ffffffff"))
-            assertFalse("未选中不能还是蓝色", off.contains("#ff3482ff"))
-            assertTrue("选中必须是宿主同一个蓝", on.contains("#ff3482ff"))
-            assertFalse("选中不能是白色", on.contains("#ffffffff"))
-        }
+        assertTrue("未选中必须是纯白", off.contains("#ffffffff"))
+        assertFalse("未选中不能还是蓝色", off.contains("#ff3482ff"))
+        assertTrue("选中必须是宿主同一个蓝", on.contains("#ff3482ff"))
+        assertFalse("选中不能是白色", on.contains("#ffffffff"))
         assertTrue(
             "选择器按 state_selected 切换（与宿主一致）",
             resource("res/drawable/hp_hub_adaptive_selector.xml").contains("state_selected")
@@ -98,8 +84,7 @@ class CirculateEntryStyleTest {
     private fun resource(path: String): String {
         var dir: File? = File(System.getProperty("user.dir") ?: ".")
         while (dir != null) {
-            val file = if (BuildConfig.PUBLIC_ARTWORK)
-                File(dir, "build/generated/publicArtwork/$path") else File(dir, "src/main/$path")
+            val file = File(dir, "src/main/$path")
             if (file.isFile) return file.readText()
             dir = dir.parentFile
         }

@@ -78,12 +78,7 @@ class OfficialArtReplayTest {
         assertEquals(icons.map { it.second }.toSet(), entries.keys)
         assertEquals(10, entries.size)
         for ((asset, dest) in icons) {
-            if (!me.hyperpods.bridge.BuildConfig.PUBLIC_ARTWORK) {
-                assertArrayEquals(context.assets.open(asset).use { it.readBytes() }, entries.getValue(dest))
-            } else {
-                assertFalse("Public package must not contain private widget artwork",
-                    context.assets.list("widgetpatch").orEmpty().contains(asset.substringAfterLast('/')))
-            }
+            assertArrayEquals(context.assets.open(asset).use { it.readBytes() }, entries.getValue(dest))
             val bytes = entries.getValue(dest)
             val image = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
             assertNotNull(dest, image)

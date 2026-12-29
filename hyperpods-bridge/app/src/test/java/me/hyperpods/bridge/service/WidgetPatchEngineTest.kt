@@ -219,7 +219,7 @@ class WidgetPatchEngineTest {
         for (host in WidgetHosts.ALL) {
             val path = path(host)
             val installed = io.files.getValue(path)
-            val previousArt = if (me.hyperpods.bridge.BuildConfig.PUBLIC_ARTWORK) "hpOutlineArt3" else "hpTextArt2"
+            val previousArt = "hpTextArt2"
             io.files[path] = WidgetPatchZip.rebuild(installed,
                 manifest(installed).replace(WidgetPatchSpec.ART_REVISION, previousArt), icons)
         }

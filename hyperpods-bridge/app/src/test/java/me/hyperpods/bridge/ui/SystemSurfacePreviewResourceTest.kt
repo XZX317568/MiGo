@@ -5,7 +5,6 @@ import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 import org.junit.Assert.*
 import org.junit.Test
-import me.hyperpods.bridge.BuildConfig
 import org.w3c.dom.Element
 import me.hyperpods.bridge.testing.SourceTree
 import me.hyperpods.bridge.testing.SourceUnit
@@ -63,13 +62,6 @@ class SystemSurfacePreviewResourceTest {
     @Test fun fourStaticPicturesAreBundledForEachSurface() {
         for (folder in listOf("drawable-xxhdpi", "drawable-night-xxhdpi", "drawable-en-xxhdpi", "drawable-en-night-xxhdpi")) {
             for (name in listOf("hp_native_battery_preview")) {
-                if (BuildConfig.PUBLIC_ARTWORK) {
-                    val res = File(main().parentFile.parentFile, "build/generated/publicArtwork/res")
-                    val alias = File(res, "$folder/$name.xml")
-                    assertTrue("Public source uses a framework resource", alias.readText().contains("@android:drawable/"))
-                    assertFalse(File(res, "$folder/$name.png").exists())
-                    continue
-                }
                 DataInputStream(File(main(), "res/$folder/$name.png").inputStream()).use {
                     assertEquals(0x89504e470d0a1a0aUL.toLong(), it.readLong())
                     assertEquals(13, it.readInt())

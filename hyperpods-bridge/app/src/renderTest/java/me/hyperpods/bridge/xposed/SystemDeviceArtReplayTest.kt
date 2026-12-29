@@ -17,7 +17,6 @@ import android.widget.TextView
 import de.robv.android.xposed.XposedHelpers
 import de.robv.android.xposed.XposedBridge
 import java.io.File
-import me.hyperpods.bridge.BuildConfig
 import me.hyperpods.bridge.IAirPodsControl
 import me.hyperpods.bridge.R
 import me.hyperpods.bridge.ui.AppleDeviceArt
@@ -148,17 +147,13 @@ class SystemDeviceArtReplayTest {
             assertEquals("raw", area.iconParams!!.category)
         }
         XposedHelpers.callMethod(host, "showConnectToastForAirPods", 1, device, 0)
-        if (BuildConfig.PUBLIC_ARTWORK) assertHostIcons(host.last!!)
-        else {
-            assertTrue(host.last!!.left.iconParams!!.iconResName.contains("/${R.drawable.pair_pro2}"))
-            assertEquals("png", host.last!!.left.iconParams!!.iconFormat)
-            assertEquals("drawable", host.last!!.right.iconParams!!.category)
-        }
+        assertTrue(host.last!!.left.iconParams!!.iconResName.contains("/${R.drawable.pair_pro2}"))
+        assertEquals("png", host.last!!.left.iconParams!!.iconFormat)
+        assertEquals("drawable", host.last!!.right.iconParams!!.category)
         SupportLeaseFixture.grant(device.address, model = "A1523")
         NativeDeviceArt.remember(device.address, "A1523")
         XposedHelpers.callMethod(host, "showConnectToastForAirPods", 1, device, 0)
-        if (BuildConfig.PUBLIC_ARTWORK) assertHostIcons(host.last!!)
-        else assertTrue(host.last!!.left.iconParams!!.iconResName.endsWith("/${R.drawable.pair_airpods1}"))
+        assertTrue(host.last!!.left.iconParams!!.iconResName.endsWith("/${R.drawable.pair_airpods1}"))
         val other = BluetoothAdapter.getDefaultAdapter().getRemoteDevice("00:11:22:33:44:66")
         XposedHelpers.callMethod(host, "showConnectToastForAirPods", 1, other, 0)
         assertEquals("host.mp4", host.last!!.left.iconParams!!.iconResName)
@@ -176,12 +171,6 @@ class SystemDeviceArtReplayTest {
             val leftIcon = params.left.iconParams
             val rightIcon = params.right.iconParams
             NativeIslandArt.replace(params, number)
-            if (BuildConfig.PUBLIC_ARTWORK) {
-                assertHostIcons(params)
-                assertSame("public mode retains the host object for $number", leftIcon, params.left.iconParams)
-                assertSame(rightIcon, params.right.iconParams)
-                continue
-            }
             val uri = android.net.Uri.parse(params.left.iconParams!!.iconResName)
             assertEquals(me.hyperpods.bridge.BuildConfig.APPLICATION_ID, uri.authority)
             // Same resource id that SystemUI's android.resource URI resolves from the installed APK.
@@ -207,12 +196,7 @@ class SystemDeviceArtReplayTest {
         NativeIslandArt.replace(single, "A1523")
         assertNull(single.right.iconParams)
         assertEquals("Connected", single.right.textParams)
-        if (BuildConfig.PUBLIC_ARTWORK) {
-            assertEquals("host.mp4", single.left.iconParams!!.iconResName)
-            assertEquals("mp4", single.left.iconParams!!.iconFormat)
-            assertEquals("raw", single.left.iconParams!!.category)
-            assertEquals(0, single.left.iconParams!!.iconType)
-        } else assertEquals("png", single.left.iconParams!!.iconFormat)
+        assertEquals("png", single.left.iconParams!!.iconFormat)
     }
 
     private fun assertHostIcons(params: Params) {

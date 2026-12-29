@@ -3,9 +3,6 @@ package me.hyperpods.bridge.xposed
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import me.hyperpods.bridge.BuildConfig
-import org.junit.Assume.assumeFalse
-import org.junit.Assume.assumeTrue
 import org.w3c.dom.Document
 import org.w3c.dom.Element
 import org.w3c.dom.Node
@@ -33,32 +30,6 @@ import javax.xml.parsers.DocumentBuilderFactory
  * 注意 JUnit4 断言是「消息在前」(assertTrue(msg, cond))。
  */
 class AdaptiveIconResourceTest {
-
-    @Test fun publicAdaptiveIconsReferenceTheOriginalGeometricGlyph() {
-        assumeTrue(BuildConfig.PUBLIC_ARTWORK)
-        for (folder in listOf("drawable", "drawable-night")) for (state in listOf("on", "off")) {
-            val file = File(moduleDir(), "build/generated/publicArtwork/res/$folder/ic_mode_adaptive_$state.xml")
-            val root = parse(file).documentElement
-            assertEquals("inset", root.tagName)
-            val glyph = if (state == "on") "hp_public_adaptive_on" else "hp_public_adaptive"
-            assertEquals("@drawable/$glyph", root.getAttribute("android:drawable"))
-            assertTrue(paths(root).isEmpty())
-        }
-        for (name in listOf("hp_public_adaptive", "hp_public_adaptive_on")) {
-            val glyph = parse(File(moduleDir(), "build/generated/publicArtwork/res/drawable/$name.xml")).documentElement
-            assertEquals("vector", glyph.tagName)
-            assertEquals("24", glyph.getAttribute("android:viewportWidth"))
-            assertEquals("24", glyph.getAttribute("android:viewportHeight"))
-            assertTrue("Original sound-field glyph has visible strokes", paths(glyph).any {
-                it.getAttribute("android:strokeWidth").toFloatOrNull()?.let { width -> width > 0f } == true &&
-                    it.getAttribute("android:pathData").isNotBlank()
-            })
-            if (name.endsWith("_on")) {
-                assertTrue("Selected Adaptive uses the theme's selected tint",
-                    paths(glyph).any { it.getAttribute("android:strokeColor") == "@color/hp_tint" })
-            }
-        }
-    }
 
     // ── 定位:单测工作目录是模块目录(app/),仍向上找一层以防万一 ─────────────────
     private fun moduleDir(): File {
@@ -145,7 +116,6 @@ class AdaptiveIconResourceTest {
      */
     @Test
     fun offIconsReuseNativePersonPathUnchanged() {
-        assumeFalse("Public icons use the original geometric glyph", BuildConfig.PUBLIC_ARTWORK)
         val person = nativePersonPathData()
         for (f in listOf(dayOff, nightOff)) {
             val datas = paths(parse(f).documentElement).map { dataOf(it) }
@@ -164,7 +134,6 @@ class AdaptiveIconResourceTest {
      */
     @Test
     fun nightOnKeepsNativePersonPathUnderTranslate16Group() {
-        assumeFalse("Public icons use the original geometric glyph", BuildConfig.PUBLIC_ARTWORK)
         val person = nativePersonPathData()
         val root = parse(nightOn).documentElement
         val g16 = elements(root).filter { it.tagName == "group" }.filter {
@@ -182,7 +151,6 @@ class AdaptiveIconResourceTest {
     /** 四个文件都不得带原生「头弧」片段(M49.801,64 / M65.801,80)。 */
     @Test
     fun noIconCarriesTheNativeHeadArc() {
-        assumeFalse("Public icons use the original geometric glyph", BuildConfig.PUBLIC_ARTWORK)
         val arcNeedles = listOf("M49.801,64", "M65.801,80")
         val hits = ArrayList<String>()
         for (f in allFour()) {
@@ -198,7 +166,6 @@ class AdaptiveIconResourceTest {
     /** 深色未选中:人物与两颗星点都降到 fillAlpha=0.6(圆底 0.15 保持不变)。 */
     @Test
     fun nightOffDimsPersonAndSparklesToAlpha06() {
-        assumeFalse("Public icons use the original geometric glyph", BuildConfig.PUBLIC_ARTWORK)
         val person = nativePersonPathData()
         val ps = paths(parse(nightOff).documentElement)
 

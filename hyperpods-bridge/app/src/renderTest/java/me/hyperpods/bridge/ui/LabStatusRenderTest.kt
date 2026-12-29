@@ -528,11 +528,8 @@ class LabStatusRenderTest {
                     listOf(R.id.heroRightImage, R.id.batteryRight, R.id.tvBatteryRight),
                     listOf(R.id.heroCaseImage, R.id.batteryCase, R.id.tvBatteryCase))) {
                     val image = page.findViewById<View>(ids.first())
-                    assertEquals("公开素材版以左右耳/盒标签替代产品图",
-                        if (me.hyperpods.bridge.BuildConfig.PUBLIC_ARTWORK) View.GONE else View.VISIBLE,
-                        image.visibility)
-                    val views = (if (me.hyperpods.bridge.BuildConfig.PUBLIC_ARTWORK) ids.drop(1) else ids)
-                        .map { page.findViewById<View>(it) }
+                    assertEquals(View.VISIBLE, image.visibility)
+                    val views = ids.map { page.findViewById<View>(it) }
                     assertTrue(views.all { it.isShown })
                     assertTrue(views.all { it.parent === views.first().parent })
                     val centers = views.map { it.left + it.width / 2f }
@@ -542,11 +539,7 @@ class LabStatusRenderTest {
                     R.id.heroRightColumn to R.string.app_battery_right, R.id.heroCaseColumn to R.string.app_battery_case)) {
                     val hasVisibleBadge = descendants(page.findViewById(column))
                         .filterIsInstance<TextView>().any { it.isShown && it.text == activity.getString(label) }
-                    if (me.hyperpods.bridge.BuildConfig.PUBLIC_ARTWORK) {
-                        assertTrue("公开素材仍需明确标出电量部件", hasVisibleBadge)
-                    } else {
-                        assertFalse("有产品图时不再显示多余的部件文字标签", hasVisibleBadge)
-                    }
+                    assertFalse("有产品图时不再显示多余的部件文字标签", hasVisibleBadge)
                 }
             }
             assertTextFits(page)

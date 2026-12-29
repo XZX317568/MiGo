@@ -24,16 +24,6 @@ class PowerOptimizationRegressionTest {
     }
 
     @Test
-    fun wechatNativePumpUsesEventfdAndExitsOnTerminal() {
-        org.junit.Assume.assumeFalse(File(System.getProperty("user.dir") ?: ".", "../PUBLIC_SOURCE").isFile || File(System.getProperty("user.dir") ?: ".", "PUBLIC_SOURCE").isFile)
-        val cpp = read("src/main/cpp/wechat_owned/owned/platform/android_platform.cpp")
-        assertTrue("WeChat pump must use eventfd/poll instead of 20Hz infinite loop",
-            cpp.contains("eventfd") && cpp.contains("::poll("))
-        assertFalse("Unbounded 50ms infinite loop must be removed",
-            cpp.contains("for(;;) {pump();std::this_thread::sleep_for(std::chrono::milliseconds(50));}"))
-    }
-
-    @Test
     fun deviceSupportOnlyRewritesPrefsWhenIdentitiesChange() {
         val src = read("src/main/java/me/hyperpods/bridge/xposed/DeviceSupport.kt")
         assertTrue(src.contains("val previousIdentities = registry.identities()"))

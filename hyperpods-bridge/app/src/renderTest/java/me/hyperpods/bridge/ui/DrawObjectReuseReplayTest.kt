@@ -47,26 +47,6 @@ class DrawObjectReuseReplayTest {
         } finally { image.recycle() }
     }
 
-    @Test fun bothPublicPreviewSurfacesReuseTheirRectanglesDuringRealDraws() {
-        for (surface in PublicPreviewIllustration.Surface.values()) {
-            val view = PublicPreviewIllustration(context, surface)
-            layout(view, 320, 800)
-            val shapes = descendants(view).mapNotNull { child ->
-                child.javaClass.declaredFields.firstOrNull { it.type == RectF::class.java }?.let { rectangle ->
-                    rectangle.isAccessible = true
-                    Triple(child, rectangle, rectangle.get(child))
-                }
-            }
-            assertTrue("the intended custom drawing views are present", shapes.isNotEmpty())
-            val image = Bitmap.createBitmap(320, 800, Bitmap.Config.ARGB_8888)
-            try {
-                val canvas = Canvas(image)
-                repeat(24) { view.draw(canvas) }
-                shapes.forEach { (child, rectangle, retained) -> assertSame(retained, rectangle.get(child)) }
-            } finally { image.recycle() }
-        }
-    }
-
     @Test fun onboardingKeepsLayoutParamsUntilTheMeasuredWidthActuallyChanges() {
         val view = OnboardingView(context)
         layout(view, 320, 640)

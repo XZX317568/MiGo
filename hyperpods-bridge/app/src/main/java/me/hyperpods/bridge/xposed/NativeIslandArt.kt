@@ -137,9 +137,6 @@ internal object NativeIslandArt {
 
     /** Keep the host's text, colors, state and one/two-area layout; replace pictures only. */
     internal fun replace(params: Any, number: String) {
-        // The ROM decodes these URI bytes according to iconFormat. Public artwork is XML,
-        // so retain the ROM's original pictures instead of advertising a vector URI as PNG.
-        if (me.hyperpods.bridge.BuildConfig.PUBLIC_ARTWORK) return
         val art = AppleDeviceArt.of(number) ?: return
         val uri = "android.resource://${me.hyperpods.bridge.BuildConfig.APPLICATION_ID}/${art.product}"
         for (side in listOf("left", "right")) {

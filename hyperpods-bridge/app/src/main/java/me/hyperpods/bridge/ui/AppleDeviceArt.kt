@@ -51,14 +51,12 @@ internal object AppleDeviceArt {
 
     /** Original ProxCard PNGs and decoded animation stills; trim transparent margins only when drawing. */
     fun drawable(host: Context, resource: Int?): Drawable? {
-        if (BuildConfig.PUBLIC_ARTWORK && resource != null) return resolveModuleContext(host).getDrawable(resource)
         if (resource == null || resource == R.drawable.hp_enhancement_bluetooth) {
             return resolveModuleContext(host).getDrawable(R.drawable.hp_enhancement_bluetooth)
         }
         val art = synchronized(cache) {
             cache.get(resource) ?: run {
                 val context = resolveModuleContext(host)
-                // A public source checkout also has drawable XML in a non-public debug build.
                 // Decode only real bitmaps; XML must go through Android's drawable inflater.
                 val type = android.util.TypedValue()
                 context.resources.getValue(resource, type, true)

@@ -3,15 +3,12 @@ package me.hyperpods.bridge.protocol
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.junit.Assume.assumeFalse
-import me.hyperpods.bridge.BuildConfig
 import java.io.File
 import kotlin.math.abs
 
 /** Original widgetbolt1 outlines, restored without redrawing. Rings and bolts remain ROM-owned. */
 class WidgetGlyphAssetTest {
     @Test fun originalOutlineGlyphsKeepTheirShapeAndThemeContrast() {
-        assumeFalse("Public widgets use system-font labels", BuildConfig.PUBLIC_ARTWORK)
         val names = listOf("hp_bud_left", "hp_bud_right", "hp_case")
             .flatMap { listOf("$it.webp", "${it}_dark.webp") }
         assertEquals(names.toSet(), WidgetPatchSpec.ICONS.map { it.first.substringAfterLast('/') }.toSet())

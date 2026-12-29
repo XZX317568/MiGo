@@ -113,7 +113,7 @@ if (!$IsWindows) { chmod +x gradlew }
 Invoke-HyperPodsGradle -Root $PWD.Path -Tasks @(':app:testDebugUnitTest', ':app:lintDebug', ':app:assembleDebug')
 ```
 
-Debug APKs land in `hyperpods-bridge/app/build/outputs/apk/debug/`. The public build uses system resources and original artwork. It excludes Apple pairing images and the native WeChat call integration. See [Contributing](../CONTRIBUTING.md).
+Debug APKs land in `hyperpods-bridge/app/build/outputs/apk/debug/`. See [Contributing](../CONTRIBUTING.md).
 
 </details>
 

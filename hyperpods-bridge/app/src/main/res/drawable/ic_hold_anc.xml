@@ -1,2 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<inset xmlns:android="http://schemas.android.com/apk/res/android" android:drawable="@drawable/hp_public_anc" />
+<!-- Apple-like ANC: person in circle (block sound) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="28dp"
+    android:height="28dp"
+    android:viewportWidth="28"
+    android:viewportHeight="28">
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M14,14m-11,0a11,11 0,1 1,22 0a11,11 0,1 1,-22 0"
+        android:strokeWidth="1.8"
+        android:strokeColor="#FF0A84FF" />
+    <path
+        android:fillColor="#FF0A84FF"
+        android:pathData="M14,9.2c1.55,0 2.8,1.25 2.8,2.8S15.55,14.8 14,14.8 11.2,13.55 11.2,12 12.45,9.2 14,9.2z" />
+    <path
+        android:fillColor="#FF0A84FF"
+        android:pathData="M9.5,19.2c0.5,-2.1 2.4,-3.6 4.5,-3.6s4,1.5 4.5,3.6c0.08,0.35 -0.2,0.7 -0.56,0.7h-7.88c-0.36,0 -0.64,-0.35 -0.56,-0.7z" />
+</vector>

@@ -1,2 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<inset xmlns:android="http://schemas.android.com/apk/res/android" android:drawable="@drawable/hp_public_adaptive" />
+<!-- Adaptive glyph from the 2026-10-12 reference: round head, shoulders, small upper-left sparkle. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <group android:pivotX="14" android:pivotY="12" android:translateX="-1.5"
+        android:scaleX="1.05" android:scaleY="1.12">
+    <path android:fillColor="@color/hp_tint" android:fillAlpha="1" android:pathData="M11,7.5a3.5,3.5 0,1 1,0,7a3.5,3.5 0,1 1,0,-7Z" />
+    <path android:fillColor="@color/hp_tint" android:fillAlpha="1" android:pathData="M4,21.3C4,18.1 7.1,16 11,16C14.9,16 18,18.1 18,21.3C18,21.7 17.7,22 17.3,22H4.7C4.3,22 4,21.7 4,21.3Z" />
+    <path android:fillColor="@color/hp_tint" android:fillAlpha="1" android:pathData="M20.5,4L21.5,7L24.5,8L21.5,9L20.5,12L19.5,9L16.5,8L19.5,7Z" />
+    <path android:fillColor="@color/hp_tint" android:fillAlpha="1" android:pathData="M16.8,1.8L17.3,3.3L18.8,3.8L17.3,4.3L16.8,5.8L16.3,4.3L14.8,3.8L16.3,3.3Z" />
+    </group>
+</vector>

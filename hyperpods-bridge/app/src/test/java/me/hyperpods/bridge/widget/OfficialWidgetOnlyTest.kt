@@ -5,7 +5,6 @@ import javax.xml.parsers.DocumentBuilderFactory
 import me.hyperpods.bridge.ui.AppFeature
 import org.junit.Assert.*
 import org.junit.Test
-import me.hyperpods.bridge.BuildConfig
 import org.w3c.dom.Element
 import me.hyperpods.bridge.testing.SourceTree
 import me.hyperpods.bridge.testing.SourceUnit
@@ -73,11 +72,6 @@ class OfficialWidgetOnlyTest {
         assertTrue("Keep the official widget charging feed", service.contains("Intent(WidgetChargeContract.ACTION)"))
         val entry = source("java/me/hyperpods/bridge/xposed/HyperPodsModule.kt")
         assertTrue(entry.contains("SecurityCenterBatteryHook.installWithClassLoader("))
-        if (BuildConfig.PUBLIC_ARTWORK) {
-            assertFalse(File(main().parentFile.parentFile, "build/generated/publicArtwork/assets/widgetpatch").exists())
-            assertTrue(source("java/me/hyperpods/bridge/service/OfficialWidgetPatcher.kt").contains("PublicWidgetLabels.render(asset)"))
-        } else {
-            assertTrue(File(main(), "assets/widgetpatch/hp_bud_left.webp").isFile)
-        }
+        assertTrue(File(main(), "assets/widgetpatch/hp_bud_left.webp").isFile)
     }
 }

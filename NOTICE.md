@@ -1,4 +1,4 @@
-﻿# 第三方组件、衍生代码与商标声明（NOTICE）
+# 第三方组件、衍生代码与商标声明（NOTICE）
 
 本文件随发布件一同分发，用于说明 **HyperPods Bridge** 里有哪些别人的东西、各自什么许可。
 
@@ -73,8 +73,7 @@ HyperPods Bridge 以 **GNU General Public License v3.0** 发布，全文见同�
 - **AirPods / AirPods Pro / AirPods Max / AirPods 图形** 是 **Apple Inc.** 的商标。
 - **HyperOS / MIUI / 小米** 是**小米公司**的商标。
 - 本项目与 Apple Inc.、小米公司**均无任何关联，未获其授权、赞助或背书**。
-- 公开版不分发 Apple 配对图片、ROM 图标或微信原生来电适配（`app/src/main/cpp/wechat_owned/` 及其 `native_profile.hpp`、内置 ShadowHook）。公开版使用 Android 框架图标、原创几何图形与系统字体标签，替换表见 `hyperpods-bridge/tools/public-artwork-policy.json`。
-- 公开版 `app/src/main/assets/support/` 仅保留作者个人微信/支付宝赞赏码，用于自愿赞赏；全部功能均免费开源，不绑定任何付费或解锁逻辑。
+- `app/src/main/assets/support/` 仅保留作者个人微信/支付宝赞赏码，用于自愿赞赏；全部功能均免费开源，不绑定任何付费或解锁逻辑。
 
 ## 5. 免责
 

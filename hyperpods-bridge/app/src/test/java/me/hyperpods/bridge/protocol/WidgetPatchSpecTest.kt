@@ -7,7 +7,6 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import me.hyperpods.bridge.BuildConfig
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.util.zip.ZipEntry
@@ -36,9 +35,9 @@ class WidgetPatchSpecTest {
 
     @Test fun outlineRevisionUpgradesProductArtAndFollowsSystemTheme() {
         val fresh = WidgetPatchSpec.patchManifest(manifest())!!
-        assertEquals(if (BuildConfig.PUBLIC_ARTWORK) "hpTextArt2" else "hpOutlineArt3", WidgetPatchSpec.ART_REVISION)
+        assertEquals("hpOutlineArt3", WidgetPatchSpec.ART_REVISION)
         assertEquals(11, WidgetPatchSpec.OFFICIAL_ART_COUNT)
-        for (old in listOf("old", "hpAppleArt1", "hpOutlineArt1", "hpOutlineArt2", "hpTextArt1", if (BuildConfig.PUBLIC_ARTWORK) "hpOutlineArt3" else "hpTextArt2") + (1..4).map { "hpPairingArt$it" }) {
+        for (old in listOf("old", "hpAppleArt1", "hpOutlineArt1", "hpOutlineArt2", "hpTextArt1", "hpTextArt2") + (1..4).map { "hpPairingArt$it" }) {
             val stale = fresh.replace(WidgetPatchSpec.ART_REVISION, old)
             assertFalse("$old 必须从官方备份升级", WidgetPatchSpec.chargeLayoutCurrent(stale))
             assertNull("不能在旧补丁上叠加绑定", WidgetPatchSpec.patchManifest(stale))

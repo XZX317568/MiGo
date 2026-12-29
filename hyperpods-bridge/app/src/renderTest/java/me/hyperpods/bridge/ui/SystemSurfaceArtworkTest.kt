@@ -46,10 +46,7 @@ class SystemSurfaceArtworkTest {
         fun dp(v: Int) = (v * density + .5f).toInt()
         fun icon(name: String): Bitmap {
             val asset = "widgetpatch/$name${if (dark) "_dark" else ""}.webp"
-            return if (me.hyperpods.bridge.BuildConfig.PUBLIC_ARTWORK) {
-                val bytes = me.hyperpods.bridge.service.PublicWidgetLabels.render(asset)
-                requireNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size))
-            } else activity.assets.open(asset).use { requireNotNull(BitmapFactory.decodeStream(it)) }
+            return activity.assets.open(asset).use { requireNotNull(BitmapFactory.decodeStream(it)) }
         }
 
         val glyphs = listOf(icon("hp_bud_left"), icon("hp_bud_right"), icon("hp_case"))

@@ -1397,7 +1397,6 @@ class ProtocolAdmissionReplayTest {
         val f = Fixture(); f.information("A3049"); f.handshake()
         val packets = f.recordControlPackets()
         assertEquals(AirPodsResult.ERR_INVALID_ARG, f.session.setNoiseMode(99))
-        assertEquals(AirPodsResult.ERR_NOT_READY, f.session.setNoiseMode(NoiseMode.OFF))
         assertEquals(AirPodsResult.ERR_NOT_READY, f.session.setNoiseModeForSession(
             NoiseMode.ADAPTIVE, f.state.controlSessionId - 1, f.address))
         assertEquals(AirPodsResult.ERR_NOT_READY, f.session.setNoiseModeForSession(
@@ -1490,14 +1489,15 @@ class ProtocolAdmissionReplayTest {
         assertEquals("already allowed must not write again", sent, f.sink.available())
     }
 
-    @Test fun unknownOffPermissionDoesNotAuthorizeOrWriteAnOffRequest() {
+    @Test fun unknownOffPermissionRestoresPermissionBeforeOff() {
         val f = Fixture(); f.information("A3049"); f.handshake()
         val packets = f.recordControlPackets()
         val session = f.state.controlSessionId
 
-        assertEquals(AirPodsResult.ERR_NOT_READY, f.session.ensureOffModeForSession(session, f.address))
-        assertEquals(AirPodsResult.ERR_NOT_READY, f.session.setNoiseModeForSession(NoiseMode.OFF, session, f.address))
-        assertTrue("unknown permission must not write allow_off or mode: ${packets.toList()}", packets.isEmpty())
+        assertEquals(AirPodsResult.OK, f.session.ensureOffModeForSession(session, f.address))
+        assertEquals(AirPodsResult.OK, f.session.setNoiseModeForSession(NoiseMode.OFF, session, f.address))
+        assertTrue(f.session.boolFeature("allow_off"))
+        assertTrue("off must restore allow_off and send the mode packet: ${packets.size}", packets.isNotEmpty())
     }
 
     @Test fun offPermissionKeepsIdentityValidationButRunsPhysicalWriteOutsideTheSessionMonitor() {

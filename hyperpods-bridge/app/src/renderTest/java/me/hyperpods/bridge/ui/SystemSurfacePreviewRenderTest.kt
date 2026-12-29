@@ -77,19 +77,7 @@ class SystemSurfacePreviewRenderTest {
                 frame.measure(exact(width), exact(height))
                 frame.layout(0, 0, width, height)
                 assertFits(preview)
-                val picture: View = if (me.hyperpods.bridge.BuildConfig.PUBLIC_ARTWORK) {
-                    val illustration = preview.findViewWithTag<PublicPreviewIllustration>("public-preview-illustration")
-                    assertNotNull("Public build has an original official-widget diagram", illustration)
-                    assertTrue(illustration.width > 0 && illustration.height > 0)
-                    assertTrue(illustration.contentDescription.contains("86%"))
-                    assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_YES, illustration.importantForAccessibility)
-                    val labels = descendants(illustration).filterIsInstance<TextView>().map { it.text.toString() }
-                    assertTrue(labels.containsAll(listOf("86%", "84%", "72%", "68%")))
-                    assertTrue(labels.contains(activity.getString(R.string.public_preview_battery_samples)))
-                    assertTrue(descendants(preview).filterIsInstance<ImageView>().isEmpty())
-                    illustration
-                } else {
-                    val bitmapPicture = preview.findViewWithTag<ImageView>("surface-preview-picture")
+                val picture: View = preview.findViewWithTag<ImageView>("surface-preview-picture").also { bitmapPicture ->
                     assertNotNull(bitmapPicture.drawable)
                     assertTrue(bitmapPicture.contentDescription.contains("86%"))
                     assertEquals(1, descendants(preview).filterIsInstance<ImageView>().size)
@@ -100,7 +88,6 @@ class SystemSurfacePreviewRenderTest {
                     val bitmap = (bitmapPicture.drawable as android.graphics.drawable.BitmapDrawable).bitmap
                     assertEquals(bitmapPicture.width.toFloat() / bitmap.width,
                         bitmapPicture.height.toFloat() / bitmap.height, .002f)
-                    bitmapPicture
                 }
                 assertFalse(descendants(picture).any { it.isClickable || it.isFocusable })
                 assertEquals(1, descendants(preview).count { it.isClickable })

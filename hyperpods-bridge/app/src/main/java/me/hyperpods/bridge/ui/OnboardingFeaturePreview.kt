@@ -205,7 +205,7 @@ private class PreviewArt(context: Context) : View(context) {
     private val shake = context.getString(R.string.onboarding_preview_shake)
     private val voice = context.getString(R.string.onboarding_preview_voice)
     private val music = context.getString(R.string.onboarding_preview_music)
-    private val phone = context.getString(R.string.public_preview_phone)
+    private val phone = context.getString(R.string.support_phone_label)
     private val tabletLabel = context.getString(R.string.onboarding_preview_tablet)
     private val islandStroke = context.getColor(R.color.hp_banner_stroke)
     private val batteryLabels = arrayOf(context.getString(R.string.lid_popup_left),
@@ -213,7 +213,7 @@ private class PreviewArt(context: Context) : View(context) {
     private val batteryValues = arrayOf(sampleLeft, sampleRight, sampleCase)
 
     // Catalogue lookup is a fixed example, never a lookup of a paired device. It uses the same
-    // cropped product art (or the public build's replacement) as the rest of the app.
+    // cropped product art as the rest of the app.
     private val model = checkNotNull(AppleDeviceArt.of("A3049"))
     private val leftBud by lazy { AppleDeviceArt.drawable(context, model.left) }
     private val rightBud by lazy { AppleDeviceArt.drawable(context, model.right) }

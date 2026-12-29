@@ -1469,7 +1469,7 @@ internal fun loadHubAdaptiveIcon(
     night: Boolean = NightMode.isNight(moduleContext)
 ): Drawable? =
     moduleContext.getDrawable(R.drawable.hp_hub_adaptive_selector)?.mutate()?.apply {
-        if (BuildConfig.PUBLIC_ARTWORK || !night) setTintList(ColorStateList(
+        if (!night) setTintList(ColorStateList(
             arrayOf(intArrayOf(android.R.attr.state_selected), intArrayOf()),
             intArrayOf(HUB_ADAPTIVE_SELECTED_COLOR, hubAdaptiveUnselectedColor(night))
         ))

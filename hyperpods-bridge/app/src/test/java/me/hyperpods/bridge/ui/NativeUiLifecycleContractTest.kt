@@ -3,7 +3,6 @@ package me.hyperpods.bridge.ui
 import java.io.File
 import org.junit.Assert.*
 import org.junit.Test
-import me.hyperpods.bridge.BuildConfig
 
 class NativeUiLifecycleContractTest {
     private fun file(path: String): String {
@@ -351,13 +350,8 @@ class NativeUiLifecycleContractTest {
         assertTrue(file("src/main/res/drawable/hp_ios_check.xml")
             .contains("""android:strokeWidth="1.4""""))
         listOf("transparency", "anc").forEach { mode ->
-            if (BuildConfig.PUBLIC_ARTWORK) {
-                assertTrue(file("build/generated/publicArtwork/res/drawable/hp_ios_mode_$mode.xml")
-                    .contains("@drawable/hp_public_$mode"))
-            } else {
-                assertTrue(file("src/main/res/drawable/hp_ios_mode_$mode.xml")
-                    .contains("""android:scaleX="1.3" android:scaleY="1.15""""))
-            }
+            assertTrue(file("src/main/res/drawable/hp_ios_mode_$mode.xml")
+                .contains("""android:scaleX="1.3" android:scaleY="1.15""""))
         }
     }
 }

@@ -242,8 +242,7 @@ internal object OfficialWidgetPatcher {
         val out = LinkedHashMap<String, ByteArray>()
         for ((asset, dest) in WidgetPatchSpec.ICONS) {
             val bytes = runCatching {
-                if (me.hyperpods.bridge.BuildConfig.PUBLIC_ARTWORK) PublicWidgetLabels.render(asset)
-                else context.assets.open(asset).use { it.readBytes() }
+                context.assets.open(asset).use { it.readBytes() }
             }.getOrNull()
             if (bytes == null || bytes.isEmpty()) {
                 Log.w(TAG, "缺图标资源：" + asset)

@@ -32,7 +32,7 @@ object WidgetPatchSpec {
      */
     const val MARKER = "hpLayoutV2"
     const val BATTERY_REVISION = "hpBatteryTruth1"
-    val ART_REVISION = if (me.hyperpods.bridge.BuildConfig.PUBLIC_ARTWORK) "hpTextArt2" else "hpOutlineArt3"
+    const val ART_REVISION = "hpOutlineArt3"
     const val OFFICIAL_ART_COUNT = 11
 
     /** 第一版标记（没有槽位归属绑定）。只用于**认出**老补丁，不再写进新包。 */

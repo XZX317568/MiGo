@@ -125,7 +125,7 @@ class UnreadValueHonestyTest {
             val line = home.lines().single { it.contains("android:id=\"@+id/$id\"") }
             assertTrue("$id must start hidden for full-art builds", line.contains("android:visibility=\"gone\""))
         }
-        assertTrue("public artwork mode still enables the labels",
-            src("ModelHeroBinding.kt").contains("val badgeVisibility = if (publicArt) View.VISIBLE else View.GONE"))
+        assertTrue("full-art hero keeps the text badges hidden",
+            src("ModelHeroBinding.kt").contains("header.findViewById<View>(id)?.visibility = View.GONE"))
     }
 }

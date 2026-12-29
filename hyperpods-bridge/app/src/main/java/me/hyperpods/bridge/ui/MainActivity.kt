@@ -2805,7 +2805,7 @@ open class MainActivity : AppCompatActivity(), IosHost {
         }
         // Retain partial, estimated and historical readings even without an active link.
         val showMeters = lastRecoveryState == ConnectionRecovery.State.HIDDEN ||
-            left >= 0 || right >= 0 || case >= 0 || me.hyperpods.bridge.BuildConfig.PUBLIC_ARTWORK
+            left >= 0 || right >= 0 || case >= 0
         val meterVisibility = if (showMeters) View.VISIBLE else View.GONE
         batteryLeft?.visibility = meterVisibility
         batteryRight?.visibility = meterVisibility

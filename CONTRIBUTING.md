@@ -15,4 +15,4 @@ if (!$IsWindows) { chmod +x gradlew }
 Invoke-HyperPodsGradle -Root $PWD.Path -Tasks @(':app:testDebugUnitTest', ':app:lintDebug', ':app:assembleDebug')
 ```
 
-从自己的分支向 `main` 提 PR，一次解决一个问题。写清对应 Issue、改动原因、测试结果和未验证范围。请勿提交 APK、签名配置、Apple 配对图或系统提取的图形。保留上游版权头并注明新增依赖来源与许可。
+从自己的分支向 `main` 提 PR，一次解决一个问题。写清对应 Issue、改动原因、测试结果和未验证范围。请勿提交 APK 或签名配置。保留上游版权头并注明新增依赖来源与许可。
