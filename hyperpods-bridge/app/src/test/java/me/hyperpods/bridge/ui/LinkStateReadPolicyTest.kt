@@ -1,28 +1,50 @@
 package me.hyperpods.bridge.ui
 
+import me.hyperpods.bridge.R
 import me.hyperpods.bridge.protocol.LinkState
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** 复核 L4：读失败/没有 control 时不能把旧的「已连接」当当前值。 */
+/** L4: unavailable or malformed observations are UNKNOWN, never a physical disconnect. */
 class LinkStateReadPolicyTest {
 
     @Test fun aStartedBridgeUsesTheFreshRead() {
-        assertEquals(LinkState.SYSTEM_ONLY.code(), LinkStateReadPolicy.resolve(true, 1, true, 0))
+        assertEquals(LinkState.SYSTEM_ONLY.code(), LinkStateReadPolicy.resolve(true, 1))
     }
 
-    @Test fun noControlMeansOfflineNotCached() {
+    @Test fun aMissingObservationIsUnknown() {
         assertEquals(
-            LinkState.OFFLINE.code(),
-            LinkStateReadPolicy.resolve(bridgeStarted = true, readState = null, hasControl = false, cachedState = 0)
+            LinkStateReadPolicy.UNKNOWN,
+            LinkStateReadPolicy.resolve(bridgeStarted = true, readState = null)
         )
     }
 
-    @Test fun aTransientBinderErrorKeepsTheLastKnownState() {
-        assertEquals(1, LinkStateReadPolicy.resolve(true, null, true, 1))
+    @Test fun aTransientBinderErrorDoesNotReuseAStaleState() {
+        assertEquals(LinkStateReadPolicy.UNKNOWN, LinkStateReadPolicy.resolve(true, null))
+    }
+
+    @Test fun unknownWireCodesAreUnknownAtTheUiBoundary() {
+        for (code in listOf(-100, -1, 3, 99)) {
+            assertEquals("code=$code", LinkStateReadPolicy.UNKNOWN, LinkStateReadPolicy.resolve(true, code))
+        }
     }
 
     @Test fun aStoppedBridgeIsNotReportedAsConnected() {
-        assertEquals(0, LinkStateReadPolicy.resolve(false, null, false, 0))
+        assertEquals(LinkState.CONTROL_READY.code(), LinkStateReadPolicy.resolve(false, null))
+    }
+
+    @Test fun contradictoryControlAndEveryUnrecognizedCodeRemainUnknown() {
+        for (code in listOf(0, -1, -100, 3, Int.MAX_VALUE)) {
+            assertEquals(R.string.app_status_unknown, AppStatusCopy.statusRes(false, true, code))
+            assertEquals(ConnectionRecovery.State.UNKNOWN, ConnectionRecovery().state(false, true, true, code))
+        }
+        assertEquals(R.string.app_status_disconnected, AppStatusCopy.statusRes(false, true, 2))
+        assertEquals(R.string.app_status_system_only, AppStatusCopy.statusRes(false, true, 1))
+    }
+
+    @Test fun unknownStatusCopySaysItCannotConfirmTheLink() {
+        assertEquals(R.string.app_status_unknown,
+            AppStatusCopy.statusRes(connected = false, bridgeStarted = true,
+                linkStateCode = LinkStateReadPolicy.UNKNOWN))
     }
 }

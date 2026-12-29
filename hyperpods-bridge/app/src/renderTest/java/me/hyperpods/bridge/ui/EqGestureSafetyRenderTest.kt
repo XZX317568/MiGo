@@ -205,7 +205,7 @@ class EqGestureSafetyRenderTest {
         assertEquals(listOf(70, 50, 35), values(graph))
     }
 
-    @Test fun anAcceptedCurveWriteKeepsCurveInteractiveWithoutWaitingForEcho() {
+    @Test fun submittedCurveCannotSupplyAnotherEditUntilTheHeadsetReportsIt() {
         val device = UiStatePolishRenderTest.PolishControl()
         val activity = launch(device)
         val graph = activity.findViewById<IosEqGraph>(R.id.eqGraph)
@@ -218,8 +218,11 @@ class EqGestureSafetyRenderTest {
         settle()
         assertEquals(1, device.eqEdits.size)
         assertEquals(final, device.eqEdits.single().target.let { listOf(it.low, it.mid, it.high) })
-        assertTrue(graph.graphEnabled)
-        assertEquals(device.eqEdits.single().target.low, values(graph).first())
+        assertFalse(graph.graphEnabled)
+        assertTrue(graph.contentDescription.toString().contains(activity.getString(R.string.setting_value_sent)))
+        assertNull(HpControlBus.eqSnapshot())
+        assertFalse(touch(graph, MotionEvent.ACTION_DOWN, .6f, SystemClock.uptimeMillis()))
+        assertEquals("No second packet may borrow pending bands", 1, device.eqEdits.size)
         device.acceptEqReadback(); device.publishState(); settle()
         assertTrue(graph.graphEnabled)
         assertEquals(device.eqEdits.single().target.low, values(graph).first())

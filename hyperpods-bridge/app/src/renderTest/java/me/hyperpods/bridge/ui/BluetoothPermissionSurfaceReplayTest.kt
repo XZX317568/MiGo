@@ -107,7 +107,18 @@ class BluetoothPermissionSurfaceReplayTest {
         shadowOf(app).denyPermissions(Manifest.permission.BLUETOOTH_SCAN)
         DailyReadiness.invalidate()
         assertEquals(DiagnosticLevel.ISSUE, bluetooth().level)
-        assertEquals(false, DailyReadiness.facts(app).bluetoothGranted)
+        assertEquals(R.string.diag_bluetooth_scan_limited, bluetooth().detail)
+        assertEquals(true, DailyReadiness.facts(app).bluetoothGranted)
+        val service = Robolectric.buildService(AirPodsControlService::class.java).get()
+        val binder = AirPodsControlService::class.java.getDeclaredField("binder").apply {
+            isAccessible = true
+        }.get(service) as IAirPodsControl
+        // No device is paired: both Binder entrypoints reach their normal paired-target checks.
+        assertEquals(AirPodsResult.ERR_NOT_CONNECTED, binder.requestConnect())
+        assertEquals(AirPodsResult.ERR_NOT_CONNECTED, binder.requestConnectDevice("00:11:22:33:44:55"))
+        shadowOf(app).denyPermissions(Manifest.permission.BLUETOOTH_CONNECT)
+        assertEquals(AirPodsResult.ERR_PERMISSION, binder.requestConnect())
+        assertEquals(AirPodsResult.ERR_PERMISSION, binder.requestConnectDevice("00:11:22:33:44:55"))
     }
 
     @Test @Config(sdk = [30, 35])
@@ -183,12 +194,18 @@ class BluetoothPermissionSurfaceReplayTest {
             val activity = guide.get()
             val root = activity.findViewById<ViewGroup>(R.id.appRoot)
             layout(root)
+            val btStatus = root.findViewWithTag<TextView>("setup-check-status-BLUETOOTH_PERMISSION")
+            val expectedShort = app.getString(
+                if (modern) R.string.setup_choice_bt_desc else R.string.setup_choice_bt_desc_legacy
+            )
+            assertTrue(btStatus.isShown)
+            assertEquals(expectedShort, btStatus.text.toString())
             val permissionDetail = root.findViewWithTag<TextView>("setup-bluetooth-permission-detail")
-            assertTrue(permissionDetail.isShown)
+            assertEquals(View.GONE, permissionDetail.visibility)
             assertEquals(expectedGuide, permissionDetail.text.toString())
-            assertTrue(descendants(permissionDetail.parent as ViewGroup).filterIsInstance<TextView>().any {
-                it.isShown && it.text.toString() == app.getString(R.string.setup_how_0)
-            })
+            val helpText = root.findViewWithTag<TextView>("setup-check-help-BLUETOOTH_PERMISSION")
+            assertEquals(View.GONE, helpText.visibility)
+            assertEquals(app.getString(R.string.setup_how_0), helpText.text.toString())
             assertNull("Copy inspection must not ask for permission", shadowOf(activity).lastRequestedPermission)
             capture(root, "$label-onboarding")
         } finally { guide.close() }

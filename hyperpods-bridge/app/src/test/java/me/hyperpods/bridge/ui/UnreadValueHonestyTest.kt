@@ -58,11 +58,18 @@ class UnreadValueHonestyTest {
         assertTrue(main.contains("current >= 0 && i == current"))
     }
 
-    /** 听力辅助副标题三态 + 重连失败要提示。 */
+    /** 听力辅助副标题：未知态显示中性功能说明（不伪装已开启/已关闭），重连失败要提示。 */
     @Test
     fun theHearingRowAndReconnectTellTheTruth() {
         val main = SourceTree.unit(SourceUnit.MAIN_ACTIVITY)
-        assertTrue(main.contains("null -> R.string.device_info_unread"))
+        val hearing = main.substringAfter("private fun refreshHearingRow()")
+            .substringBefore("private fun refreshVersionRow()")
+        assertTrue(hearing.contains("setting.writeFailed -> R.string.setting_value_failed"))
+        assertTrue(hearing.contains("on == true -> R.string.row_hearing_aid_sub_on"))
+        assertTrue(hearing.contains("on == false -> R.string.row_hearing_aid_sub_off"))
+        assertTrue(hearing.contains("else -> R.string.row_hearing_aid_switch_sub"))
+        assertFalse("未知态不许回落成已关闭", hearing.contains("else -> R.string.row_hearing_aid_sub_off"))
+        assertFalse("未知态不许回落成已开启", hearing.contains("else -> R.string.row_hearing_aid_sub_on"))
         val dispatch = main.substringAfter("private fun dispatchConnectionRequest()")
             .substringBefore("private fun completeConnectionDispatch")
         assertTrue("自动重连的结果必须交给完成处理", dispatch.contains("completeConnectionDispatch(runCatching { c.requestConnect() })"))
@@ -100,5 +107,25 @@ class UnreadValueHonestyTest {
         assertTrue(recoveryView.contains("R.string.connection_permission_open_settings"))
         assertTrue(strings.contains("connection_permission_open_settings"))
         assertTrue(strings.contains("connection_permission_settings_detail"))
+    }
+
+    /** Write-only BoolFeature toggles show their documented default; full-art hero hides labels. */
+    @Test
+    fun writeOnlyBoolTogglesUseDefaultsAndFullArtHeroHidesBadges() {
+        val row = src("IosRow.kt")
+        assertTrue("write-only BoolFeature switches must use the shared policy", row.contains("writeOnlySettings"))
+        assertTrue("unknown write-only switches must use the fallback default",
+            row.contains("val defaulted = observed == null && !identifying"))
+        val features = File(module(), "src/main/java/me/hyperpods/bridge/protocol/ControlFeatures.kt").readText()
+        assertTrue(features.contains("internal val writeOnlySettings"))
+        for (id in listOf("auto_answer", "software_mute", "siri_multitone", "system_siri_message"))
+            assertTrue("missing write-only id $id", features.contains("\"$id\""))
+        val home = File(module(), "src/main/res/layout/page_home.xml").readText()
+        for (id in listOf("heroLeftBadge", "heroRightBadge", "heroCaseBadge")) {
+            val line = home.lines().single { it.contains("android:id=\"@+id/$id\"") }
+            assertTrue("$id must start hidden for full-art builds", line.contains("android:visibility=\"gone\""))
+        }
+        assertTrue("public artwork mode still enables the labels",
+            src("ModelHeroBinding.kt").contains("val badgeVisibility = if (publicArt) View.VISIBLE else View.GONE"))
     }
 }

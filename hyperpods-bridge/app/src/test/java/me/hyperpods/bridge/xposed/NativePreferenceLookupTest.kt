@@ -55,8 +55,9 @@ class NativePreferenceLookupTest {
         val navigator = File(base, "NativePreferenceNavigator.kt").readText()
         val lookup = navigator.substringAfter("fun find(key:").substringBefore("/**")
         assertTrue(lookup.contains("NativePreferenceLookup.find"))
-        assertTrue(lookup.contains("listOfNotNull(inlineListeningScreen) + pages.values.map { it.screen }"))
+        assertTrue(lookup.contains("listOfNotNull(inlineListeningScreen) + pages.values.mapNotNull { it.existingScreen }"))
         assertTrue(lookup.contains("call(screen, \"findPreference\", target)"))
+        assertFalse(lookup.contains("it.screen"))
         assertFalse(lookup.contains("call(fragment,"))
     }
 }

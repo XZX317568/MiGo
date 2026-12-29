@@ -86,6 +86,19 @@ class ListeningModeWriterTest {
     }
 
     @Test
+    fun `off stays selectable while its permission is unread`() {
+        val state = NoiseModeStateMachine()
+        val log = WriteLog()
+
+        val result = writer(state, log).request(NoiseMode.OFF, connected = true, allowOff = null, nowMs = 0)
+
+        assertEquals(AirPodsResult.OK, result)
+        assertEquals(listOf(NoiseMode.OFF + 1), log.raw)
+        assertEquals(1L, state.generation)
+        assertNotNull(state.pending)
+    }
+
+    @Test
     fun `disconnected refuses every mode without writing`() {
         for (mode in allModes) {
             val state = NoiseModeStateMachine()

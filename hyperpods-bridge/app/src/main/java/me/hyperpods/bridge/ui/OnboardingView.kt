@@ -3,12 +3,17 @@ package me.hyperpods.bridge.ui
 import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
+import android.graphics.drawable.RotateDrawable
 import android.graphics.drawable.StateListDrawable
+import android.os.Build
 import android.util.AttributeSet
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewTreeObserver
 import android.view.animation.DecelerateInterpolator
@@ -60,6 +65,7 @@ class OnboardingView @JvmOverloads constructor(
     private val secondary = action(R.string.onboarding_connect_later, primary = false).apply { tag = "onboarding-secondary" }
     private var step = -1
     private var reviewing = false
+    private var returnsToHelp = false
     private data class CheckViews(
         val row: LinearLayout,
         val title: TextView,
@@ -85,6 +91,9 @@ class OnboardingView @JvmOverloads constructor(
     private var probeRow: LinearLayout? = null
     private var hostEvidenceToggle: Button? = null
     private var hostEvidenceCard: LinearLayout? = null
+    private var hostEvidenceGroupCard: LinearLayout? = null
+    private var hostEvidenceDivider: View? = null
+    private var hostEvidenceChevron: ImageView? = null
     private var compatibilityLink: Button? = null
     private var autostartRow: LinearLayout? = null
     private var autostartDivider: View? = null
@@ -94,8 +103,15 @@ class OnboardingView @JvmOverloads constructor(
     private var yes: Button? = null
     private var no: Button? = null
     private var detail: Button? = null
-    private var summaryRows = linkedMapOf<Feature, TextView>()
-    private var summaryChecks: TextView? = null
+    private var summaryHeading: TextView? = null
+    private var summaryBluetooth: TextView? = null
+    private var summaryNotifications: TextView? = null
+    private var summaryLocation: TextView? = null
+    private var summaryNext: TextView? = null
+    private var advancedValue: TextView? = null
+    private var advancedChevron: ImageView? = null
+    private var advancedDivider: View? = null
+    private var advancedExpanded = false
     private var checking: Report? = null
     private var compatRows: LinearLayout? = null
     private var compatSummary: TextView? = null
@@ -109,15 +125,14 @@ class OnboardingView @JvmOverloads constructor(
         gravity = Gravity.CENTER_HORIZONTAL
         setBackgroundResource(R.color.hp_grouped_bg)
         val inset = dimen(if (compactLayout) R.dimen.hp_page_margin else R.dimen.hp_onboarding_inset)
-        body.setPaddingRelative(inset, dimen(R.dimen.hp_page_top_padding), inset, dimen(R.dimen.hp_onboarding_inset))
+        body.setPaddingRelative(inset, dimen(R.dimen.hp_onboarding_progress_top_gap), inset, dimen(R.dimen.hp_onboarding_inset))
         actions.setPaddingRelative(inset, dimen(R.dimen.hp_connection_action_gap), inset,
             dimen(R.dimen.hp_page_margin))
         addView(scroll, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
-        actions.addView(View(context).apply { setBackgroundResource(R.color.hp_separator) },
-            LayoutParams(LayoutParams.MATCH_PARENT, maxOf(1, dimen(R.dimen.hp_separator_height))))
         actions.addView(primary, rowParams())
         actions.addView(secondary, rowParams(R.dimen.hp_header_bottom_gap))
         addView(actions, rowParams())
+        attachPressScale(primary, 0.98f)
         primary.setOnClickListener {
             if (primary.isEnabled) {
                 performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
@@ -178,24 +193,27 @@ class OnboardingView @JvmOverloads constructor(
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 
-    internal fun showStep(step: Int, reviewing: Boolean) {
-        if (this.step == step && this.reviewing == reviewing) return
+    internal fun showStep(step: Int, reviewing: Boolean, returnsToHelp: Boolean = false) {
+        if (this.step == step && this.reviewing == reviewing && this.returnsToHelp == returnsToHelp) return
         val previousIndex = OnboardingProgress.pages.indexOf(this.step)
         val moving = this.step >= 0
         this.step = step
         this.reviewing = reviewing
+        this.returnsToHelp = returnsToHelp
         body.animate().cancel()
         body.removeAllViews()
         sample?.leave(); sample = null
         checks.clear()
         tierTitle = null; tierSummary = null
         tierProbeButton = null; hostEvidenceToggle = null; hostEvidenceCard = null
+        hostEvidenceGroupCard = null; hostEvidenceDivider = null; hostEvidenceChevron = null
         choiceRootNo = null; choiceRootYes = null
         choiceXiaomiYes = null; choiceXiaomiNo = null
         xiaomiChoiceSection = null; nonXiaomiNote = null; probeRow = null
         compatibilityLink = null
         autostartRow = null; autostartDivider = null
-        summaryRows.clear(); summaryChecks = null
+        summaryHeading = null; summaryBluetooth = null; summaryNotifications = null; summaryLocation = null; summaryNext = null
+        advancedValue = null; advancedChevron = null; advancedDivider = null
         featureStatus = null; featureBlock = null; yes = null; no = null; detail = null
         compatRows = null; compatSummary = null; compatSummaryDevice = null; compatPills.clear()
         enable(primary, true)
@@ -203,11 +221,10 @@ class OnboardingView @JvmOverloads constructor(
         secondary.visibility = GONE
         val feature = OnboardingProgress.feature(step)
         val index = OnboardingProgress.pages.indexOf(step)
-        body.addView(progressBar(index), rowParams())
-        body.addView(label(0, R.style.HpText_OnboardingProgress).apply {
-            text = context.getString(R.string.onboarding_progress, index + 1, OnboardingProgress.pages.size)
-            tag = "onboarding-progress"
-        }, rowParams(R.dimen.hp_onboarding_progress_label_gap))
+        body.addView(progressBar(index), LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
+            gravity = Gravity.CENTER_HORIZONTAL
+            topMargin = dimen(R.dimen.hp_onboarding_progress_top_gap)
+        })
         when (step) {
             OnboardingProgress.WELCOME -> welcome()
             OnboardingProgress.CONNECT -> checkPage()
@@ -266,40 +283,52 @@ class OnboardingView @JvmOverloads constructor(
     internal fun launchHeroTarget(): View? = body.findViewWithTag("onboarding-hero-art")
 
     private fun welcome() {
-        if (me.hyperpods.bridge.BuildConfig.PUBLIC_ARTWORK) heroTile() else {
-            body.addView(ImageView(context).apply {
-                tag = "onboarding-hero-art"
-                setImageResource(R.drawable.pair_pro2); scaleType = ImageView.ScaleType.FIT_CENTER
-                importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-            }, LayoutParams(LayoutParams.MATCH_PARENT, dimen(if (resources.configuration.fontScale >= 1.5f || resources.configuration.screenHeightDp < 500)
-                R.dimen.hp_onboarding_art_compact_height else R.dimen.hp_onboarding_art_height)).apply {
-                topMargin = dp(8)
-            })
+        val compactHero = resources.configuration.fontScale >= 1.5f || resources.configuration.screenHeightDp < 500
+        val iconSize = dimen(if (compactHero) R.dimen.hp_onboarding_hero_compact_tile else R.dimen.hp_onboarding_hero_tile)
+        val iconView = ImageView(context).apply {
+            tag = "onboarding-hero-art"
+            setBackgroundResource(R.drawable.migo_about_tile)
+            setImageResource(R.drawable.ic_launcher_foreground)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         }
-        heading(R.string.setup_welcome, R.dimen.hp_connection_action_gap)
-        note(R.string.setup_intro)
+        body.addView(iconView, LayoutParams(iconSize, iconSize).apply {
+            gravity = Gravity.CENTER_HORIZONTAL
+            topMargin = dp(if (compactHero) 16 else 32)
+        })
+        body.addView(label(R.string.setup_welcome, R.style.HpText_OnboardingTitle).apply {
+            isAccessibilityHeading = true
+            tag = "onboarding-heading"
+            gravity = Gravity.CENTER_HORIZONTAL
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, if (compactHero) 24f else 28f)
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            letterSpacing = -0.025f
+        }, rowParams().apply { topMargin = dp(if (compactHero) 14 else 20) })
+        body.addView(label(R.string.setup_intro, R.style.HpText_OnboardingDetail).apply {
+            gravity = Gravity.CENTER_HORIZONTAL
+            setLineSpacing(0f, 1.25f)
+            setPaddingRelative(dp(12), 0, dp(12), 0)
+        }, rowParams().apply { topMargin = dp(10) })
 
-        // Apple-style feature highlight card so users immediately see what HyperPods brings.
-        val highlights = card().apply {
-            val pad = dimen(R.dimen.hp_row_h_padding)
-            setPaddingRelative(pad, dp(4), pad, dp(4))
+        // Frameless 3-row highlights: clear value upfront without an empty white box.
+        val highlights = LinearLayout(context).apply {
+            orientation = VERTICAL
+            val hPad = dp(if (compactLayout) 2 else 8)
+            setPaddingRelative(hPad, dp(if (compactHero) 20 else 32), hPad, 0)
             val items = listOf(
-                Triple(R.drawable.hp_enhancement_bluetooth, R.color.hp_tile_blue,
-                    R.string.enhanced_setup_bluetooth to R.string.enhanced_setup_bluetooth_detail),
-                Triple(R.drawable.hp_enhancement_island, R.color.hp_tile_indigo,
-                    R.string.enhanced_setup_island to R.string.enhanced_setup_island_detail),
-                Triple(R.drawable.hp_enhancement_multidevice, R.color.hp_tile_teal,
-                    R.string.enhanced_setup_multi to R.string.enhanced_setup_multi_detail)
+                Triple(R.drawable.hp_enhancement_battery, R.color.hp_tile_green,
+                    R.string.setup_welcome_battery to R.string.setup_welcome_battery_detail),
+                Triple(R.drawable.hp_onboard_controls, R.color.hp_tile_blue,
+                    R.string.setup_welcome_controls to R.string.setup_welcome_controls_detail),
+                Triple(R.drawable.hp_onboard_sparkles, R.color.hp_tile_indigo,
+                    R.string.setup_welcome_system to R.string.setup_welcome_system_detail)
             )
             items.forEachIndexed { idx, (icon, tileColor, copy) ->
-                addView(welcomeHighlightRow(icon, tileColor, copy.first, copy.second, showDivider = idx > 0))
+                addView(welcomeHighlightRow(icon, tileColor, copy.first, copy.second),
+                    rowParams().apply { if (idx > 0) topMargin = dp(if (compactHero) 14 else 20) })
             }
         }
-        body.addView(highlights, rowParams(R.dimen.hp_card_gap))
-        body.addView(action(R.string.transfer_import_entry, primary = false).apply {
-            tag = "onboarding-import-preferences"
-            setOnClickListener { onImportPreferences?.invoke() }
-        }, rowParams(R.dimen.hp_connection_action_gap))
+        body.addView(highlights, rowParams())
         primary.setText(R.string.setup_detect)
     }
 
@@ -307,28 +336,25 @@ class OnboardingView @JvmOverloads constructor(
         iconRes: Int,
         tileColorRes: Int,
         titleRes: Int,
-        detailRes: Int,
-        showDivider: Boolean
+        detailRes: Int
     ): View {
         val iconSize = dimen(R.dimen.hp_onboarding_feature_tile)
-        val iconGap = dimen(R.dimen.hp_row_icon_gap)
-        return object : LinearLayout(context) {
-            private val dividerPaint = IosDivider.newPaint(context)
-            override fun dispatchDraw(canvas: Canvas) {
-                if (showDivider) IosDivider.draw(this, canvas, dividerPaint, startOffset = (iconSize + iconGap).toFloat())
-                super.dispatchDraw(canvas)
-            }
-        }.apply {
+        val iconGap = dp(14)
+        return LinearLayout(context).apply {
             orientation = HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setWillNotDraw(!showDivider)
-            val vPad = dimen(R.dimen.hp_row_v_padding)
-            setPaddingRelative(0, vPad, 0, vPad)
+            gravity = Gravity.TOP
             addView(IconTile.create(context, iconRes, tileColorRes, iconSize),
-                LayoutParams(iconSize, iconSize).apply { marginEnd = iconGap })
+                LayoutParams(iconSize, iconSize).apply {
+                    topMargin = dp(1)
+                    marginEnd = iconGap
+                })
             val text = LinearLayout(context).apply { orientation = VERTICAL }
-            text.addView(label(titleRes, R.style.HpText_EnhancementFeature))
-            text.addView(label(detailRes, R.style.HpText_Footnote), rowParams(R.dimen.hp_row_subtitle_gap))
+            text.addView(label(titleRes, R.style.HpText_EnhancementFeature).apply {
+                typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            })
+            text.addView(label(detailRes, R.style.HpText_Footnote).apply {
+                setLineSpacing(0f, 1.2f)
+            }, rowParams().apply { topMargin = dp(2) })
             addView(text, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         }
     }
@@ -372,8 +398,8 @@ class OnboardingView @JvmOverloads constructor(
             isAllCaps = false
             minWidth = 0
             minimumWidth = 0
-            minHeight = dp(38)
-            minimumHeight = dp(38)
+            minHeight = dimen(R.dimen.hp_onboarding_secondary_height)
+            minimumHeight = minHeight
             setPadding(dp(12), dp(8), dp(12), dp(8))
             stateListAnimator = null
             elevation = 0f
@@ -403,24 +429,33 @@ class OnboardingView @JvmOverloads constructor(
     private fun styleSegment(button: Button, selected: Boolean) {
         button.isSelected = selected
         button.setTextColor(color(if (selected) R.color.hp_label else R.color.hp_label2))
-        button.typeface = if (selected) android.graphics.Typeface.DEFAULT_BOLD else android.graphics.Typeface.DEFAULT
+        button.typeface = if (selected) Typeface.create("sans-serif-medium", Typeface.BOLD) else Typeface.DEFAULT
         button.background = if (selected) GradientDrawable().apply {
             cornerRadius = dp(9).toFloat()
-            setColor(color(R.color.hp_card_bg))
+            setColor(color(R.color.hp_onboarding_seg_selected))
+            setStroke(maxOf(1, dp(0.5f.roundToInt())), color(R.color.hp_segment_stroke))
         } else null
     }
 
     private fun checkPage() {
-        heading(R.string.setup_checks)
+        body.addView(label(R.string.setup_checks, R.style.HpText_OnboardingTitle).apply {
+            isAccessibilityHeading = true
+            tag = "onboarding-heading"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 27f)
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            letterSpacing = -0.025f
+        }, rowParams(R.dimen.hp_onboarding_progress_label_gap))
         val headerGap = if (compactLayout) R.dimen.hp_header_bottom_gap else R.dimen.hp_connection_action_gap
         body.addView(label(R.string.setup_check_intro, R.style.HpText_OnboardingDetail).apply {
             tag = "onboarding-check-intro"
-        }, rowParams(R.dimen.hp_row_subtitle_gap))
+            setLineSpacing(0f, 1.2f)
+        }, rowParams().apply { topMargin = dp(6) })
 
-        // Clean user-driven environment selector: no passive `su`, no duplicate mode pills.
-        val tierCard = card().apply {
+        // Expandable user-driven environment selector: no passive `su`, cleanly tucked behind one row.
+        val tierCard = LinearLayout(context).apply {
+            orientation = VERTICAL
             val pad = dimen(R.dimen.hp_row_h_padding)
-            setPadding(pad, pad, pad, pad)
+            setPadding(pad, dp(12), pad, pad)
             tag = "onboarding-tier-card"
         }
         val rootLabel = label(R.string.setup_choice_root_q, R.style.HpText_EnhancementFeature).apply {
@@ -475,7 +510,7 @@ class OnboardingView @JvmOverloads constructor(
             tag = "onboarding-tier-summary"
             accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
         }
-        tierProbeButton = tierAction(R.string.tier_probe_root_action).apply {
+        tierProbeButton = softPillAction(R.string.tier_probe_root_action).apply {
             tag = "onboarding-probe-root"
             setOnClickListener {
                 performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
@@ -487,22 +522,13 @@ class OnboardingView @JvmOverloads constructor(
             else LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginStart = dp(10) })
         probeRow = pRow
         tierCard.addView(pRow, rowParams())
-        body.addView(tierCard, rowParams(headerGap))
-
-        fun buildConnectionRow(item: Item, stepNumber: Int, showDivider: Boolean): LinearLayout {
+        fun buildDeferredConnectionRow(item: Item, stepNumber: Int): LinearLayout {
             val i = item.ordinal
             val padH = dimen(R.dimen.hp_row_h_padding)
             val padV = dp(12)
-            val block = object : LinearLayout(context) {
-                private val dividerPaint = IosDivider.newPaint(context)
-                override fun dispatchDraw(canvas: Canvas) {
-                    if (showDivider) IosDivider.draw(this, canvas, dividerPaint, startOffset = (padH + dp(34)).toFloat())
-                    super.dispatchDraw(canvas)
-                }
-            }.apply {
+            val block = LinearLayout(context).apply {
                 orientation = VERTICAL
                 setPaddingRelative(padH, padV, padH, padV)
-                setWillNotDraw(!showDivider)
                 tag = "onboarding-check-card-" + item.name
             }
             val headerRow = LinearLayout(context).apply {
@@ -516,9 +542,9 @@ class OnboardingView @JvmOverloads constructor(
             }
             val stepDot = TextView(context).apply {
                 text = stepNumber.toString()
-                setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 12f)
+                setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12f)
                 includeFontPadding = false
-                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                typeface = Typeface.DEFAULT_BOLD
                 gravity = Gravity.CENTER
                 importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
             }
@@ -545,12 +571,6 @@ class OnboardingView @JvmOverloads constructor(
                 orientation = VERTICAL
                 setPaddingRelative(dp(34), dp(6), 0, 0)
             }
-            val permissionDetail = if (item == Item.BLUETOOTH_PERMISSION) {
-                label(R.string.onboarding_permission_detail, R.style.HpText_Footnote).apply {
-                    tag = "setup-bluetooth-permission-detail"
-                    visibility = GONE
-                }.also { detailWrap.addView(it, rowParams()) }
-            } else null
             val help = label(CHECK_HELP[i], R.style.HpText_Footnote).apply {
                 tag = "setup-check-help-" + item.name
                 visibility = GONE
@@ -568,132 +588,268 @@ class OnboardingView @JvmOverloads constructor(
             }
             detailWrap.addView(fix, rowParams(R.dimen.hp_header_bottom_gap))
             block.addView(detailWrap, rowParams())
-            checks[item] = CheckViews(block, title, status, help, permissionDetail, fix, detailWrap, badge, stepDot)
-            if (item == Item.BLUETOOTH_PERMISSION) {
-                compatRows = LinearLayout(context).apply { orientation = VERTICAL; tag = "onboarding-headphone-compat"; visibility = GONE }
-                block.addView(compatRows)
-            }
+            checks[item] = CheckViews(block, title, status, help, null, fix, detailWrap, badge, stepDot)
             return block
         }
 
-        fun buildNotificationRow(item: Item): LinearLayout {
+        fun buildPermissionRow(
+            item: Item,
+            iconRes: Int,
+            tileColorRes: Int,
+            requiredBadge: Boolean,
+            defaultDescRes: Int,
+            actionLabelRes: Int,
+            actionTag: String
+        ): LinearLayout {
             val padH = dimen(R.dimen.hp_row_h_padding)
-            val padV = dp(12)
+            val padV = dp(13)
+            val tileSize = dimen(R.dimen.hp_onboarding_row_tile)
+            val tileGap = dp(12)
             val block = LinearLayout(context).apply {
-                orientation = if (compactLayout) VERTICAL else HORIZONTAL
-                gravity = if (compactLayout) Gravity.START else Gravity.CENTER_VERTICAL
+                orientation = VERTICAL
                 setPaddingRelative(padH, padV, padH, padV)
                 tag = "onboarding-check-card-" + item.name
             }
-            val badge = ImageView(context).apply {
-                setImageDrawable(checkMark())
-                visibility = GONE
-                importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+            val mainLine = LinearLayout(context).apply {
+                orientation = if (compactLayout) VERTICAL else HORIZONTAL
+                gravity = if (compactLayout) Gravity.START else Gravity.CENTER_VERTICAL
             }
-            val stepDot = TextView(context).apply { visibility = GONE }
+            val leftWrap = LinearLayout(context).apply {
+                orientation = HORIZONTAL
+                gravity = if (compactLayout) Gravity.TOP else Gravity.CENTER_VERTICAL
+            }
+            leftWrap.addView(IconTile.create(context, iconRes, tileColorRes, tileSize),
+                LayoutParams(tileSize, tileSize).apply {
+                    if (compactLayout) topMargin = dp(2)
+                    marginEnd = tileGap
+                })
+
             val textCol = LinearLayout(context).apply { orientation = VERTICAL }
             val title = label(CHECK_TITLES[item.ordinal], R.style.HpText_EnhancementFeature).apply {
                 tag = "onboarding-check-title-" + item.name
+                typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                if (item == Item.BLUETOOTH_PERMISSION) isAccessibilityHeading = true
             }
-            val status = label(R.string.setup_choice_notif_desc, R.style.HpText_Footnote).apply {
+            val tagPill = TextView(context, null, 0, R.style.HpText_Footnote).apply {
+                tag = "setup-check-badge-" + item.name
+                setText(if (requiredBadge) R.string.setup_choice_perm_required else R.string.setup_choice_opt)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
+                typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                setTextColor(color(if (requiredBadge) R.color.hp_pill_blue_text else R.color.hp_pill_gray_text))
+                background = GradientDrawable().apply {
+                    cornerRadius = resources.getDimension(R.dimen.hp_pill_radius)
+                    setColor(color(if (requiredBadge) R.color.hp_pill_blue_bg else R.color.hp_pill_gray_bg))
+                }
+                setPaddingRelative(dp(6), dp(1), dp(6), dp(1))
+                setSingleLine(true)
+                maxLines = 1
+                ellipsize = null
+                includeFontPadding = false
+            }
+            val titleRow = adaptiveTitleWithBadge(title, tagPill)
+            val status = label(defaultDescRes, R.style.HpText_Footnote).apply {
                 tag = "setup-check-status-" + item.name
+                setLineSpacing(0f, 1.15f)
                 accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
             }
-            val help = label(CHECK_HELP[item.ordinal], R.style.HpText_Footnote).apply {
-                tag = "setup-check-help-" + item.name
-                visibility = GONE
-            }
-            textCol.addView(title, rowParams())
-            textCol.addView(status, rowParams(R.dimen.hp_row_subtitle_gap))
-            val leftWrap = LinearLayout(context).apply {
-                orientation = HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                addView(badge, LayoutParams(dp(20), dp(20)).apply { marginEnd = dp(8) })
-                addView(textCol, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-            }
-            block.addView(leftWrap, if (compactLayout) rowParams() else LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-            val fix = tierAction(R.string.setup_choice_notif_action).apply {
-                tag = "onboarding-notifications"
+            textCol.addView(titleRow, rowParams())
+            textCol.addView(status, rowParams().apply { topMargin = dp(2) })
+            leftWrap.addView(textCol, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+            mainLine.addView(leftWrap, if (compactLayout) rowParams() else LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+
+            val fix = softPillAction(actionLabelRes).apply {
+                tag = actionTag
                 setOnClickListener {
                     performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
                     onResolve?.invoke(item)
                 }
             }
-            val actionRow = LinearLayout(context).apply {
+            val badge = ImageView(context).apply {
+                setImageDrawable(checkPillIcon())
+                background = GradientDrawable().apply {
+                    cornerRadius = resources.getDimension(R.dimen.hp_pill_radius)
+                    setColor(color(R.color.hp_pill_green_bg))
+                }
+                scaleType = ImageView.ScaleType.CENTER_INSIDE
+                setPadding(dp(9), dp(6), dp(9), dp(6))
+                contentDescription = context.getString(R.string.setup_st_1)
+                visibility = GONE
+            }
+            val trailingWrap = LinearLayout(context).apply {
                 orientation = HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
                 addView(fix, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
             }
-            block.addView(actionRow, if (compactLayout) rowParams(R.dimen.hp_row_subtitle_gap)
-                else LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginStart = dp(10) })
-            checks[item] = CheckViews(block, title, status, help, null, fix, actionRow, badge, stepDot)
+            val rightSlot = FrameLayout(context).apply {
+                addView(trailingWrap, FrameLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.END or Gravity.CENTER_VERTICAL))
+                addView(badge, FrameLayout.LayoutParams(dp(34), dp(28), Gravity.END or Gravity.CENTER_VERTICAL))
+            }
+            mainLine.addView(rightSlot, if (compactLayout) LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
+                marginStart = tileSize + tileGap
+                topMargin = dp(8)
+            } else LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
+                marginStart = dp(10)
+            })
+            block.addView(mainLine, rowParams())
+
+            val permissionDetail = if (item == Item.BLUETOOTH_PERMISSION) {
+                label(R.string.onboarding_permission_detail, R.style.HpText_Footnote).apply {
+                    tag = "setup-bluetooth-permission-detail"
+                    visibility = GONE
+                    setPaddingRelative(tileSize + tileGap, dp(6), 0, 0)
+                }.also { block.addView(it, rowParams()) }
+            } else null
+            val help = label(CHECK_HELP[item.ordinal], R.style.HpText_Footnote).apply {
+                tag = "setup-check-help-" + item.name
+                visibility = GONE
+                setPaddingRelative(tileSize + tileGap, dp(4), 0, 0)
+            }.also { block.addView(it, rowParams()) }
+            if (item == Item.BLUETOOTH_PERMISSION) {
+                compatRows = LinearLayout(context).apply {
+                    orientation = VERTICAL
+                    tag = "onboarding-headphone-compat"
+                    visibility = GONE
+                    setPaddingRelative(0, dp(8), 0, 0)
+                }
+                block.addView(compatRows)
+            }
+            val stepDot = TextView(context).apply { visibility = GONE }
+            checks[item] = CheckViews(block, title, status, help, permissionDetail, fix, trailingWrap, badge, stepDot)
             return block
         }
 
-        val optionalItems = Item.entries.filter { it.shownInGuide && it == Item.NOTIFICATIONS }
+        val dividerStart = dimen(R.dimen.hp_row_h_padding) + dimen(R.dimen.hp_onboarding_row_tile) + dp(12)
+        val btDescRes = if (Build.VERSION.SDK_INT >= 31) R.string.setup_choice_bt_desc else R.string.setup_choice_bt_desc_legacy
         val permissionCard = card().apply {
             setPadding(0, 0, 0, 0)
-            addView(buildConnectionRow(Item.BLUETOOTH_PERMISSION, 1, showDivider = false), rowParams())
-            for (item in optionalItems) {
+            addView(buildPermissionRow(
+                Item.BLUETOOTH_PERMISSION, R.drawable.hp_enhancement_bluetooth, R.color.hp_tile_blue,
+                requiredBadge = true, defaultDescRes = btDescRes,
+                actionLabelRes = R.string.setup_choice_allow_short, actionTag = "setup-fix-BLUETOOTH_PERMISSION"
+            ), rowParams())
+            for (item in Item.entries.filter { it.shownInGuide && (it == Item.NOTIFICATIONS || it == Item.BLE_LOCATION) }) {
                 addView(View(context).apply { setBackgroundResource(R.color.hp_separator) },
                     LayoutParams(LayoutParams.MATCH_PARENT, maxOf(1, dimen(R.dimen.hp_separator_height))).apply {
-                        marginStart = dimen(R.dimen.hp_row_h_padding)
+                        marginStart = dividerStart
                     })
-                addView(buildNotificationRow(item), rowParams())
+                val isLocation = item == Item.BLE_LOCATION
+                addView(buildPermissionRow(
+                    item,
+                    if (isLocation) R.drawable.hp_onboard_location else R.drawable.hp_onboard_bell,
+                    if (isLocation) R.color.hp_tile_teal else R.color.hp_tile_orange,
+                    requiredBadge = false,
+                    defaultDescRes = if (isLocation) R.string.setup_choice_location_desc else R.string.setup_choice_notif_desc,
+                    actionLabelRes = if (isLocation) R.string.setup_choice_location_action else R.string.setup_choice_notif_action,
+                    actionTag = if (isLocation) "onboarding-ble-location" else "onboarding-notifications"
+                ), rowParams())
             }
-
-            val padH = dimen(R.dimen.hp_row_h_padding)
-            val padV = dp(12)
-            fun addConditionalRow(
-                titleRes: Int,
-                descRes: Int,
-                rowTag: String,
-                onClick: () -> Unit
-            ): Pair<View, LinearLayout> {
-                val div = View(context).apply {
-                    setBackgroundResource(R.color.hp_separator)
-                    visibility = GONE
-                }
-                addView(div, LayoutParams(LayoutParams.MATCH_PARENT, maxOf(1, dimen(R.dimen.hp_separator_height))).apply {
-                    marginStart = padH
-                })
-                val row = LinearLayout(context).apply {
-                    orientation = if (compactLayout) VERTICAL else HORIZONTAL
-                    gravity = if (compactLayout) Gravity.START else Gravity.CENTER_VERTICAL
-                    setPaddingRelative(padH, padV, padH, padV)
-                    tag = rowTag
-                    visibility = GONE
-                }
-                val textCol = LinearLayout(context).apply { orientation = VERTICAL }
-                textCol.addView(label(titleRes, R.style.HpText_EnhancementFeature), rowParams())
-                textCol.addView(label(descRes, R.style.HpText_Footnote), rowParams(R.dimen.hp_row_subtitle_gap))
-                row.addView(textCol, if (compactLayout) rowParams() else LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-                val btn = tierAction(R.string.setup_choice_open_action).apply {
-                    setOnClickListener {
-                        performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
-                        onClick()
-                    }
-                }
-                row.addView(btn, if (compactLayout) rowParams(R.dimen.hp_row_subtitle_gap)
-                    else LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginStart = dp(10) })
-                addView(row, rowParams())
-                return div to row
-            }
-
-            val (autoDiv, autoRow) = addConditionalRow(
-                R.string.setup_choice_autostart_title,
-                R.string.setup_choice_autostart_desc,
-                "onboarding-autostart-row"
-            ) {
-                runCatching {
-                    context.startActivity(android.content.Intent(
-                        android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                        android.net.Uri.parse("package:${context.packageName}")
-                    ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-                }
-            }
-            autostartDivider = autoDiv; autostartRow = autoRow
         }
         body.addView(permissionCard, rowParams(headerGap))
+
+        autostartDivider = View(context).apply {
+            setBackgroundResource(R.color.hp_separator)
+            visibility = GONE
+            tierCard.addView(this, LayoutParams(LayoutParams.MATCH_PARENT,
+                maxOf(1, dimen(R.dimen.hp_separator_height))).apply { topMargin = dp(12) })
+        }
+        autostartRow = LinearLayout(context).apply {
+            orientation = if (compactLayout) VERTICAL else HORIZONTAL
+            gravity = if (compactLayout) Gravity.START else Gravity.CENTER_VERTICAL
+            tag = "onboarding-autostart-row"
+            visibility = GONE
+            val copy = LinearLayout(context).apply {
+                orientation = VERTICAL
+                addView(label(R.string.setup_choice_autostart_title, R.style.HpText_EnhancementFeature), rowParams())
+                addView(label(R.string.setup_choice_autostart_desc, R.style.HpText_Footnote),
+                    rowParams(R.dimen.hp_row_subtitle_gap))
+            }
+            addView(copy, if (compactLayout) rowParams() else LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+            addView(softPillAction(R.string.setup_choice_open_action).apply {
+                setOnClickListener {
+                    performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                    runCatching {
+                        context.startActivity(android.content.Intent(
+                            android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            android.net.Uri.parse("package:${context.packageName}")
+                        ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }
+                }
+            }, if (compactLayout) rowParams(R.dimen.hp_row_subtitle_gap)
+                else LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginStart = dp(10) })
+            tierCard.addView(this, rowParams(R.dimen.hp_connection_action_gap))
+        }
+
+        // Compact grouped disclosure row for Root & HyperOS enhancements.
+        val advTileSize = dimen(R.dimen.hp_onboarding_row_tile)
+        val advCard = card().apply { setPadding(0, 0, 0, 0) }
+        val advVisual = LinearLayout(context).apply {
+            orientation = HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPaddingRelative(dimen(R.dimen.hp_row_h_padding), dp(13), dimen(R.dimen.hp_row_h_padding), dp(13))
+            addView(IconTile.create(context, R.drawable.hp_onboard_gear, R.color.hp_tile_indigo, advTileSize),
+                LayoutParams(advTileSize, advTileSize).apply { marginEnd = dp(12) })
+            addView(label(R.string.setup_advanced, R.style.HpText_EnhancementFeature).apply {
+                typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+            advancedValue = label(R.string.setup_choice_tier_base_short, R.style.HpText_Footnote).apply {
+                layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
+                    marginStart = dp(8)
+                    marginEnd = dp(6)
+                }
+            }.also { addView(it) }
+            advancedChevron = ImageView(context).apply {
+                setImageDrawable(ContextCompat.getDrawable(context, R.drawable.hp_ios_chevron)?.mutate()?.apply {
+                    setTint(color(R.color.hp_onboarding_chevron))
+                })
+                scaleType = ImageView.ScaleType.CENTER_INSIDE
+                importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+            }.also {
+                addView(it, LayoutParams(dimen(R.dimen.hp_chevron_width), dimen(R.dimen.hp_chevron_height)))
+            }
+        }
+        val advanced = AppCompatButton(context).apply {
+            tag = "onboarding-advanced"
+            text = ""
+            contentDescription = context.getString(R.string.setup_advanced)
+            stateListAnimator = null
+            elevation = 0f
+            backgroundTintList = null
+            background = StateListDrawable().apply {
+                addState(intArrayOf(android.R.attr.state_pressed), shape(R.color.hp_press_highlight))
+                addState(intArrayOf(android.R.attr.state_focused), shape(R.color.hp_press_highlight))
+                addState(intArrayOf(), android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
+            }
+        }
+        val advHeaderSlot = FrameLayout(context).apply {
+            addView(advVisual, FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+            addView(advanced, FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        }
+        val advDivider = View(context).apply {
+            setBackgroundResource(R.color.hp_separator)
+            visibility = GONE
+        }
+        advancedDivider = advDivider
+        advCard.addView(advHeaderSlot, rowParams())
+        advCard.addView(advDivider, LayoutParams(LayoutParams.MATCH_PARENT, maxOf(1, dimen(R.dimen.hp_separator_height))))
+        advCard.addView(tierCard, rowParams())
+        fun showAdvanced(animate: Boolean) {
+            tierCard.visibility = if (advancedExpanded) VISIBLE else GONE
+            advDivider.visibility = if (advancedExpanded) VISIBLE else GONE
+            val targetRot = if (advancedExpanded) 90f else 0f
+            advancedChevron?.let { chev ->
+                if (animate && isAttachedToWindow && ValueAnimator.areAnimatorsEnabled()) {
+                    chev.animate().rotation(targetRot).setDuration(180L).setInterpolator(DecelerateInterpolator()).start()
+                } else chev.rotation = targetRot
+            }
+            androidx.core.view.ViewCompat.setStateDescription(advanced, context.getString(
+                if (advancedExpanded) R.string.system_enhancements_expanded else R.string.system_enhancements_collapsed))
+            renderTierCard()
+        }
+        body.addView(advCard, rowParams().apply { topMargin = dp(12) })
+        advanced.setOnClickListener {
+            advancedExpanded = !advancedExpanded
+            showAdvanced(animate = true)
+        }
 
         // Live headphone-connection checks stay hidden during permission-only onboarding
         // so users without earbuds nearby are never asked to pair or connect here.
@@ -702,44 +858,141 @@ class OnboardingView @JvmOverloads constructor(
             visibility = GONE
             tag = "onboarding-deferred-connection-checks"
             listOf(Item.BLUETOOTH_POWER, Item.PAIRED_TARGET, Item.CONTROL_CONNECTION).forEachIndexed { idx, item ->
-                addView(buildConnectionRow(item, idx + 2, showDivider = false), rowParams())
+                addView(buildDeferredConnectionRow(item, idx + 2), rowParams())
             }
         }
         body.addView(deferredConnectionChecks, rowParams())
 
-        val extra = card().apply { visibility = GONE; val pad = dimen(R.dimen.hp_row_h_padding); setPadding(pad, pad, pad, pad) }
+        // One grouped card for Xiaomi enhancement status & compatibility (no bare floating blue links).
+        val enhDividerStart = dimen(R.dimen.hp_row_h_padding) + advTileSize + dp(12)
+        val enhGroupCard = card().apply {
+            setPadding(0, 0, 0, 0)
+            visibility = GONE
+        }
+        fun groupedDisclosureRow(
+            iconRes: Int,
+            tileColorRes: Int,
+            titleRes: Int,
+            btnTag: String,
+            onChevron: ((ImageView) -> Unit)? = null,
+            click: () -> Unit
+        ): Pair<FrameLayout, Button> {
+            val visual = LinearLayout(context).apply {
+                orientation = HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPaddingRelative(dimen(R.dimen.hp_row_h_padding), dp(13), dimen(R.dimen.hp_row_h_padding), dp(13))
+                addView(IconTile.create(context, iconRes, tileColorRes, advTileSize),
+                    LayoutParams(advTileSize, advTileSize).apply { marginEnd = dp(12) })
+                addView(label(titleRes, R.style.HpText_EnhancementFeature).apply {
+                    typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+                val chev = ImageView(context).apply {
+                    setImageDrawable(ContextCompat.getDrawable(context, R.drawable.hp_ios_chevron)?.mutate()?.apply {
+                        setTint(color(R.color.hp_onboarding_chevron))
+                    })
+                    scaleType = ImageView.ScaleType.CENTER_INSIDE
+                    importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+                }
+                onChevron?.invoke(chev)
+                addView(chev, LayoutParams(dimen(R.dimen.hp_chevron_width), dimen(R.dimen.hp_chevron_height)).apply {
+                    marginStart = dp(8)
+                })
+            }
+            val hit = AppCompatButton(context).apply {
+                tag = btnTag
+                text = ""
+                contentDescription = context.getString(titleRes)
+                stateListAnimator = null
+                elevation = 0f
+                backgroundTintList = null
+                background = StateListDrawable().apply {
+                    addState(intArrayOf(android.R.attr.state_pressed), shape(R.color.hp_press_highlight))
+                    addState(intArrayOf(android.R.attr.state_focused), shape(R.color.hp_press_highlight))
+                    addState(intArrayOf(), android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
+                }
+                setOnClickListener {
+                    performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                    click()
+                }
+            }
+            val slot = FrameLayout(context).apply {
+                addView(visual, FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+                addView(hit, FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+            }
+            return slot to hit
+        }
+
+        val extra = LinearLayout(context).apply {
+            orientation = VERTICAL
+            visibility = GONE
+            val padH = dimen(R.dimen.hp_row_h_padding)
+            setPaddingRelative(padH, dp(12), padH, dp(8))
+        }
         compatSummaryDevice = label(0, R.style.HpText_Footnote).also { it.tag = "onboarding-compat-device"; extra.addView(it) }
-        compatSummary = label(0, R.style.HpText_EnhancementFeature).also { it.tag = "onboarding-compat-summary"; extra.addView(it) }
+        compatSummary = label(0, R.style.HpText_EnhancementFeature).also {
+            it.tag = "onboarding-compat-summary"
+            extra.addView(it, rowParams().apply { topMargin = dp(2) })
+        }
         val group = SystemEnhancementCatalog.groups.single { it.category == SystemEnhancementCatalog.Category.SYSTEM_ENHANCEMENTS }
         for (item in group.items) extra.addView(enhancementRow(item, SystemEnhancementCatalog.iconRes(item), SystemEnhancementCatalog.tileColor(item)))
-        val hostToggle = bodyAction(R.string.onboarding_step_enhancements, "setup-host-evidence") {
-            performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+
+        val extraDivider = View(context).apply {
+            setBackgroundResource(R.color.hp_separator)
+            visibility = GONE
+        }
+        val (hostSlot, hostToggle) = groupedDisclosureRow(
+            R.drawable.hp_enhancement_hub, R.color.hp_tile_blue,
+            R.string.setup_choice_enh_status_row, "setup-host-evidence",
+            onChevron = { hostEvidenceChevron = it }
+        ) {
             val expanded = extra.visibility == GONE
             if (isAttachedToWindow && isShown && ValueAnimator.areAnimatorsEnabled()) {
-                android.transition.TransitionManager.beginDelayedTransition(body, android.transition.AutoTransition().apply {
+                android.transition.TransitionManager.beginDelayedTransition(enhGroupCard, android.transition.AutoTransition().apply {
                     duration = 180L
                     interpolator = DecelerateInterpolator()
                 })
             }
             extra.visibility = if (expanded) VISIBLE else GONE
+            extraDivider.visibility = if (expanded) VISIBLE else GONE
+            hostEvidenceChevron?.let { chev ->
+                val rot = if (expanded) 90f else 0f
+                if (isAttachedToWindow && ValueAnimator.areAnimatorsEnabled()) {
+                    chev.animate().rotation(rot).setDuration(180L).setInterpolator(DecelerateInterpolator()).start()
+                } else chev.rotation = rot
+            }
             if (expanded) renderEnvironment()
-            androidx.core.view.ViewCompat.setStateDescription(
-                body.findViewWithTag("setup-host-evidence"),
-                context.getString(if (expanded) R.string.system_enhancements_expanded else R.string.system_enhancements_collapsed)
-            )
+            hostEvidenceToggle?.let {
+                androidx.core.view.ViewCompat.setStateDescription(
+                    it,
+                    context.getString(if (expanded) R.string.system_enhancements_expanded else R.string.system_enhancements_collapsed)
+                )
+            }
         }
         hostEvidenceToggle = hostToggle
         hostEvidenceCard = extra
+        hostEvidenceDivider = extraDivider
+        hostEvidenceGroupCard = enhGroupCard
         androidx.core.view.ViewCompat.setStateDescription(
             hostToggle, context.getString(R.string.system_enhancements_collapsed)
         )
-        body.addView(extra, rowParams(R.dimen.hp_connection_action_gap))
-        compatibilityLink = bodyAction(R.string.setup_diag, "onboarding-open-compatibility") {
-            performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+        val (compatSlot, compatHit) = groupedDisclosureRow(
+            R.drawable.hp_onboard_shield, R.color.hp_tile_teal,
+            R.string.setup_choice_compat_row, "onboarding-open-compatibility"
+        ) {
             onCompatibility?.invoke()
         }
+        compatibilityLink = compatHit
+        enhGroupCard.addView(hostSlot, rowParams())
+        enhGroupCard.addView(extraDivider, LayoutParams(LayoutParams.MATCH_PARENT, maxOf(1, dimen(R.dimen.hp_separator_height))))
+        enhGroupCard.addView(extra, rowParams())
+        enhGroupCard.addView(View(context).apply { setBackgroundResource(R.color.hp_separator) },
+            LayoutParams(LayoutParams.MATCH_PARENT, maxOf(1, dimen(R.dimen.hp_separator_height))).apply {
+                marginStart = enhDividerStart
+            })
+        enhGroupCard.addView(compatSlot, rowParams())
+        body.addView(enhGroupCard, rowParams().apply { topMargin = dp(12) })
         secondary.setText(R.string.setup_skip_group); secondary.visibility = VISIBLE
-        renderTierCard()
+        showAdvanced(animate = false)
         showChecks(checking ?: OnboardingSetupChecks.evaluate(null, 0L))
     }
 
@@ -749,6 +1002,7 @@ class OnboardingView @JvmOverloads constructor(
         val active = tierProbing
         val profile = DeviceCapabilityDetector.detect(context, sharedSnapshot)
         val hasRootChoice = readUserHasRoot(profile)
+        advancedValue?.setText(if (hasRootChoice) R.string.setup_choice_tier_root_short else R.string.setup_choice_tier_base_short)
         val isXiaomiOrHyper = profile.isXiaomiDevice || profile.hasHyperOsHosts
         val wantXiaomi = if (isXiaomiOrHyper) readUserWantXiaomi() else false
         choiceRootNo?.let { styleSegment(it, selected = !hasRootChoice) }
@@ -760,7 +1014,10 @@ class OnboardingView @JvmOverloads constructor(
         val showProbeSection = hasRootChoice && (wantXiaomi || !isXiaomiOrHyper)
         probeRow?.visibility = if (showProbeSection) VISIBLE else GONE
         tierSummary?.text = when {
-            profile.hasActiveHostEvidence || profile.rootGranted == true -> profile.summary(context)
+            profile.enhancementsPaused -> context.getString(R.string.tier_paused)
+            profile.verifiedFeatures.isNotEmpty() ->
+                context.getString(R.string.tier_verified_count, profile.verifiedFeatures.size)
+            profile.rootGranted == true -> context.getString(R.string.tier_root_summary)
             else -> context.getString(R.string.setup_choice_probe_hint)
         }
         tierProbeButton?.apply {
@@ -770,12 +1027,20 @@ class OnboardingView @JvmOverloads constructor(
             alpha = if (active) .5f else 1f
             setText(if (active) R.string.tier_probe_root_checking else R.string.tier_probe_root_action)
         }
-        val showXiaomiHosts = hasRootChoice && wantXiaomi && profile.tier == DeviceCapabilityTier.XIAOMI_ENHANCED
+        val showXiaomiHosts = advancedExpanded && hasRootChoice && wantXiaomi &&
+            profile.tier == DeviceCapabilityTier.XIAOMI_ENHANCED
+        hostEvidenceGroupCard?.visibility = if (showXiaomiHosts) VISIBLE else GONE
         hostEvidenceToggle?.visibility = if (showXiaomiHosts) VISIBLE else GONE
-        if (!showXiaomiHosts) hostEvidenceCard?.visibility = GONE
+        if (!showXiaomiHosts && hostEvidenceCard?.visibility == VISIBLE) {
+            hostEvidenceCard?.visibility = GONE
+            hostEvidenceDivider?.visibility = GONE
+            hostEvidenceChevron?.rotation = 0f
+            hostEvidenceToggle?.let { androidx.core.view.ViewCompat.setStateDescription(it,
+                context.getString(R.string.system_enhancements_collapsed)) }
+        }
         compatibilityLink?.visibility = if (showXiaomiHosts) VISIBLE else GONE
 
-        val showAutostart = hasRootChoice && wantXiaomi && isXiaomiOrHyper
+        val showAutostart = advancedExpanded && hasRootChoice && wantXiaomi && isXiaomiOrHyper
         autostartDivider?.visibility = if (showAutostart) VISIBLE else GONE
         autostartRow?.visibility = if (showAutostart) VISIBLE else GONE
     }
@@ -791,9 +1056,27 @@ class OnboardingView @JvmOverloads constructor(
             val verified = row.status == OnboardingSetupChecks.Status.VERIFIED
             if (row.item == Item.NOTIFICATIONS) {
                 v.badge.visibility = if (verified) VISIBLE else GONE
-                v.status.setText(if (verified) R.string.setup_st_1 else R.string.setup_choice_notif_desc)
+                v.status.setText(if (verified) R.string.setup_notifications_on else R.string.setup_choice_notif_desc)
                 v.status.setTextColor(color(if (verified) R.color.hp_pill_green_text else R.color.hp_label2))
                 v.actionRow.visibility = if (verified) GONE else VISIBLE
+                continue
+            }
+            if (row.item == Item.BLUETOOTH_PERMISSION) {
+                v.badge.visibility = if (verified) VISIBLE else GONE
+                val btDescRes = if (Build.VERSION.SDK_INT >= 31) R.string.setup_choice_bt_desc else R.string.setup_choice_bt_desc_legacy
+                v.status.setText(when {
+                    verified -> R.string.setup_st_1
+                    needsPermissionSettings -> R.string.setup_st_2
+                    else -> btDescRes
+                })
+                v.status.setTextColor(color(if (verified) R.color.hp_pill_green_text else R.color.hp_label2))
+                v.title.setTextColor(color(R.color.hp_label))
+                v.fix.setText(if (needsPermissionSettings) R.string.onboarding_permission_settings else R.string.setup_choice_allow_short)
+                v.fix.visibility = if (verified) GONE else VISIBLE
+                v.actionRow.visibility = if (verified) GONE else VISIBLE
+                val showGuidance = !verified && needsPermissionSettings
+                v.permissionDetail?.visibility = if (showGuidance) VISIBLE else GONE
+                v.help.visibility = if (showGuidance) VISIBLE else GONE
                 continue
             }
             val isActive = row.item == activeItem
@@ -842,7 +1125,13 @@ class OnboardingView @JvmOverloads constructor(
             it.item == Item.BLUETOOTH_PERMISSION && it.status == OnboardingSetupChecks.Status.VERIFIED
         }
         val canProceed = report.canContinue || permissionVerified
-        enable(primary, canProceed)
+        // Single bottom CTA: requests Bluetooth permission before proceeding, then switches to Continue.
+        enable(primary, true)
+        primary.setText(when {
+            canProceed -> R.string.onboarding_continue
+            needsPermissionSettings -> R.string.onboarding_permission_settings
+            else -> R.string.setup_grant
+        })
         secondary.visibility = if (!canProceed) VISIBLE else GONE
     }
 
@@ -980,54 +1269,106 @@ class OnboardingView @JvmOverloads constructor(
     }
 
     private fun summaryPage() {
-        heading(R.string.setup_summary)
+        val compactHero = resources.configuration.fontScale >= 1.5f || resources.configuration.screenHeightDp < 500
+        val heroSize = dimen(R.dimen.hp_onboarding_check_hero)
+        val heroCircle = FrameLayout(context).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(color(R.color.hp_pill_green_bg))
+            }
+            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+            addView(ImageView(context).apply {
+                setImageDrawable(ContextCompat.getDrawable(context, R.drawable.hp_ios_check)?.mutate()?.apply {
+                    setTint(color(R.color.hp_pill_green_text))
+                })
+                scaleType = ImageView.ScaleType.FIT_CENTER
+            }, FrameLayout.LayoutParams(dp(34), dp(34), Gravity.CENTER))
+        }
+        body.addView(heroCircle, LayoutParams(heroSize, heroSize).apply {
+            gravity = Gravity.CENTER_HORIZONTAL
+            topMargin = dp(if (compactHero) 16 else 30)
+        })
+        summaryHeading = label(R.string.setup_summary, R.style.HpText_OnboardingTitle).apply {
+            isAccessibilityHeading = true
+            tag = "onboarding-heading"
+            gravity = Gravity.CENTER_HORIZONTAL
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, if (compactHero) 24f else 28f)
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            letterSpacing = -0.025f
+        }.also {
+            body.addView(it, rowParams().apply { topMargin = dp(18) })
+        }
+        summaryNext = label(0, R.style.HpText_OnboardingDetail).apply {
+            tag = "onboarding-summary-next"
+            gravity = Gravity.CENTER_HORIZONTAL
+            setLineSpacing(0f, 1.25f)
+            setPaddingRelative(dp(12), 0, dp(12), 0)
+        }.also {
+            body.addView(it, rowParams().apply { topMargin = dp(10) })
+        }
+
         val profile = DeviceCapabilityDetector.detect(context, sharedSnapshot)
         val (badgeRes, pillState) = when (profile.tier) {
             DeviceCapabilityTier.NO_ROOT -> R.string.onboarding_tier_badge_base to OnboardingCompatibility.Pill.PENDING
             DeviceCapabilityTier.ROOT_GENERAL -> R.string.onboarding_tier_badge_root to OnboardingCompatibility.Pill.READY
             DeviceCapabilityTier.XIAOMI_ENHANCED -> R.string.onboarding_tier_badge_xiaomi to OnboardingCompatibility.Pill.READY
         }
-        val modeCard = card().apply {
-            val pad = dimen(R.dimen.hp_row_h_padding)
-            setPadding(pad, pad, pad, pad)
-            val modeTitle = label(profile.titleRes, R.style.HpText_Title3).apply {
-                isAccessibilityHeading = true
+
+        val mergedCard = card().apply {
+            val padH = dimen(R.dimen.hp_row_h_padding)
+            setPadding(0, 0, 0, 0)
+            fun addStatusRow(titleRes: Int, tag: String, showDivider: Boolean): TextView {
+                val pill = compatPill(tag).apply {
+                    typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                }
+                val row = object : LinearLayout(context) {
+                    private val dividerPaint = IosDivider.newPaint(context)
+                    override fun dispatchDraw(canvas: Canvas) {
+                        if (showDivider) IosDivider.draw(this, canvas, dividerPaint, startOffset = padH.toFloat())
+                        super.dispatchDraw(canvas)
+                    }
+                }.apply {
+                    orientation = VERTICAL
+                    setWillNotDraw(!showDivider)
+                    setPaddingRelative(padH, dp(13), padH, dp(13))
+                    addView(adaptiveBadgeHeader(label(titleRes, R.style.HpText_EnhancementFeature).apply {
+                        typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                    }, pill), rowParams())
+                }
+                addView(row, rowParams())
+                return pill
             }
-            val modeBadge = compatPill("onboarding-summary-tier-badge").apply {
+            addStatusRow(R.string.onboarding_summary_tier_label, "onboarding-summary-tier-badge", showDivider = false).apply {
                 setText(badgeRes)
                 stylePill(this, pillState)
             }
-            addView(adaptiveBadgeHeader(modeTitle, modeBadge), rowParams())
-            addView(label(0, R.style.HpText_Footnote).apply {
-                text = profile.summary(context)
-                setLineSpacing(0f, 1.25f)
-            }, rowParams(R.dimen.hp_row_subtitle_gap))
+            summaryBluetooth = addStatusRow(R.string.setup_check_0, "onboarding-summary-bluetooth", showDivider = true)
+            summaryNotifications = addStatusRow(R.string.setup_check_7, "onboarding-summary-notifications", showDivider = true)
         }
-        body.addView(modeCard, rowParams(R.dimen.hp_connection_action_gap))
+        body.addView(mergedCard, rowParams().apply { topMargin = dp(24) })
 
-        summaryChecks = label(0, R.style.HpText_Footnote).also {
-            body.addView(it, rowParams(R.dimen.hp_connection_action_gap))
-        }
-
-        body.addView(label(R.string.onboarding_summary_cap_header, R.style.HpText_SectionHeader).apply {
-            isAccessibilityHeading = true
-        }, rowParams(R.dimen.hp_header_top_gap))
-
-        val capCard = card().apply {
-            val padH = dimen(R.dimen.hp_row_h_padding)
-            val padV = dp(4)
-            setPaddingRelative(padH, padV, padH, padV)
-            addView(summaryCapabilityRow(R.string.onboarding_summary_cap_base, R.color.hp_green, showDivider = false))
-            if (profile.tier.hasRootOrEnhancement) {
-                addView(summaryCapabilityRow(R.string.onboarding_summary_cap_root, R.color.hp_tint, showDivider = true))
+        if (profile.tier.hasRootOrEnhancement) {
+            body.addView(label(R.string.onboarding_summary_cap_header, R.style.HpText_SectionHeader).apply {
+                isAccessibilityHeading = true
+            }, rowParams(R.dimen.hp_header_top_gap))
+            val capCard = card().apply {
+                val padH = dimen(R.dimen.hp_row_h_padding)
+                val padV = dp(4)
+                setPaddingRelative(padH, padV, padH, padV)
+                addView(summaryCapabilityRow(R.string.onboarding_summary_cap_root, R.color.hp_tint, showDivider = false))
+                if (profile.tier.hasXiaomiEnhancements) {
+                    addView(summaryCapabilityRow(R.string.onboarding_summary_cap_xiaomi, R.color.hp_green, showDivider = true))
+                }
             }
-            if (profile.tier.hasXiaomiEnhancements) {
-                addView(summaryCapabilityRow(R.string.onboarding_summary_cap_xiaomi, R.color.hp_green, showDivider = true))
-            }
+            body.addView(capCard, rowParams(R.dimen.hp_header_bottom_gap))
         }
-        body.addView(capCard, rowParams(R.dimen.hp_header_bottom_gap))
-        body.addView(label(R.string.onboarding_summary_cap_note, R.style.HpText_SectionFooter), rowParams())
-        primary.setText(R.string.onboarding_summary_start)
+        body.addView(label(R.string.setup_summary_detail, R.style.HpText_Footnote).apply {
+            gravity = Gravity.CENTER_HORIZONTAL
+            setLineSpacing(0f, 1.25f)
+            setPaddingRelative(dp(8), 0, dp(8), 0)
+        }, rowParams().apply { topMargin = dp(14) })
+        primary.setText(if (returnsToHelp) R.string.onboarding_summary_back_to_help else R.string.onboarding_summary_start)
     }
 
     private fun summaryCapabilityRow(textRes: Int, dotColorRes: Int, showDivider: Boolean): View {
@@ -1061,20 +1402,36 @@ class OnboardingView @JvmOverloads constructor(
         }
     }
 
-    internal fun showSummary(flow: OnboardingSetupFlow) {
-        val n = flow.skipped.count { it.required }
-        summaryChecks?.text = if (n == 0) context.getString(R.string.setup_summary_checks) else context.getString(R.string.setup_checks_skipped, n)
-        summaryRows.forEach { (feature, text) ->
-            val outcome = flow.outcomes[feature]
-            text.setText(outcome?.let { OUTCOMES[it.ordinal] } ?: R.string.setup_later)
-            val tintRes = when (outcome) {
-                OnboardingSetupFlow.Outcome.LOCAL_ON, OnboardingSetupFlow.Outcome.CONFIRMED_ON -> R.color.hp_pill_green_text
-                OnboardingSetupFlow.Outcome.FAILED, OnboardingSetupFlow.Outcome.UNCONFIRMED_ON,
-                OnboardingSetupFlow.Outcome.UNCONFIRMED_OFF -> R.color.hp_pill_orange_text
-                else -> R.color.hp_label2
-            }
-            text.setTextColor(color(tintRes))
+    internal fun showSummary(
+        granted: Boolean,
+        notifications: OnboardingSetupChecks.Status,
+        bleLocation: OnboardingSetupChecks.Status = OnboardingSetupChecks.Status.NOT_CHECKED
+    ) {
+        fun updateStatus(label: TextView?, res: Int, ready: Boolean) {
+            if (label == null) return
+            val target = context.getString(res)
+            if (label.text.toString() == target && label.background != null) return
+            label.text = target
+            stylePill(label, if (ready) OnboardingCompatibility.Pill.READY else OnboardingCompatibility.Pill.PENDING)
         }
+        val titleText = context.getString(if (granted) R.string.setup_summary else R.string.setup_summary_later)
+        summaryHeading?.let { if (it.text.toString() != titleText) it.text = titleText }
+        updateStatus(summaryBluetooth,
+            if (granted) R.string.setup_access_allowed else R.string.setup_access_later, granted)
+        val notificationsReady = notifications == OnboardingSetupChecks.Status.VERIFIED
+        updateStatus(summaryNotifications, when (notifications) {
+            OnboardingSetupChecks.Status.VERIFIED -> R.string.setup_notifications_on
+            OnboardingSetupChecks.Status.NEEDS_SETUP -> R.string.setup_notifications_off
+            else -> R.string.setup_st_3
+        }, notificationsReady)
+        val locationReady = bleLocation == OnboardingSetupChecks.Status.VERIFIED
+        updateStatus(summaryLocation, when (bleLocation) {
+            OnboardingSetupChecks.Status.VERIFIED -> R.string.setup_notifications_on
+            OnboardingSetupChecks.Status.NEEDS_SETUP -> R.string.setup_notifications_off
+            else -> R.string.setup_st_3
+        }, locationReady)
+        val next = context.getString(if (granted) R.string.setup_summary_next else R.string.setup_summary_next_later)
+        summaryNext?.let { if (it.text != next) it.text = next }
     }
 
     /** One enhancement row: IconTile + title/detail + state pill on the right
@@ -1133,6 +1490,42 @@ class OnboardingView @JvmOverloads constructor(
             val v = dimen(R.dimen.hp_row_subtitle_gap)
             setPaddingRelative(h, v, h, v)
         }
+
+    /** Places a short badge beside the title when both fit on one line; otherwise stacks it cleanly below. */
+    private fun adaptiveTitleWithBadge(title: TextView, badge: TextView): LinearLayout = object : LinearLayout(context) {
+        private val gap = dp(6)
+
+        init {
+            orientation = HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            isBaselineAligned = false
+            addView(title, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+            addView(badge, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
+                marginStart = gap
+            })
+        }
+
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            fun widthOf(v: TextView) = v.paint.measureText(v.text.toString()) +
+                v.compoundPaddingLeft + v.compoundPaddingRight
+            val avail = MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight
+            val stack = MeasureSpec.getMode(widthMeasureSpec) != MeasureSpec.UNSPECIFIED &&
+                widthOf(title) + gap + widthOf(badge) > avail
+            val direction = if (stack) VERTICAL else HORIZONTAL
+            if (orientation != direction) {
+                orientation = direction
+                gravity = if (stack) Gravity.START else Gravity.CENTER_VERTICAL
+                title.layoutParams = LayoutParams(
+                    if (stack) LayoutParams.MATCH_PARENT else LayoutParams.WRAP_CONTENT,
+                    LayoutParams.WRAP_CONTENT
+                )
+                badge.layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
+                    if (stack) topMargin = dp(4) else marginStart = gap
+                }
+            }
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        }
+    }
 
     /** Header row pairing a title and a pill badge; stacks vertically on narrow screens / large fonts so text never squeezes. */
     private fun adaptiveBadgeHeader(title: TextView, badge: TextView): LinearLayout = object : LinearLayout(context) {
@@ -1382,15 +1775,73 @@ class OnboardingView @JvmOverloads constructor(
         setCompoundDrawablesRelative(null, null, chevronMark(), null)
     }
 
-    private fun chevronMark(): LayerDrawable {
+    private fun chevronMark(expanded: Boolean = false): LayerDrawable {
         val box = dimen(R.dimen.hp_support_page_chevron_box)
-        return LayerDrawable(arrayOf(
-            ContextCompat.getDrawable(context, R.drawable.hp_ios_chevron)!!.mutate().apply {
-                setTint(color(R.color.hp_label3))
-            })).apply {
+        val chevron = ContextCompat.getDrawable(context, R.drawable.hp_ios_chevron)!!.mutate().apply {
+            setTint(color(R.color.hp_label3))
+        }
+        val mark = if (expanded) RotateDrawable().apply {
+            drawable = chevron
+            fromDegrees = 90f
+            toDegrees = 90f
+        } else chevron
+        return LayerDrawable(arrayOf(mark)).apply {
             setLayerSize(0, dimen(R.dimen.hp_chevron_width), dimen(R.dimen.hp_chevron_height))
             setLayerGravity(0, Gravity.CENTER)
             setBounds(0, 0, box, box)
+        }
+    }
+
+    private fun softPillAction(textRes: Int): Button = AppCompatButton(context).apply {
+        setText(textRes)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+        typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+        isAllCaps = false
+        setSingleLine(true)
+        gravity = Gravity.CENTER
+        minWidth = 0
+        minimumWidth = 0
+        minHeight = dp(32)
+        minimumHeight = dp(32)
+        setPaddingRelative(dp(14), dp(6), dp(14), dp(6))
+        includeFontPadding = false
+        stateListAnimator = null
+        elevation = 0f
+        translationZ = 0f
+        backgroundTintList = null
+        setTextColor(color(R.color.hp_pill_blue_text))
+        fun pill(colorRes: Int) = GradientDrawable().apply {
+            cornerRadius = resources.getDimension(R.dimen.hp_pill_radius)
+            setColor(color(colorRes))
+        }
+        background = StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_pressed),
+                LayerDrawable(arrayOf(pill(R.color.hp_pill_blue_bg), pill(R.color.hp_press_highlight))))
+            addState(intArrayOf(android.R.attr.state_focused),
+                LayerDrawable(arrayOf(pill(R.color.hp_pill_blue_bg), pill(R.color.hp_press_highlight))))
+            addState(intArrayOf(), pill(R.color.hp_pill_blue_bg))
+        }
+        attachPressScale(this, 0.94f)
+    }
+
+    private fun checkPillIcon() = ContextCompat.getDrawable(context, R.drawable.hp_ios_check)!!
+        .mutate().apply {
+            setTint(color(R.color.hp_pill_green_text))
+            setBounds(0, 0, dp(14), dp(14))
+        }
+
+    private fun attachPressScale(view: View, targetScale: Float) {
+        view.setOnTouchListener { v, event ->
+            if (!v.isEnabled || !ValueAnimator.areAnimatorsEnabled()) return@setOnTouchListener false
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN ->
+                    v.animate().scaleX(targetScale).scaleY(targetScale).setDuration(90L)
+                        .setInterpolator(DecelerateInterpolator()).start()
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
+                    v.animate().scaleX(1f).scaleY(1f).setDuration(150L)
+                        .setInterpolator(DecelerateInterpolator()).start()
+            }
+            false
         }
     }
 
@@ -1402,18 +1853,23 @@ class OnboardingView @JvmOverloads constructor(
 
     private fun progressBar(step: Int) = LinearLayout(context).apply {
         orientation = HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
         tag = "onboarding-progress-bar"
-        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
+        contentDescription = context.getString(R.string.onboarding_progress, step + 1, OnboardingProgress.pages.size)
         val segmentHeight = dimen(R.dimen.hp_onboarding_progress_height)
+        val activeWidth = dimen(R.dimen.hp_onboarding_progress_seg_active_width)
+        val idleWidth = dimen(R.dimen.hp_onboarding_progress_seg_width)
         val gap = dimen(R.dimen.hp_onboarding_progress_gap)
         repeat(OnboardingProgress.pages.size) { index ->
+            val current = index == step
             addView(View(context).apply {
                 background = GradientDrawable().apply {
                     cornerRadius = dimen(R.dimen.hp_onboarding_progress_radius).toFloat()
-                    setColor(color(if (index <= step) R.color.hp_enhancement_primary
+                    setColor(color(if (current) R.color.hp_enhancement_primary
                         else R.color.hp_onboarding_progress_track))
                 }
-            }, LayoutParams(0, segmentHeight, 1f).apply {
+            }, LayoutParams(if (current) activeWidth else idleWidth, segmentHeight).apply {
                 if (index > 0) marginStart = gap
             })
         }
@@ -1446,11 +1902,11 @@ class OnboardingView @JvmOverloads constructor(
 
     private companion object {
         val CHECK_TITLES = intArrayOf(
-            R.string.setup_check_0, R.string.setup_check_1, R.string.setup_check_2, R.string.setup_check_3, R.string.setup_check_4, R.string.setup_check_5, R.string.setup_check_6, R.string.setup_check_7)
+            R.string.setup_check_0, R.string.setup_check_1, R.string.setup_check_2, R.string.setup_check_3, R.string.setup_check_4, R.string.setup_check_5, R.string.setup_check_6, R.string.setup_check_7, R.string.setup_check_8)
         val CHECK_HELP = intArrayOf(
-            R.string.setup_how_0, R.string.setup_how_1, R.string.setup_how_2, R.string.setup_how_3, R.string.setup_how_4, R.string.setup_how_5, R.string.setup_how_6, R.string.setup_how_7)
+            R.string.setup_how_0, R.string.setup_how_1, R.string.setup_how_2, R.string.setup_how_3, R.string.setup_how_4, R.string.setup_how_5, R.string.setup_how_6, R.string.setup_how_7, R.string.setup_how_8)
         val CHECK_ACTIONS = intArrayOf(
-            R.string.setup_grant, R.string.onboarding_bluetooth_settings, R.string.setup_pair, R.string.setup_connect, R.string.setup_about, R.string.setup_about, R.string.setup_diag, R.string.onboarding_notifications_action)
+            R.string.setup_grant, R.string.onboarding_bluetooth_settings, R.string.setup_pair, R.string.setup_connect, R.string.setup_about, R.string.setup_about, R.string.setup_diag, R.string.onboarding_notifications_action, R.string.setup_choice_location_action)
         val CHECK_STATUS = intArrayOf(
             R.string.setup_st_0, R.string.setup_st_1, R.string.setup_st_2, R.string.setup_st_3, R.string.setup_st_4)
         val HINTS = intArrayOf(
@@ -1459,8 +1915,6 @@ class OnboardingView @JvmOverloads constructor(
             R.string.setup_q_0, R.string.setup_q_1, R.string.setup_q_2, R.string.setup_q_3, R.string.setup_q_4, R.string.setup_q_5)
         val FEATURE_HELP = intArrayOf(
             R.string.setup_f_0, R.string.setup_f_1, R.string.setup_f_2, R.string.setup_f_3, R.string.setup_f_4, R.string.setup_f_5)
-        val FEATURE_NAMES = intArrayOf(
-            R.string.row_adaptive_volume, R.string.setup_experimental, R.string.row_lid_island, R.string.row_lid_popup, R.string.multi_device_daily_title, R.string.row_conversation)
         val FEATURE_STATUS = intArrayOf(
             R.string.setup_s_0, R.string.setup_s_1, R.string.setup_s_2, R.string.setup_s_3, R.string.setup_s_4, R.string.setup_s_5, R.string.setup_s_6, R.string.setup_s_7)
         val BLOCKS = intArrayOf(

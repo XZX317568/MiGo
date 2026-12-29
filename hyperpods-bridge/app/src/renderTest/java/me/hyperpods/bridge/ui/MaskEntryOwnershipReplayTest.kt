@@ -119,11 +119,21 @@ class MaskEntryOwnershipReplayTest {
                 .any { it.text.toString() == activity.getString(R.string.mode_adaptive_ios) } }
             assertFalse("the editor default is not a current action", listeningOpt.isSelected)
             assertFalse(siriOpt.isSelected)
-            assertTrue("mode checklist should be visible and enabled", adaptiveOpt.isShown && adaptiveOpt.isEnabled && adaptiveOpt.isSelected)
-            // Toggle Adaptive mode off via ScopedGestureEdit.Modes (0x1A) without ERR_NOT_READY (-2).
+            assertTrue(adaptiveOpt.isShown && adaptiveOpt.isEnabled)
+            assertFalse("no readback means no pre-checked default", adaptiveOpt.isSelected)
+            val prior = f.wire.commands.toList()
             adaptiveOpt.performClick(); settle()
-            assertFalse(adaptiveOpt.isSelected)
-            assertTrue(f.wire.commands.any { it.first == 0x1a && it.second.single().toInt() == 0x06 })
+            val picker = org.robolectric.shadows.ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog
+            assertEquals(1, picker.listView.checkedItemCount)
+            assertTrue(picker.listView.isItemChecked(1))
+            picker.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick(); settle()
+            assertTrue(picker.isShowing)
+            assertEquals(prior, f.wire.commands)
+            picker.listView.performItemClick(picker.listView.getChildAt(0), 0, 0L); settle()
+            picker.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick(); settle()
+            assertFalse(picker.isShowing)
+            assertEquals(prior + (0x1a to listOf(12)), f.wire.commands)
+            assertFalse("a submitted mask is not a readback", adaptiveOpt.isSelected)
             // Right may already be Siri on another host. A single left tap cannot choose for it.
             val before = f.wire.commands.toList()
             siriOpt.performClick(); settle()

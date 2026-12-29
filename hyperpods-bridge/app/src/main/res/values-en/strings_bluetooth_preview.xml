@@ -10,6 +10,6 @@
     <string name="bt_preview_before">01 · Choose a listening mode</string>
     <string name="bt_preview_after">02 · Adaptive expands in place</string>
     <string name="bt_preview_demo">Illustrative preview · Sample battery levels</string>
-    <string name="bt_preview_compatibility">Available options depend on the model and system version. Enable the module in LSPosed for system enhancements.</string>
+    <string name="bt_preview_compatibility">Available options depend on the model and system version. Enable the module in LSPosed for HyperOS enhancements.</string>
     <string name="bt_preview_support_action">Support MiGo</string>
 </resources>

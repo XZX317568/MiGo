@@ -10,9 +10,6 @@
         <TextView style="@style/HpText.SectionFooter" android:text="@string/product_experiments_detail" />
         <me.hyperpods.bridge.ui.IosCard android:layout_width="match_parent" android:layout_height="wrap_content">
             <me.hyperpods.bridge.ui.IosRow android:layout_width="match_parent" android:layout_height="wrap_content"
-                app:hpTitle="@string/transparency_title" app:hpSubtitle="@string/transparency_experiment_detail"
-                app:hpKind="nav" app:hpFeature="action:transparency_tuning" />
-            <me.hyperpods.bridge.ui.IosRow android:layout_width="match_parent" android:layout_height="wrap_content"
                 app:hpTitle="@string/head_title" app:hpSubtitle="@string/product_experiments_head"
                 app:hpKind="nav" app:hpPage="head_gestures" />
         </me.hyperpods.bridge.ui.IosCard>
@@ -36,7 +33,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 app:hpTitle="@string/row_hearing_aid"
-                app:hpSubtitle="@string/row_hearing_aid_sub_off"
+                app:hpSubtitle="@string/row_hearing_aid_switch_sub"
                 app:hpKind="nav"
                 app:hpPage="hha" />
         </me.hyperpods.bridge.ui.IosCard>

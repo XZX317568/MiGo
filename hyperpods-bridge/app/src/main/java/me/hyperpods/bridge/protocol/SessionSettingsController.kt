@@ -98,10 +98,7 @@ internal class SessionSettingsController(
      * 0x31 盒声音、0x32 Siri 提示音、0x34 允许关机、0x37 听力保护、0x30 心率、0x3C 系统 Siri、0x40 盒音量。
      * 成功发送先显示「上次设定」；以后收到真实报告时仍由 reported() 覆盖。
      */
-    private val WRITE_ONLY_SETTINGS = setOf("mic_mode", "press_hold_left", "press_hold_right", "long_press_modes",
-        "auto_answer", "software_mute", "in_case_tone", "siri_multitone", "allow_off", "ppe",
-        "hrm", "system_siri_message", "in_case_tone_volume",
-        "eq_enabled", "eq_low", "eq_mid", "eq_high")
+    private val WRITE_ONLY_SETTINGS = writeOnlySettings
 
     // These controls are readable at connection time but need not echo a write (A3049, 0x26).
     // Publish sent history immediately; only the headset may promote it to confirmed.
@@ -168,23 +165,6 @@ internal class SessionSettingsController(
         return SharedEqValue(settledBoolean("eq_enabled") ?: return null,
             settledInt("eq_low") ?: return null, settledInt("eq_mid") ?: return null,
             settledInt("eq_high") ?: return null).takeIf { it.valid }
-    }
-
-    /** Current EQ baseline matching SharedEqSnapshot: confirmed > remembered > local > RECOMMENDED. */
-    private fun editableEq(): SharedEqValue? {
-        if (!connected || !controlReady || host.sessionId <= 0 || host.deviceAddress.isBlank()) return null
-        settledEq()?.let { return it }
-        fun field(id: String): String? = settledSetting(id)
-            ?: memory.recall(host.deviceAddress, id)?.value
-            ?: if (host.deviceAddress.equals(host.settingsAddress, true)) localValue(id) else null
-        val enabled = field("eq_enabled")?.toBooleanStrictOrNull()
-        val low = field("eq_low")?.toIntOrNull()
-        val mid = field("eq_mid")?.toIntOrNull()
-        val high = field("eq_high")?.toIntOrNull()
-        if (enabled != null && low != null && mid != null && high != null) {
-            return SharedEqValue(enabled, low, mid, high).takeIf { it.valid }
-        }
-        return SharedEqValue.RECOMMENDED
     }
 
     private fun reported(id: String, value: Any): Boolean {
@@ -431,7 +411,7 @@ internal class SessionSettingsController(
         if (!connected) return AirPodsResult.ERR_NOT_CONNECTED
         if (!controlReady) return AirPodsResult.ERR_NOT_READY
         if (!supportsFeature("eq_enabled")) return AirPodsResult.ERR_UNSUPPORTED
-        val current = editableEq() ?: return needsReadback()
+        val current = settledEq() ?: return needsReadback()
         if (current.enabled == enabled) return AirPodsResult.OK
         writeCustomEq(enabled, current.low, current.mid, current.high)
     }
@@ -447,9 +427,28 @@ internal class SessionSettingsController(
         if (!connected) return AirPodsResult.ERR_NOT_CONNECTED
         if (!controlReady) return AirPodsResult.ERR_NOT_READY
         if (!supportsFeature("eq_enabled")) return AirPodsResult.ERR_UNSUPPORTED
-        val current = editableEq() ?: return needsReadback()
+        val current = settledEq() ?: return needsReadback()
         if (current == SharedEqValue(current.enabled, low, mid, high)) return AirPodsResult.OK
         return writeCustomEq(current.enabled, low, mid, high)
+    }
+
+    private fun currentSessionOrSavedEq(): SharedEqValue? {
+        if (!connected || !controlReady || host.sessionId <= 0 || host.deviceAddress.isBlank()) return null
+        val fields = settingStatusFields(host.deviceAddress)
+        fun value(id: String): String? {
+            if (fields["setting_${id}_write_failed"] == "true") return null
+            return when (fields["setting_${id}_state"]) {
+                "confirmed", "failed", "remembered" -> fields["setting_${id}_confirmed"]
+                "local" -> fields["setting_${id}_local"]
+                else -> null
+            }
+        }
+        return SharedEqValue(
+            value("eq_enabled")?.toBooleanStrictOrNull() ?: return null,
+            value("eq_low")?.toIntOrNull() ?: return null,
+            value("eq_mid")?.toIntOrNull() ?: return null,
+            value("eq_high")?.toIntOrNull() ?: return null
+        ).takeIf { it.valid }
     }
 
     /** Validate the caller's complete snapshot immediately before one complete AACP write. */
@@ -461,13 +460,20 @@ internal class SessionSettingsController(
         if (!supportsFeature("eq_enabled")) return AirPodsResult.ERR_UNSUPPORTED
         if (host.sessionId != edit.sessionId || !host.deviceAddress.equals(edit.address, true))
             return AirPodsResult.ERR_NOT_READY
-        val current = editableEq() ?: return needsReadback()
+        val current = settledEq() ?: currentSessionOrSavedEq()
+        if (current == null) {
+            // Resetting to recommended (off, 50/50/50) is a complete packet and needs no prior readback.
+            if (edit.target == SharedEqValue.RECOMMENDED && edit.expected == SharedEqValue.RECOMMENDED) {
+                return writeCustomEq(edit.target.enabled, edit.target.low, edit.target.mid, edit.target.high)
+            }
+            return needsReadback()
+        }
         if (current != edit.expected) {
             statusMessage = me.hyperpods.bridge.xposed.ModuleStrings.resolve(appContext, "setting_values_changed")
             host.notifyState()
             return AirPodsResult.ERR_NOT_READY
         }
-        if (settledEq() == edit.target) return AirPodsResult.OK
+        if (current == edit.target) return AirPodsResult.OK
         writeCustomEq(edit.target.enabled, edit.target.low, edit.target.mid, edit.target.high)
     }
 
@@ -619,6 +625,9 @@ internal class SessionSettingsController(
             if (!controlReady) return AirPodsResult.ERR_NOT_READY
             if (host.sessionId != edit.sessionId || !host.deviceAddress.equals(edit.address, true))
                 return AirPodsResult.ERR_NOT_READY
+            if (!supportsFeature("chime_volume")) return AirPodsResult.ERR_UNSUPPORTED
+            val current = settledInt("chime_volume")?.takeIf { it in 0..100 } ?: return needsReadback()
+            if (current == edit.target) return AirPodsResult.OK
             setToneVolume(edit.target)
         }
 
@@ -705,6 +714,8 @@ internal class SessionSettingsController(
         if (connectedNow && !supportsFeature(id)) return AirPodsResult.ERR_UNSUPPORTED
         if (connectedNow && !controlReady) return AirPodsResult.ERR_NOT_READY
         if (!connectedNow) return AirPodsResult.ERR_NOT_CONNECTED
+        // Neither a UI default nor the last phone profile is evidence for this dependency.
+        if (id == "volume_swipe_interval" && settledBoolean("volume_swipe") != true) return needsReadback()
         val code = choiceWriter.write(f.cmd.value, f.prefKey, index, value, connectedNow)
         result(id, index, code)
         statusMessage = me.hyperpods.bridge.xposed.ModuleStrings.resolve(appContext,
@@ -712,6 +723,19 @@ internal class SessionSettingsController(
         Log.i(TAG, "setChoiceFeature ${f.id}=$index (${f.cmd.name} $value) code=$code")
         host.notifyState()
         return code
+    }
+
+    private fun currentOrSavedListeningMask(): Int? {
+        settledInt("long_press_modes")?.takeIf { it in 1..15 }?.let { return it }
+        if (!connected || !controlReady || host.sessionId <= 0 || host.deviceAddress.isBlank()) return null
+        val fields = settingStatusFields(host.deviceAddress)
+        if (fields["setting_long_press_modes_write_failed"] == "true") return null
+        val raw = when (fields["setting_long_press_modes_state"]) {
+            "remembered" -> fields["setting_long_press_modes_confirmed"]
+            "local" -> fields["setting_long_press_modes_local"]
+            else -> null
+        }
+        return raw?.toIntOrNull()?.takeIf { it in 1..15 }
     }
 
     fun applySharedListeningMaskEdit(edit: me.hyperpods.bridge.backend.SharedListeningMaskEdit): Int =
@@ -723,26 +747,31 @@ internal class SessionSettingsController(
             if (!currentModel().supports(Capability.LISTENING_MODE)) return AirPodsResult.ERR_UNSUPPORTED
             if (host.sessionId != edit.sessionId || !host.deviceAddress.equals(edit.address, true))
                 return AirPodsResult.ERR_NOT_READY
-            val current = settledInt("long_press_modes") ?: return needsReadback()
+            val current = currentOrSavedListeningMask() ?: return needsReadback()
             if (current != edit.expected) {
                 statusMessage = me.hyperpods.bridge.xposed.ModuleStrings.resolve(appContext, "setting_values_changed")
                 host.notifyState()
                 return AirPodsResult.ERR_NOT_READY
             }
+            // An expected edit is exact: do not strip a forbidden bit and acknowledge a different mask.
+            if (edit.target and supportedListeningMask() != edit.target || !LongPressMaskPolicy.isUsable(edit.target))
+                return AirPodsResult.ERR_INVALID_ARG
+            val includesOff = edit.target and LongPressMaskPolicy.OFF_BIT != 0
+            if (includesOff && supportsFeature("allow_off") && settledBoolean("allow_off") == false)
+                return needsReadback()
             if (current == edit.target) return AirPodsResult.OK
-            if ((current or edit.target) and LongPressMaskPolicy.OFF_BIT == 0 &&
-                knowledge.status(settingScope(), "allow_off").phase != "requested") {
-                return writeLongPressNoiseModes(edit.target, allowOff = false)
-            }
-            setLongPressNoiseModes(edit.target)
+            if (knowledge.status(settingScope(), "allow_off").phase == "requested") return needsReadback()
+            return writeLongPressNoiseModes(edit.target, allowOff = includesOff)
         }
 
     fun setLongPressNoiseModes(mask: Int): Int = synchronized(pendingControls) {
         if (connected && !currentModel().supports(Capability.LISTENING_MODE)) return AirPodsResult.ERR_UNSUPPORTED
         if (connected && !controlReady) return AirPodsResult.ERR_NOT_READY
         if (!connected) return AirPodsResult.ERR_NOT_CONNECTED
-        val allowOff = if (supportsFeature("allow_off"))
-            settledBoolean("allow_off") ?: return needsReadback() else true
+        val allowOff = if (supportsFeature("allow_off")) {
+            if (knowledge.status(settingScope(), "allow_off").phase == "requested") return needsReadback()
+            settledBoolean("allow_off") != false
+        } else true
         writeLongPressNoiseModes(mask, allowOff)
     }
 
@@ -787,7 +816,7 @@ internal class SessionSettingsController(
                     if (edit.mask !in 1..15 || edit.mask and supportedListeningMask() != edit.mask ||
                         !LongPressMaskPolicy.isUsable(edit.mask)) return AirPodsResult.ERR_INVALID_ARG
                     val allowOff = !supportsFeature("allow_off") ||
-                        SharedSettingPermission.enabled(settingStatusFields(), "allow_off")
+                        SharedSettingPermission.booleanValue(settingStatusFields(), "allow_off") != false
                     if (edit.mask and LongPressMaskPolicy.OFF_BIT != 0 && !allowOff) return needsReadback()
                     writeLongPressNoiseModes(edit.mask, allowOff)
                 }

@@ -21,6 +21,7 @@ import me.hyperpods.bridge.ui.ListeningRowSource
 import me.hyperpods.bridge.ui.ListeningRowState
 import me.hyperpods.bridge.ui.ModeStatusBanner
 import me.hyperpods.bridge.ui.offSegmentVisible
+import me.hyperpods.bridge.ui.offSegmentEnabled
 
 /** Mount the App's complete row, retaining native identity/state hooks for Settings. */
 internal class NativeAdaptiveStrength(
@@ -41,10 +42,27 @@ internal class NativeAdaptiveStrength(
     private var originalVisibility = View.VISIBLE
     private var routingTouch = false
     private val touchLocation = IntArray(2)
+    private data class RenderSignature(
+        val state: ListeningRowState,
+        val strengthValue: Int,
+        val capturedAtElapsedMs: Long,
+        val session: Pair<Long, String>,
+        val night: Boolean,
+        val attached: Boolean
+    )
+    private var lastRenderSignature: RenderSignature? = null
 
     /** Fast zero-reflection pre-filter for Activity.dispatchTouchEvent scroll hot path. */
-    internal fun mayHandleTouch(event: MotionEvent): Boolean =
-        widget != null && (routingTouch || event.actionMasked == MotionEvent.ACTION_DOWN)
+    internal fun mayHandleTouch(event: MotionEvent): Boolean {
+        val view = widget ?: return false
+        if (routingTouch) return true
+        if (event.actionMasked != MotionEvent.ACTION_DOWN) return false
+        if (!view.isShown || !view.isEnabled) return false
+        val location = touchLocation
+        view.getLocationOnScreen(location)
+        return event.rawX >= location[0] && event.rawX < location[0] + view.width &&
+            event.rawY >= location[1] && event.rawY < location[1] + view.height
+    }
 
     override fun active(): Boolean = mode() == NoiseMode.ADAPTIVE && runCatching {
         val state = snapshot() ?: return@runCatching false
@@ -113,7 +131,7 @@ internal class NativeAdaptiveStrength(
         val parent = row.parent as? ViewGroup ?: return false
         val ctx = moduleContext(row.context) ?: return false
         release()
-        val view = IosSegmented(ctx)
+        val view = IosSegmented.forSettings(ctx)
         // 宿主页面：暂时性状态改为窗口顶部悬浮提示（见 ModeStatusBanner），不占卡片下方版面。
         view.onHostTransientStatus = { text -> ModeStatusBanner.show(view, text) }
         val icons = NativeModeDrawables(row.context, ctx)
@@ -136,18 +154,7 @@ internal class NativeAdaptiveStrength(
         })
         view.useExternalSource(object : ListeningRowSource {
             override val strength: AdaptiveStrengthSource = this@NativeAdaptiveStrength
-            override fun state(): ListeningRowState = runCatching {
-                val state = snapshot()
-                val connected = state?.connected == true
-                val model = AirPodsModels.of(state?.textValues?.get("model_number").orEmpty())
-                val caps = model.capabilities
-                ListeningRowState(connected, Capability.LISTENING_MODE in caps,
-                    Capability.ADAPTIVE_AUDIO in caps, mode() ?: -1,
-                    strengthUnknown = strengthValue(state) !in 0..100,
-                    offAvailable = offSegmentVisible(offAllowed()), transparency = model.transparency,
-                    modePending = modePending(),
-                    modeFailure = me.hyperpods.bridge.ui.ModeOperationFeedback.currentFailure(state))
-            }.getOrDefault(ListeningRowState(false, true, true, -1))
+            override fun state(): ListeningRowState = currentRowState()
             override fun select(mode: Int): Boolean = select.invoke(mode)
         })
         val frame = FrameLayout(row.context)
@@ -163,9 +170,25 @@ internal class NativeAdaptiveStrength(
         nativeRow = row
         wrapper = frame
         widget = view
+        lastRenderSignature = null
         refresh()
         return true
     }
+
+    private fun currentRowState(): ListeningRowState = runCatching {
+        val state = snapshot()
+        val connected = state?.connected == true
+        val model = AirPodsModels.of(state?.textValues?.get("model_number").orEmpty())
+        val caps = model.capabilities
+        val allowOff = if (Capability.OFF_MODE_PERMISSION in caps) offAllowed() else true
+        ListeningRowState(connected, Capability.LISTENING_MODE in caps,
+            Capability.ADAPTIVE_AUDIO in caps, mode() ?: -1,
+            strengthUnknown = strengthValue(state) !in 0..100,
+            offAvailable = offSegmentVisible(allowOff),
+            offActionAllowed = offSegmentEnabled(allowOff), transparency = model.transparency,
+            modePending = modePending(),
+            modeFailure = me.hyperpods.bridge.ui.ModeOperationFeedback.currentFailure(state))
+    }.getOrDefault(ListeningRowState(false, true, true, -1))
 
     fun owns(view: View) = view === widget
 
@@ -176,14 +199,32 @@ internal class NativeAdaptiveStrength(
 
     fun refresh() {
         try {
-            nativeRow?.visibility = View.GONE
-            widget?.refresh()
+            val row = nativeRow
+            if (row != null && row.visibility != View.GONE) row.visibility = View.GONE
+            val view = widget
+            if (view != null) {
+                val rowState = currentRowState()
+                val snap = if (rowState.mode == NoiseMode.ADAPTIVE) snapshot() else null
+                val signature = RenderSignature(
+                    state = rowState,
+                    strengthValue = if (rowState.mode == NoiseMode.ADAPTIVE) strengthValue(snap) else -1,
+                    capturedAtElapsedMs = if (rowState.mode == NoiseMode.ADAPTIVE) snap?.capturedAtElapsedMs ?: 0L else 0L,
+                    session = session(),
+                    night = row?.context?.let { NightMode.isNight(it) } ?: false,
+                    attached = view.isAttachedToWindow
+                )
+                if (view.isDraggingStrength || signature != lastRenderSignature) {
+                    view.refresh()
+                    // During a drag, refresh can return after checking input ownership only.
+                    lastRenderSignature = if (view.isDraggingStrength) null else signature
+                }
+            }
             // 宿主行被藏起来之后，**包着它的 wrapper 也必须一起收起来**：
             // 真机 2026-10-22 观测到断连后原位置留下一条空圆角胶囊 —— 宿主行 GONE 了，
             // 但 wrapper 仍按 originalParams 占位（它自己没有内容可画），于是画出一条空轨。
             // 连通/支持时 wrapper 必须恢复 VISIBLE，否则整条模式行会一直不出现。
-            val shown = widget?.visibility == View.VISIBLE
-            wrapper?.visibility = if (shown) View.VISIBLE else View.GONE
+            val wanted = if (view?.visibility == View.VISIBLE) View.VISIBLE else View.GONE
+            wrapper?.let { if (it.visibility != wanted) it.visibility = wanted }
         } catch (t: Throwable) {
             // 每次服务推送都会走到这里：异常只记一次（同一原因不重复），不让设置进程崩。
             fail("refresh", t)
@@ -221,6 +262,18 @@ internal class NativeAdaptiveStrength(
     }
 
     /** 设置页里那套模式行当前是否挂上并在窗口上（决定失败提示走悬浮横幅还是兜底 Toast）。 */
+    /** The hidden vendor row and our replacement must still belong to this page. */
+    internal fun mountedFor(row: ViewGroup): Boolean {
+        val frame = wrapper ?: return false
+        return nativeRow === row && row.parent === frame && row.visibility == View.GONE &&
+            widget?.parent === frame && frame.isAttachedToWindow
+    }
+
+    internal fun mountedIn(root: View): Boolean {
+        val row = nativeRow ?: return false
+        return mountedFor(row) && row.rootView === root.rootView
+    }
+
     internal val isMounted: Boolean get() = widget?.isAttachedToWindow == true
 
     fun cancelInput() {
@@ -258,6 +311,7 @@ internal class NativeAdaptiveStrength(
             nativeRow = null
             wrapper = null
             originalParams = null
+            lastRenderSignature = null
         }
     }
 

@@ -7,6 +7,7 @@ import android.content.ServiceConnection
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.view.View
 import android.widget.Toast
 import de.robv.android.xposed.XposedHelpers
 import me.hyperpods.bridge.AirPodsResult
@@ -30,6 +31,7 @@ internal class NativeFeaturePageSession(
     internal val choiceEditors = NativeChoiceEditors(this)
     internal val audioEditors = NativeAudioEditors(this, choiceEditors)
     internal val gestureEditors = NativeGestureEditors(this)
+    internal val holdSidePage = NativeHoldSidePage(this)
     internal val headGestureEditor = NativeHeadGestureEditor(this)
     internal val deviceActions = NativeDeviceActions(this) { task, delay -> mainHandler.postDelayed(task, delay); Unit }
     @Volatile private var snapshotSubscription: NativeUiSnapshotReader.Subscription? = null
@@ -38,7 +40,7 @@ internal class NativeFeaturePageSession(
     internal val renderer = NativeFeatureStateRenderer({ presentationValues() },
         { screen, key -> NativePreferenceAccess.findAny(screen, key) ?: nativeNavigator?.find(key)
             ?: adoptedRename?.row?.get()?.takeIf { key == KEY_RENAME } },
-        { nativeNavigator?.refreshCurrent() })
+        { nativeNavigator?.refreshCurrent() }, deferred = { nativeNavigator?.details })
     private val preferences = NativeFeaturePreferences({ presentationValues() }, { syncPreferenceStates(it) },
         ::performAction, ::applyFeature, ::applyBoolToggle, ::installNavigation,
         { adoptedRename = it })
@@ -72,6 +74,7 @@ internal class NativeFeaturePageSession(
     private val callbackHandler = Handler(Looper.getMainLooper())
     private var presentationPending: Runnable? = null
     private var initializationPending: Runnable? = null
+    private var cancelFirstAttach: (() -> Unit)? = null
     private var pageAddress: String? = null
     private var pageSupport: DeviceSupportRegistry.Lease? = null
     private var pageModel: String? = null
@@ -132,6 +135,7 @@ internal class NativeFeaturePageSession(
 
     private fun withdrawPreferences() {
         expireControlWork()
+        nativeNavigator?.details?.clear()
         runCatching { nativeNavigator?.close() }
         nativeNavigator = null
         originalPreferences?.restore()
@@ -156,8 +160,8 @@ internal class NativeFeaturePageSession(
             return
         }
         if (!activatePage(fragment, ctx)) return
+        // Existing and newly built pages both synchronize in addPrefsToFunctionSettings.
         addPrefsToFunctionSettings(fragment, ctx)
-        activeScreen?.let { renderer.syncPreferenceStates(it) }
     }
 
     /** A retained subscription can withdraw a hidden page, but cannot recreate its UI. */
@@ -205,18 +209,18 @@ internal class NativeFeaturePageSession(
         private val states = ArrayList<Saved>()
         private fun call(owner: Any, name: String, vararg args: Any?): Any? =
             runCatching { XposedHelpers.callMethod(owner, name, *args) }.getOrNull()
-        private fun children(owner: Any): List<Any> = (0 until (call(owner, "getPreferenceCount") as? Int ?: 0))
-            .mapNotNull { call(owner, "getPreference", it) }
+        private fun children(owner: Any, count: Int = NativePreferenceAccess.childCount(owner)): List<Any> =
+            (0 until count).mapNotNull { call(owner, "getPreference", it) }
         init { fun save(node: Any, parent: Any?) {
             // PreferenceCategory.isEnabled() describes its non-clickable heading, not the
             // enabled state inherited by children. Restore the dependency state, not that false heading value.
-            val group = call(node, "getPreferenceCount") is Int
+            val count = NativePreferenceAccess.groupSize(node)
             states += Saved(java.lang.ref.WeakReference(node), parent?.let { java.lang.ref.WeakReference(it) },
                 listOf("Title", "Summary", "Order", "Enabled", "Visible").associateWith { suffix ->
-                    if (suffix == "Enabled" && group) (call(node, "shouldDisableDependents") as? Boolean)?.not()
+                    if (suffix == "Enabled" && count != null) (call(node, "shouldDisableDependents") as? Boolean)?.not()
                         ?: call(node, "isEnabled")
-                    else call(node, if (suffix in setOf("Enabled", "Visible")) "is$suffix" else "get$suffix") })
-            children(node).forEach { save(it, node) }
+                    else call(node, if (suffix == "Enabled" || suffix == "Visible") "is$suffix" else "get$suffix") })
+            if (count != null) children(node, count).forEach { save(it, node) }
         }; save(root, null) }
         fun restore() {
             val originals = states.mapNotNull { it.ref.get() }.toSet()
@@ -372,6 +376,7 @@ internal class NativeFeaturePageSession(
         val expectedEpoch = pageEpoch
         val expectedUi = ++pageUiSeq
         initializationPending?.let(mainHandler::removeCallbacks)
+        cancelFirstAttach?.invoke()
         val injectWhenVisible = object : Runnable {
             private var attempt = 0
             override fun run() {
@@ -379,6 +384,7 @@ internal class NativeFeaturePageSession(
                 if (expectedUi != pageUiSeq || expectedEpoch != pageEpoch || activeFragment !== fragment) return
                 val activated = activatePage(fragment, ctx)
                 if (activated) try {
+                    cancelFirstAttach?.invoke()
                     addPrefsToFunctionSettings(fragment, ctx)
                 } catch (t: Throwable) {
                     log("addPrefs fail: $t")
@@ -390,6 +396,29 @@ internal class NativeFeaturePageSession(
                     initializationPending = this
                     mainHandler.postDelayed(this, delay)
                 }
+            }
+        }
+        // A new host may resume before its first traversal. Queue one build after
+        // attachment: neither inflate rows inside the host's first measure nor
+        // wait for the fallback timer to fire during a drag.
+        val root = runCatching { pageViewMethod?.invoke(fragment) as? View }.getOrNull()
+        if (root != null && !root.isAttachedToWindow && nativeNavigator == null) {
+            fragment.javaClass.classLoader?.let { preferences.prepareTypes(it, callbackWorker) }
+            val listener = object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v: View) {
+                    v.removeOnAttachStateChangeListener(this)
+                    if (expectedUi != pageUiSeq || expectedEpoch != pageEpoch || activeFragment !== fragment) return
+                    cancelFirstAttach = null
+                    initializationPending?.let(mainHandler::removeCallbacks)
+                    initializationPending = injectWhenVisible
+                    mainHandler.post(injectWhenVisible)
+                }
+                override fun onViewDetachedFromWindow(v: View) = Unit
+            }
+            root.addOnAttachStateChangeListener(listener)
+            cancelFirstAttach = {
+                root.removeOnAttachStateChangeListener(listener)
+                cancelFirstAttach = null
             }
         }
         injectWhenVisible.run()
@@ -451,7 +480,7 @@ internal class NativeFeaturePageSession(
      */
     override fun announceControlUnavailable(ctx: Context, c: IAirPodsControl) {
         if (!DeviceSupport.isSupported(pageAddress) || !runCatching { c.connectedDeviceAddress.equals(pageAddress, true) }.getOrDefault(false)) return
-        val state = runCatching { c.linkState }.getOrDefault(2)
+        val state = runCatching { c.linkState }.getOrNull()
         if (state == 1) {
             val result = runCatching { c.requestConnect() }.getOrNull()
             if (result != AirPodsResult.OK) {
@@ -468,7 +497,8 @@ internal class NativeFeaturePageSession(
             ).show()
             return
         }
-        Toast.makeText(ctx, UiCopy.controlDisconnected(ctx), Toast.LENGTH_SHORT).show()
+        val message = if (state == 2) UiCopy.controlDisconnected(ctx) else ModuleStrings.resolve(ctx, "app_status_unknown")
+        Toast.makeText(ctx, message, Toast.LENGTH_SHORT).show()
     }
     /** Empty, unknown and disconnected models never advertise advanced capabilities. */
     override fun supportedModelCaps(): Set<String> {
@@ -557,6 +587,7 @@ internal class NativeFeaturePageSession(
         mainHandler.removeCallbacksAndMessages(null)
         presentationPending = null
         initializationPending = null
+        cancelFirstAttach?.invoke()
         pendingFeatureApply.clear()
         val context = boundContext
         boundContext = null
@@ -647,10 +678,13 @@ internal class NativeFeaturePageSession(
                     if (!headGestureEditor.isOpen) runCatching { closeOpenNative() }
                 }
                 previousIdentity = identity
-                if (presentationModel() != null && originalPreferences == null) activeFragment?.let { fragment -> findContext(fragment)?.let { ctx ->
-                    addPrefsToFunctionSettings(fragment, ctx)
-                } }
-                activeScreen?.let { renderPreferenceStates(it) }
+                if (originalPreferences == null && presentationModel() != null) {
+                    activeFragment?.let { fragment -> findContext(fragment)?.let { ctx ->
+                        addPrefsToFunctionSettings(fragment, ctx)
+                    } }
+                } else {
+                    activeScreen?.let { renderPreferenceStates(it) }
+                }
             } }?.also { it.setActive(!pagePaused) }
             bound = true
             log("control connected")
@@ -756,7 +790,8 @@ internal class NativeFeaturePageSession(
     }
     private fun syncPreferenceStates(screen: Any) {
         if (!pageVisible()) return
-        renderPreferenceStates(screen)
+        if (presentationModel() == null) { withdrawPreferences(); return }
+        renderer.syncPreferenceStates(screen)
         snapshotSubscription?.request()
     }
     override fun refresh(screen: Any?) { (screen ?: activeScreen)?.let { syncPreferenceStates(it) } }
@@ -769,13 +804,12 @@ internal class NativeFeaturePageSession(
     }
 
     private fun addPrefsToFunctionSettings(fragment: Any, ctx: Context) {
-        val model = presentationModel()
-        if (model == null || !DeviceSupport.target(fragment).equals(pageAddress, true)) return
+        if (activeFragment !== fragment || presentationModel() == null) return
         if (originalPreferences == null) runCatching { XposedHelpers.callMethod(fragment, "getPreferenceScreen") }
             .getOrNull()?.let { originalPreferences = PreferenceRestore(it) }
         nativeNavigator?.let { syncPreferenceStates(it.currentScreen); return }
+        // build ends by syncing the screen; the renderer refreshes navigation there.
         preferences.build(fragment, ctx)
-        nativeNavigator?.refreshCurrent()
     }
 
     internal fun performAction(key: String, ctx: Context, screen: Any) {
@@ -795,9 +829,8 @@ internal class NativeFeaturePageSession(
             KEY_MIC -> audioEditors.showMicModeDialog(ctx, screen)
             KEY_CHIME_VOLUME -> audioEditors.showChimeVolumeDialog(ctx, screen)
             KEY_EQUALIZER -> audioEditors.showEqualizerDialog(ctx, screen)
-            KEY_CONTROLS_GESTURES -> gestureEditors.showPressHoldSide(ctx, screen, true)
-            KEY_HOLD_RIGHT -> gestureEditors.showPressHoldSide(ctx, screen, false)
-            KEY_HOLD_MODES -> gestureEditors.showHoldModesPicker(ctx, screen)
+            KEY_CONTROLS_GESTURES -> openHoldPage(ctx, screen, NativeHoldSidePage.Mode.LEFT)
+            KEY_HOLD_RIGHT -> openHoldPage(ctx, screen, NativeHoldSidePage.Mode.RIGHT)
             KEY_STEM_ACTIONS -> gestureEditors.showControlsGesturesHub(ctx, screen)
             KEY_HEAD_GESTURES -> headGestureEditor.show(ctx, screen)
             else -> CHOICE_UI.firstOrNull { "choice:${it.id}" == key }?.let { choiceEditors.showChoiceDialog(ctx, screen, it) }
@@ -845,12 +878,19 @@ internal class NativeFeaturePageSession(
         mainHandler.removeCallbacksAndMessages(null)
         presentationPending = null
         initializationPending = null
+        cancelFirstAttach?.invoke()
     }
+    private fun openHoldPage(ctx: Context, screen: Any, mode: NativeHoldSidePage.Mode) {
+        val navigator = nativeNavigator
+        if (navigator != null) holdSidePage.open(navigator, ctx, mode)
+        else gestureEditors.showPressHoldSide(ctx, screen, mode == NativeHoldSidePage.Mode.LEFT)
+    }
+
     private fun stopNativeFind() = deviceActions.stopNativeFind()
     private fun installNavigation(fragment: Any, ctx: Context, screen: Any, plainPrefClass: Class<*>,
-        categoryClass: Class<*>?, groups: Map<String, Any?>, grpBase: Int) {
+        categoryClass: Class<*>?, groups: Map<String, Any?>, grpBase: Int, details: NativeDetailContent) {
         if (categoryClass != null) {
-            val navigator = NativePreferenceNavigator(fragment, ctx, screen, plainPrefClass, categoryClass,
+            val navigator = NativePreferenceNavigator(fragment, ctx, screen, plainPrefClass, categoryClass, details = details,
                 onScreen = { next -> setActiveScreen(next); syncPreferenceStates(next) },
                 onLeave = { stopNativeFind(); closeOpenNative() })
             try {
@@ -867,19 +907,22 @@ internal class NativeFeaturePageSession(
                     NAV_TITLE.mapValues { (_, key) -> ModuleStrings.resolve(ctx, key) }, NAV_DIRECTORY_GROUPS)
                 val activity = XposedHelpers.callMethod(fragment, "getActivity") as? android.app.Activity
                 if (activity != null) installNavigationHooks(activity)
-                navigator.registerPage("hold_true") { gestureEditors.showPressHoldSide(uiCtx(ctx), screen, true) }
-                navigator.registerPage("hold_false") { gestureEditors.showPressHoldSide(uiCtx(ctx), screen, false) }
+                navigator.registerPage("hold_true") { openHoldPage(uiCtx(ctx), screen, NativeHoldSidePage.Mode.LEFT) }
+                navigator.registerPage("hold_false") { openHoldPage(uiCtx(ctx), screen, NativeHoldSidePage.Mode.RIGHT) }
                 navigator.registerPage("mic") { audioEditors.showMicModeDialog(uiCtx(ctx), screen) }
                 CHOICE_UI.forEach { item ->
                     navigator.registerPage("choice:${item.id}") { choiceEditors.showChoiceDialog(uiCtx(ctx), screen, item) }
                 }
                 navigator.restore(restoredNavigation)
                 restoredNavigation = null
+                return
             } catch (t: Throwable) {
                 runCatching { navigator.close() }
                 nativeNavigator = null
                 log("native navigation unavailable: $t")
             }
         }
+        // No navigator on this host: build the ordinary flat preference tree.
+        details.expandFlat(screen)
     }
 }

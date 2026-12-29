@@ -99,9 +99,13 @@ class ConnectionRecoveryWiringTest {
     @Test
     fun `the service publishes one shared link state to every surface`() {
         val service = source("service/AirPodsControlService.kt")
-        assertTrue("三态必须由服务统一算", service.contains("refreshLinkState()"))
+        assertTrue("三态由同一事务租约读取", service.contains("override fun getLinkState(): Int = withBackend"))
         assertTrue("回调要能推三态", service.contains("cb.onLinkState("))
         assertTrue("AIDL 读取口要接上", service.contains("override fun getLinkState(): Int"))
+        val query = body(service, "override fun getLinkState(): Int", "override fun getForegroundState()")
+        assertFalse(query.contains("getOrDefault("))
+        assertFalse(service.contains("LinkState.UNKNOWN_CODE"))
+        assertTrue(service.contains("cb.onLinkState(state.code())"))
         // 通知文案也要读同一份，否则会出现"通知说待命、App 说未连接"。
         val notification = body(service, "private fun notificationCard()", "private fun buildServiceNotification(")
         assertTrue(notification.contains("LinkState.SYSTEM_ONLY"))

@@ -93,9 +93,16 @@ internal object BleObservationAdmission {
 internal object AppBleBatteryStore {
     private var reading: VerifiedBleBattery? = null
     @Volatile var onChanged: (() -> Unit)? = null
+    @Volatile var onLidObserved: ((target: String, lidOpen: Boolean, observedAtMs: Long) -> Unit)? = null
 
     @Synchronized fun update(state: BleObservationState) {
         if (reading != state.reading) { reading = state.reading; onChanged?.invoke() }
+        val target = state.targetAddress
+        val lidOpen = state.lidOpen
+        val lidAt = state.lidObservedAtElapsedMs
+        if (target != null && lidOpen != null && lidAt > 0L) {
+            onLidObserved?.invoke(target, lidOpen, lidAt)
+        }
     }
 
     /** The service calls this only after determining that there is no fresh AACP report.

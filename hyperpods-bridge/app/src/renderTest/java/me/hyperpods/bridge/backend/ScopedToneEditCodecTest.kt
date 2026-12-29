@@ -40,7 +40,7 @@ class ScopedToneEditCodecTest {
         assertNull(ScopedToneEdit.from(snapshot.copy(sessionId = 0)))
         assertNull(ScopedToneEdit.from(snapshot.copy(textValues = mapOf(
             "setting_chime_volume_state" to "confirmed", "setting_chime_volume_confirmed" to "101"))))
-        assertEquals(edit.copy(target = 60), ScopedToneEdit.from(snapshot.copy(textValues = mapOf(
+        assertNull(ScopedToneEdit.from(snapshot.copy(textValues = mapOf(
             "setting_chime_volume_state" to "requested", "setting_chime_volume_target" to "60",
             "setting_chime_volume_confirmed" to "80"))))
     }

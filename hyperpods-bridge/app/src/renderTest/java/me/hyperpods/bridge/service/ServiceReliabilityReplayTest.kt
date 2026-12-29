@@ -213,6 +213,38 @@ class ServiceReliabilityReplayTest {
         }
     }
 
+    @Test fun earbudBatteryNotificationUpdatesAtTwentyTenAndFivePercentOnly() {
+        Fixture().use { f ->
+            val before = f.notifications.batteryAttempts
+            f.left = 20
+            f.refresh()
+            assertEquals(before + 1, f.notifications.batteryAttempts)
+            assertTrue(requireNotNull(f.text()).contains("20%"))
+            assertEquals(20, f.thresholds()[LowBatteryAlert.LEFT])
+
+            f.left = 18
+            f.refresh()
+            assertEquals("same 20% tier must not repeat", before + 1, f.notifications.batteryAttempts)
+            assertTrue(requireNotNull(f.text()).contains("20%"))
+
+            f.left = 10
+            f.refresh()
+            assertEquals(before + 2, f.notifications.batteryAttempts)
+            assertTrue(requireNotNull(f.text()).contains("10%"))
+            assertEquals(10, f.thresholds()[LowBatteryAlert.LEFT])
+
+            f.left = 5
+            f.refresh()
+            assertEquals(before + 3, f.notifications.batteryAttempts)
+            assertTrue(requireNotNull(f.text()).contains("5%"))
+            assertEquals(5, f.thresholds()[LowBatteryAlert.LEFT])
+
+            f.left = 4
+            f.refresh()
+            assertEquals("same 5% tier must not repeat", before + 3, f.notifications.batteryAttempts)
+        }
+    }
+
     @Test fun ticksStopRepublishingExpiredBatteryAndChargingThenAcceptANewReading() {
         Fixture().use { f ->
             val appState = AppBatteryState().apply { beginRequest("battery-expiry") }
@@ -521,6 +553,35 @@ class ServiceReliabilityReplayTest {
             assertNull("the dismissed same-device cycle must stay dismissed", restarted.notification())
             assertEquals(setOf(LowBatteryAlert.LEFT), restarted.shown())
             assertEquals(attempts, restarted.notifications.batteryAttempts)
+        }
+    }
+
+    @Test fun restartAndReadmissionPreserveDismissedTenAndFivePercentTiers() {
+        for (tier in listOf(10, 5)) {
+            Fixture().use { old ->
+                old.left = tier; old.refresh()
+                assertEquals(tier, old.thresholds()[LowBatteryAlert.LEFT])
+                old.manager.cancel(BATTERY_NOTIFICATION)
+            }
+            Fixture().use { fresh ->
+                val before = fresh.notifications.batteryAttempts
+                fresh.invoke("restoreLowBatteryMemory")
+                fresh.connected = false; fresh.bumpEpoch(); fresh.refresh()
+                fresh.connected = true; fresh.left = tier - 1
+                val at = fresh.readingAt
+                fresh.readingAt = 0; fresh.refresh()
+                fresh.readingAt = at; repeat(2) { fresh.refresh() }
+                assertEquals(tier, fresh.thresholds()[LowBatteryAlert.LEFT])
+                assertEquals(before, fresh.notifications.batteryAttempts)
+                assertNull(fresh.notification())
+                if (tier == 10) {
+                    fresh.left = 5; repeat(2) { fresh.refresh() }
+                    assertEquals(before + 1, fresh.notifications.batteryAttempts)
+                    assertEquals(5, fresh.thresholds()[LowBatteryAlert.LEFT])
+                }
+                fresh.aclDisconnected(ADDRESS)
+                assertTrue(fresh.persisted().isEmpty())
+            }
         }
     }
 
@@ -864,6 +925,9 @@ class ServiceReliabilityReplayTest {
         @Suppress("UNCHECKED_CAST") fun shown() = field("lowBatteryShown") as Set<Int>
         @Suppress("UNCHECKED_CAST") fun visible() = field("lowBatteryVisible") as Set<Int>
         fun text() = field("lastLowBatteryText") as String?
+        fun thresholds() = LowBatteryPersistence.decodeThresholds(
+            context.getSharedPreferences("hyperpods_alerts", 0).getString("low_battery_thresholds", null),
+            shown())
         fun persisted() = LowBatteryPersistence.decode(context.getSharedPreferences("hyperpods_alerts", 0)
             .getString("low_battery_notified", null))
         fun assertUndelivered() {

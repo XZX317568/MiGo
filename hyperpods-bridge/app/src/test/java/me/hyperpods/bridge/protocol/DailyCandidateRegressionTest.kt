@@ -43,16 +43,18 @@ class DailyCandidateRegressionTest {
 
     @Test fun notificationDenialIsNotABluetoothPrerequisite() {
         val source = SourceTree.unit(SourceUnit.MAIN_ACTIVITY)
-        val permissions = source.substringAfter("private fun requiredPermissions()").substringBefore("private fun startAndBind()")
-        assertTrue(permissions.contains("Manifest.permission.BLUETOOTH_CONNECT"))
-        assertFalse(permissions.contains("perms.add(Manifest.permission.POST_NOTIFICATIONS)"))
+        val permissions = source.substringAfter("private fun hasBluetoothPermissions()")
+            .substringBefore("protected open fun shouldShowBluetoothPermissionRationale")
+        assertTrue(permissions.contains("BluetoothConnectAccess.granted(this)"))
+        assertFalse(permissions.contains("POST_NOTIFICATIONS"))
         val callback = source.substringAfter("private val permissionLauncher").substringBefore("private val conn")
-        assertTrue(callback.contains("requiredPermissions().all"))
+        assertTrue(callback.contains("if (hasBluetoothPermissions())"))
         assertFalse(callback.contains("result.values.all"))
     }
 
     @Test fun localMacProcessHasAnActualTimeout() {
-        val java = File(System.getProperty("java.home"), "bin/java.exe").absolutePath
+        val java = File(System.getProperty("java.home"),
+            if (System.getProperty("os.name").lowercase().contains("win")) "bin/java.exe" else "bin/java").absolutePath
         val start = System.nanoTime()
         // JVM prints its version promptly and exits; no root shell is involved.
         assertNotNull(BoundedCommand.read(listOf(java, "-version"), 3000))

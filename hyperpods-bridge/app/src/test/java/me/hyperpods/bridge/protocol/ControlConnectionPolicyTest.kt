@@ -151,6 +151,10 @@ class ControlConnectionPolicyTest {
         p.request(2_000L)
         p.noteAttemptSucceeded(2_001L)
         assertFalse("连接成功后不把请求窗留到后续掉线", p.hasControlRequest(2_001L))
+        p.request(3_000L)
+        p.clearRequest()
+        assertFalse("合盖提前清场应清掉在途请求窗口", p.hasControlRequest(3_001L))
+        assertFalse("清掉请求窗口不能置 blocked，否则开盖无法自动重连", p.isCancelled())
     }
 
     @Test

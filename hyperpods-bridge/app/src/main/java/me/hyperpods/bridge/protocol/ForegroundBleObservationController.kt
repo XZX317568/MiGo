@@ -13,7 +13,9 @@ internal data class BleObservationState(
     val identityAvailable: Boolean = false,
     val nearbyDetected: Boolean = false,
     val reading: VerifiedBleBattery? = null,
-    val retryAfterMs: Long = 0
+    val retryAfterMs: Long = 0,
+    val lidOpen: Boolean? = null,
+    val lidObservedAtElapsedMs: Long = 0L
 )
 
 internal fun interface BleObservationCancellation { fun cancel() }
@@ -46,6 +48,9 @@ internal class ForegroundBleObservationController(
         var timeout: BleObservationCancellation? = null
         var accessCheck: BleObservationCancellation? = null
         var lastReadingAtMs = 0L
+        var lastLidAtMs = 0L
+        var lastLidEmitAtMs = 0L
+        var lastLidOpen: Boolean? = null
     }
     private var run: Run? = null
     private var foreground = false
@@ -137,17 +142,31 @@ internal class ForegroundBleObservationController(
         if (run !== active || !foreground || state.targetAddress != active.target) return
         val now = scheduler.nowMs()
         if (now - active.startedAtMs >= SCAN_WINDOW_MS) { stop(BleObservationReason.TIMEOUT); return }
-        if (capturedAtMs < active.startedAtMs || now - capturedAtMs !in 0..BleObservationAdmission.MAX_CALLBACK_AGE_MS ||
-            VerifiedLidState.proximity(data) == null) return
+        if (capturedAtMs < active.startedAtMs || now - capturedAtMs !in 0..BleObservationAdmission.MAX_CALLBACK_AGE_MS) return
+        val proximity = VerifiedLidState.proximity(data) ?: return
+        val verified = active.identity?.verifies(active.target, address) == true
+        val lidEdge = verified && capturedAtMs > active.lastLidAtMs && proximity.lidOpen != active.lastLidOpen
+        val lidRepeatClosed = verified && !proximity.lidOpen && capturedAtMs > active.lastLidAtMs &&
+            capturedAtMs - active.lastLidEmitAtMs >= 1_000L
+        val lidChanged = lidEdge || lidRepeatClosed
         val reading = BleObservationAdmission.accept(active.target, active.identity, address, data,
             capturedAtMs, active.startedAtMs, now, active.lastReadingAtMs)
-        val wouldPublishNearby = reading == null && !state.nearbyDetected && active.identity?.verifies(active.target, address) != true
-        if (reading == null && !wouldPublishNearby) return
+        val wouldPublishNearby = reading == null && !state.nearbyDetected && !verified
+        if (reading == null && !wouldPublishNearby && !lidChanged) return
         // Only run cross-process Bluetooth/bond access checks for packets that would actually publish.
         access(active.target)?.let { stop(it, clearReading = true); return }
-        if (reading != null) {
-            active.lastReadingAtMs = reading.observedAtElapsedMs
-            state = state.copy(reading = reading)
+        if (verified && capturedAtMs > active.lastLidAtMs) {
+            active.lastLidAtMs = capturedAtMs
+            active.lastLidOpen = proximity.lidOpen
+        }
+        if (reading != null || lidChanged) {
+            if (reading != null) active.lastReadingAtMs = reading.observedAtElapsedMs
+            if (lidChanged) active.lastLidEmitAtMs = capturedAtMs
+            state = state.copy(
+                reading = reading ?: state.reading,
+                lidOpen = if (verified) proximity.lidOpen else state.lidOpen,
+                lidObservedAtElapsedMs = if (verified) capturedAtMs else state.lidObservedAtElapsedMs
+            )
             publish()
         } else {
             state = state.copy(nearbyDetected = true)
@@ -166,7 +185,9 @@ internal class ForegroundBleObservationController(
     private fun stop(reason: BleObservationReason, clearReading: Boolean = false) {
         stopResources()
         state = snapshot().copy(scanning = false, reason = reason,
-            reading = if (clearReading) null else snapshot().reading)
+            reading = if (clearReading) null else snapshot().reading,
+            lidOpen = if (clearReading) null else state.lidOpen,
+            lidObservedAtElapsedMs = if (clearReading) 0L else state.lidObservedAtElapsedMs)
         publish()
     }
 

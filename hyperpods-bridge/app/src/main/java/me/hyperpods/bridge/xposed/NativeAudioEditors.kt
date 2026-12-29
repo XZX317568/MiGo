@@ -22,6 +22,7 @@ import me.hyperpods.bridge.xposed.NativeFeatureLog.log
 
 /** EQ, earbud chime and microphone editing; values remain scoped to the opening session. */
 internal class NativeAudioEditors(private val host: NativeEditorHost, private val choices: NativeChoiceEditors) {
+    private fun eqSnapshot() = me.hyperpods.bridge.backend.SharedEqSnapshot.from(host.settingValues()?.snapshot)
     private val DISABLED_ALPHA = 0.4f
     /**
      * 滑杆弹窗的纯数据描述：标题、初值、成功提示都在这里，协议调用由调用方注入。
@@ -59,6 +60,7 @@ internal class NativeAudioEditors(private val host: NativeEditorHost, private va
             .setPositiveButton(UiCopy.apply(ctx)) { _, _ ->
                 if (!canApply()) return@setPositiveButton
                 val v = seek.progress
+                if (v == spec.initial) return@setPositiveButton
                 val code = try {
                     apply(v)
                 } catch (ex: Throwable) {
@@ -85,8 +87,8 @@ internal class NativeAudioEditors(private val host: NativeEditorHost, private va
     fun showChimeVolumeDialog(ctx: Context, screen: Any) {
         val c = host.controlOrRetry(ctx) { showChimeVolumeDialog(ctx, screen) } ?: return
         val canApply = host.nativeEditGuard(ctx, c)
-        val opening = me.hyperpods.bridge.backend.ScopedToneEdit.from(
-            host.settingValues()?.snapshot) ?: run {
+        val snapshot = host.settingValues()?.snapshot
+        val opening = me.hyperpods.bridge.backend.ScopedToneEdit.from(snapshot) ?: run {
             Toast.makeText(ctx, ModuleStrings.resolve(ctx, "device_info_unread"), Toast.LENGTH_SHORT).show()
             host.refresh(screen)
             return
@@ -102,7 +104,9 @@ internal class NativeAudioEditors(private val host: NativeEditorHost, private va
             ),
             canApply = canApply
         ) { v ->
-            c.setExtendedConfigJson(me.hyperpods.bridge.backend.ScopedToneEditCodec.encode(
+            if (me.hyperpods.bridge.backend.ScopedToneEdit.from(host.settingValues()?.snapshot) != opening)
+                AirPodsResult.ERR_NOT_READY
+            else c.setExtendedConfigJson(me.hyperpods.bridge.backend.ScopedToneEditCodec.encode(
                 opening.copy(target = v)))
         }
     }
@@ -110,7 +114,7 @@ internal class NativeAudioEditors(private val host: NativeEditorHost, private va
     fun showEqualizerDialog(ctx: Context, screen: Any) {
         val c = host.controlOrRetry(ctx) { showEqualizerDialog(ctx, screen) } ?: return
         val canApply = host.nativeEditGuard(ctx, c)
-        val opening = me.hyperpods.bridge.backend.SharedEqSnapshot.from(host.settingValues()?.snapshot) ?: run {
+        val opening = eqSnapshot() ?: run {
             Toast.makeText(ctx, ModuleStrings.resolve(ctx, "device_info_unread"), Toast.LENGTH_SHORT).show()
             host.refresh(screen)
             return
@@ -238,13 +242,13 @@ internal class NativeAudioEditors(private val host: NativeEditorHost, private va
 
         fun apply(target: me.hyperpods.bridge.backend.SharedEqValue) {
             if (!canApply()) return
-            val latest = me.hyperpods.bridge.backend.SharedEqSnapshot.from(host.settingValues()?.snapshot)
+            val latest = eqSnapshot()
             if (latest != opening) {
                 Toast.makeText(ctx, ModuleStrings.resolve(ctx, "setting_values_changed"), Toast.LENGTH_SHORT).show()
                 host.refresh(screen)
                 return
             }
-            if (target == opening.value && opening.source == me.hyperpods.bridge.backend.SharedEqSnapshot.Source.REPORTED) {
+            if (target == opening.value) {
                 host.refresh(screen)
                 return
             }
@@ -295,12 +299,13 @@ internal class NativeAudioEditors(private val host: NativeEditorHost, private va
         )
         // 同 showNativeChoice：读失败时不假装「自动」是当前值，一项都不勾。
         val current = try {
-            host.settingValues()?.setting("mic_mode")?.intValue()?.takeIf { it in 0..2 }
+            host.settingValues()?.confirmedInt("mic_mode")?.takeIf { it in 0..2 }
         } catch (_: Throwable) {
             null
         } ?: -1
+        val title = ModuleStrings.resolve(ctx, "dlg_mic_title")
         val hpDlg = HpDialogBuilder.of(ctx)
-            .setTitle(ModuleStrings.resolve(ctx, "dlg_mic_title"))
+            .setTitle(title)
             .setSingleChoiceItems(labels, current) { dlg, which ->
                 // which 由宿主列表回调给出；越界就当没点，别让 IOOBE 穿出回调。
                 val name = shortNames.getOrNull(which) ?: return@setSingleChoiceItems

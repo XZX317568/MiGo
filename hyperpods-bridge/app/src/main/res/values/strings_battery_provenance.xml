@@ -13,5 +13,5 @@
     <string name="native_experiments_title">实验功能</string>
     <string name="nav_summary_experiments">听力辅助 · 轻扫放大</string>
     <string name="nav_summary_experiments_hrm">听力辅助 · 环境声 · 心率</string>
-    <string name="native_experimental_hrm_detail">实验设置；App 暂不显示心率读数。</string>
+    <string name="native_experimental_hrm_detail">仅开关耳机传感器，暂不显示心率数据</string>
 </resources>

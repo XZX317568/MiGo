@@ -129,6 +129,12 @@ class OnboardingActivityTest {
         assertStep(activity, OnboardingProgress.SUMMARY)
         assertEquals(activity.getString(R.string.onboarding_tier_badge_base),
             guide(activity).findViewWithTag<TextView>("onboarding-summary-tier-badge").text.toString())
+        assertEquals(activity.getString(R.string.setup_access_later),
+            guide(activity).findViewWithTag<TextView>("onboarding-summary-bluetooth").text.toString())
+        assertEquals(activity.getString(R.string.setup_summary_next_later),
+            guide(activity).findViewWithTag<TextView>("onboarding-summary-next").text.toString())
+        assertEquals(activity.getString(R.string.onboarding_summary_start),
+            button(activity, "onboarding-primary").text.toString())
         click(activity, "onboarding-primary")
         assertHome(activity)
         assertNull(shadowOf(activity).lastRequestedPermission)
@@ -140,10 +146,18 @@ class OnboardingActivityTest {
         click(activity, "onboarding-primary")
         val guide = guide(activity)
         val probeBtn = guide.findViewWithTag<View>("onboarding-probe-root")
+        assertFalse(guide.findViewWithTag<View>("onboarding-tier-card").isShown)
         assertFalse("默认未选 Root 时应隐藏探测入口", probeBtn.isShown)
+        click(activity, "onboarding-advanced")
+        assertTrue(guide.findViewWithTag<View>("onboarding-tier-card").isShown)
         click(activity, "onboarding-choice-root")
         assertTrue("用户选有 Root 后才显示探测入口", probeBtn.isShown)
-        assertFalse(button(activity, "onboarding-primary").isEnabled)
+        click(activity, "onboarding-advanced")
+        assertFalse(probeBtn.isShown)
+        click(activity, "onboarding-advanced")
+        assertTrue("折叠不清除使用方式", probeBtn.isShown)
+        assertTrue("主按钮直接承接蓝牙授权动作", button(activity, "onboarding-primary").isEnabled)
+        assertEquals(activity.getString(R.string.setup_grant), button(activity, "onboarding-primary").text.toString())
         assertNull(shadowOf(activity).lastRequestedPermission)
         assertTrue(activity.serviceStarts.isEmpty())
     }
@@ -160,6 +174,24 @@ class OnboardingActivityTest {
         assertNotEquals(OnboardingProgress.COMPLETE, prefs.getInt(OnboardingProgress.KEY, -1))
         assertTrue(activity.serviceStarts.isEmpty())
         assertNull(shadowOf(activity).lastRequestedPermission)
+    }
+
+    @Test fun summaryShowsGrantedBluetoothWithoutClaimingAirPodsAreConnected() {
+        val controller = launch()
+        val activity = controller.get()
+        click(activity, "onboarding-primary")
+        grantBluetooth()
+        controller.pause().resume()
+        click(activity, "onboarding-primary")
+        assertStep(activity, OnboardingProgress.SUMMARY)
+        val guide = guide(activity)
+        assertEquals(activity.getString(R.string.setup_access_allowed),
+            guide.findViewWithTag<TextView>("onboarding-summary-bluetooth").text.toString())
+        assertEquals(activity.getString(R.string.setup_notifications_off),
+            guide.findViewWithTag<TextView>("onboarding-summary-notifications").text.toString())
+        assertEquals(activity.getString(R.string.setup_summary_next),
+            guide.findViewWithTag<TextView>("onboarding-summary-next").text.toString())
+        assertTrue(activity.serviceStarts.isEmpty())
     }
 
     @Test fun summaryRestoresUnconfirmedResultsWithAnAccessibleWayBack() =
@@ -249,6 +281,46 @@ class OnboardingActivityTest {
     @Test fun settingsCanReplayTheGuideWithoutClearingCompletionOrTheReturnRoute() {
         val controller = launch()
         val activity = controller.get()
+        openGuideFromHelp(activity)
+        click(activity, "onboarding-primary")
+        controller.recreate()
+        val restored = controller.get()
+        assertStep(restored, OnboardingProgress.CONNECT)
+        assertEquals(OnboardingProgress.COMPLETE, prefs.getInt(OnboardingProgress.KEY, -1))
+        assertEquals(restored.getString(R.string.onboarding_close), restored.findViewById<TextView>(R.id.btnNavAction).text)
+        restored.findViewById<View>(R.id.btnNavAction).performClick()
+        assertEquals(restored.getString(R.string.help_settings_title), restored.findViewById<TextView>(R.id.tvNavTitle).text)
+        assertNull(shadowOf(restored).lastRequestedPermission)
+    }
+
+    @Test @Config(qualifiers = "en-rUS-w320dp-h640dp-mdpi")
+    fun englishReplaySummaryFitsAndReturnsToHelp() = assertReplaySummary("Back to Help & Settings", "replay-summary-en")
+
+    @Test @Config(qualifiers = "zh-rCN-w320dp-h640dp-mdpi")
+    fun chineseReplaySummaryFitsAndReturnsToHelp() = assertReplaySummary("返回帮助与设置", "replay-summary-zh")
+
+    private fun assertReplaySummary(expectedTitle: String, evidenceName: String) {
+        RuntimeEnvironment.setFontScale(1.8f)
+        val controller = launch()
+        openGuideFromHelp(controller.get())
+        click(controller.get(), "onboarding-primary")
+        click(controller.get(), "onboarding-secondary")
+        controller.recreate()
+        val activity = controller.get()
+        assertStep(activity, OnboardingProgress.SUMMARY)
+        val root = activity.findViewById<ViewGroup>(R.id.appRoot)
+        layout(root, 320, 640)
+        val primary = button(activity, "onboarding-primary")
+        assertEquals(expectedTitle, primary.text.toString())
+        assertTrue(primary.isShown && primary.isEnabled && primary.height >= 48)
+        assertTextFits(primary)
+        capture(root, evidenceName)
+        click(activity, "onboarding-primary")
+        assertEquals(activity.getString(R.string.help_settings_title), activity.findViewById<TextView>(R.id.tvNavTitle).text)
+        assertEquals(OnboardingProgress.COMPLETE, prefs.getInt(OnboardingProgress.KEY, -1))
+    }
+
+    private fun openGuideFromHelp(activity: MainActivity) {
         activity.findViewById<View>(R.id.btnNavAction).performClick()
         activity.openPage("more")
         idle(400)
@@ -260,15 +332,6 @@ class OnboardingActivityTest {
         assertTrue(entry.performClick())
         idle(400)
         assertStep(activity, OnboardingProgress.WELCOME)
-        click(activity, "onboarding-primary")
-        controller.recreate()
-        val restored = controller.get()
-        assertStep(restored, OnboardingProgress.CONNECT)
-        assertEquals(OnboardingProgress.COMPLETE, prefs.getInt(OnboardingProgress.KEY, -1))
-        assertEquals(restored.getString(R.string.onboarding_close), restored.findViewById<TextView>(R.id.btnNavAction).text)
-        restored.findViewById<View>(R.id.btnNavAction).performClick()
-        assertEquals(restored.getString(R.string.help_settings_title), restored.findViewById<TextView>(R.id.tvNavTitle).text)
-        assertNull(shadowOf(restored).lastRequestedPermission)
     }
 
     @Test fun connectButtonUsesTheExistingPermissionAndSingleDispatchPath() {
@@ -336,8 +399,13 @@ class OnboardingActivityTest {
         assertStep(activity, OnboardingProgress.WELCOME)
         click(activity, "onboarding-primary")
         assertStep(activity, OnboardingProgress.CONNECT)
-        assertTrue(permissionStatus().startsWith(activity.getString(R.string.setup_st_2)))
-        assertTrue(permissionStatus().contains(activity.getString(R.string.setup_choice_perm_required)))
+        val expectedBtDesc = activity.getString(
+            if (android.os.Build.VERSION.SDK_INT >= 31) R.string.setup_choice_bt_desc
+            else R.string.setup_choice_bt_desc_legacy
+        )
+        assertEquals(expectedBtDesc, permissionStatus())
+        assertEquals(activity.getString(R.string.setup_choice_perm_required),
+            guide(activity).findViewWithTag<TextView>("setup-check-badge-BLUETOOTH_PERMISSION").text.toString())
         assertNull(shadow.lastRequestedPermission)
         click(activity, connect)
         val first = shadow.lastRequestedPermission
@@ -606,6 +674,7 @@ class OnboardingActivityTest {
     @Test fun hostEvidenceToggleDoesNotAlterCheckResults() {
         val activity = launch().get()
         click(activity, "onboarding-primary")
+        click(activity, "onboarding-advanced")
         // NO_ROOT hides Xiaomi host evidence and compatibility shortcut cleanly.
         assertFalse(guide(activity).findViewWithTag<View>("setup-host-evidence").isShown)
         assertFalse(guide(activity).findViewWithTag<View>("onboarding-open-compatibility").isShown)
@@ -686,6 +755,7 @@ class OnboardingActivityTest {
         val activity = launch().get()
         click(activity, "onboarding-primary")
         assertStep(activity, OnboardingProgress.CONNECT)
+        click(activity, "onboarding-advanced")
         enableXiaomiHostEvidence(activity)
         invoke(activity, "refresh")
         assertTrue(guide(activity).findViewWithTag<View>("setup-host-evidence").isShown)
@@ -710,6 +780,7 @@ class OnboardingActivityTest {
         RuntimeEnvironment.setFontScale(1.8f)
         val activity = launch().get()
         click(activity, "onboarding-primary")
+        click(activity, "onboarding-advanced")
         enableXiaomiHostEvidence(activity)
         invoke(activity, "refresh")
         assertTrue(guide(activity).findViewWithTag<View>("setup-host-evidence").isShown)
@@ -722,6 +793,7 @@ class OnboardingActivityTest {
     @Test fun compatibilityEntryOpensDiagnosticWithoutFinishingOrService() {
         val activity = launch().get()
         click(activity, "onboarding-primary")
+        click(activity, "onboarding-advanced")
         enableXiaomiHostEvidence(activity)
         invoke(activity, "refresh")
         assertTrue(guide(activity).findViewWithTag<View>("onboarding-open-compatibility").isShown)
@@ -783,9 +855,9 @@ class OnboardingActivityTest {
                             .trim().trimEnd('.', '。', ';', '；')
                         assertTrue("Check directions do not leave a one-character final line: $lastLine",
                             lastLine.length > 1)
-                        assertTrue(guide.findViewWithTag<View>("onboarding-tier-card").isShown)
+                        assertFalse(guide.findViewWithTag<View>("onboarding-tier-card").isShown)
                         assertWithinScrollViewport(scroll,
-                            guide.findViewWithTag("onboarding-tier-title"), height)
+                            guide.findViewWithTag("onboarding-check-title-BLUETOOTH_PERMISSION"), height)
                         assertTrue(guide.findViewWithTag<View>(
                             "onboarding-check-card-BLUETOOTH_PERMISSION").isShown)
                         assertEquals(activity.getString(R.string.setup_how_0),

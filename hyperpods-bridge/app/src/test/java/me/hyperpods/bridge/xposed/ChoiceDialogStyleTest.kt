@@ -66,8 +66,9 @@ class ChoiceDialogStyleTest {
         assertTrue("来源标注沿用共享设置状态字符串",
             text.contains("setting.statusKey") && text.contains("ModuleStrings.resolve(ctx, source)"))
         assertTrue("未知值不伪造来源", text.contains("setting.phase == SharedSettingUi.Phase.UNKNOWN"))
-        assertTrue("volume_swipe 的写入依赖仍只认 confirmed",
+        assertTrue("volume_swipe 只接受本会话已确认开启的父开关",
             text.contains("confirmedBoolean(\"volume_swipe\") != true"))
+        assertFalse("未读选择器不得用默认索引预选", text.contains("defaultIndex"))
     }
 
     @Test

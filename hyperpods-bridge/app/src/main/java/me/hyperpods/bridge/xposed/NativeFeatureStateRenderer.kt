@@ -18,7 +18,8 @@ internal class NativeFeatureStateRenderer(
     private val refreshNavigation: () -> Unit,
     private val supportedModelCaps: (NativeUiValues?) -> Set<String> = { values ->
         AirPodsModels.of(values?.modelNumber.orEmpty()).capabilities.map { it.name }.toSet()
-    }
+    },
+    private val deferred: () -> NativeDetailContent? = { null }
 ) {
     private data class BeforeUnavailable(val enabled: Boolean, val summary: CharSequence?)
     private val unavailableRows = java.util.WeakHashMap<Any, BeforeUnavailable>()
@@ -87,6 +88,7 @@ private fun applyModelVisibility(screen: Any, c: NativeUiValues?) {
     fun featureSupported(feature: String) = me.hyperpods.bridge.protocol.ModelFeaturePolicy.supports(number, feature)
     fun supports(capability: String?) = known && (capability == null || capability in caps)
     fun show(key: String, want: Boolean) {
+        if (deferred()?.setVisibility(key, want) == true) return
         try {
             val p = findIncludingCollapsed(screen, key) ?: return
             // 每次服务推送都会整轮重算（一轮约 28 个 key），仅更新实际变化的状态。
@@ -120,7 +122,6 @@ private fun applyModelVisibility(screen: Any, c: NativeUiValues?) {
     show(KEY_AUTO_CONNECT, known && featureSupported("auto_connect"))
     show(KEY_CONTROLS_GESTURES, supports(Capability.STEM_CONFIG.name))
     show(KEY_HOLD_RIGHT, supports(Capability.STEM_CONFIG.name))
-    show(KEY_HOLD_MODES, supports(Capability.STEM_CONFIG.name) && supports(Capability.LISTENING_MODE.name))
     show(KEY_STEM_ACTIONS, supports(Capability.STEM_CONFIG.name))
     show(KEY_FIND_CASE, false)
     show(KEY_CASE_ALERT, !known || me.hyperpods.bridge.protocol.AirPodsModels.of(number).hasCaseBattery)
@@ -155,7 +156,8 @@ private fun applyModelVisibility(screen: Any, c: NativeUiValues?) {
     }
 }
 
-private fun findIncludingCollapsed(screen: Any, key: String): Any? = findRow(screen, key)
+private fun findIncludingCollapsed(screen: Any, key: String): Any? =
+    if (deferred()?.isPending(key) == true) null else findRow(screen, key)
 
 fun syncPreferenceStates(screen: Any) {
         val c = readControl()
@@ -211,7 +213,7 @@ fun syncPreferenceStates(screen: Any) {
                     // 直接把说明换成状态会把「这一行是干什么的」藏掉。
                     val unreadKey = if (key == KEY_EAR_DETECTION && live) "inject_unread_tap_to_set" else "device_info_unread"
                     val base = ModuleStrings.resolve(rowCtx,
-                        if (value == null && settingId != null) unreadKey else summary)
+                        if (value == null && settingId != null && key != KEY_HEARING_AID_UI) unreadKey else summary)
                     val text = when {
                         value == null && key == KEY_EAR_DETECTION && live -> base
                         settingId == null -> base
@@ -243,19 +245,15 @@ fun syncPreferenceStates(screen: Any) {
             for ((key, id) in listOf(KEY_CONTROLS_GESTURES to "press_hold_left", KEY_HOLD_RIGHT to "press_hold_right")) {
                 val row = findIncludingCollapsed(screen, key) ?: continue
                 val ctx = strCtx ?: findContext(row)
-                val action = c.setting(id).intValue() ?: -1
+                val setting = c.setting(id)
+                val action = c.intValue(id) ?: -1
                 NativePreferenceAccess.setIfChanged(row, "Enabled", live)
-                NativePreferenceAccess.setIfChanged(row, "Summary",
-                    withStatus(ctx, c, id, ctx?.let { holdActionLabel(it, action) } ?: holdActionLabel(action)))
-            }
-            findIncludingCollapsed(screen, KEY_HOLD_MODES)?.let { row ->
-                NativePreferenceAccess.setIfChanged(row, "Enabled", live)
-                val ctx = strCtx ?: findContext(row) ?: return@let
-                val mask = c.setting("long_press_modes").intValue()?.takeIf { it in 1..15 }
-                val count = mask?.let { Integer.bitCount(it and AirPodsModels.of(c.modelNumber).listeningModeMask()) }
-                val detail = count?.let { withStatus(ctx, c, "long_press_modes", ModuleStrings.resolve(ctx, "hold_mode_count", it)) }
-                    ?: ModuleStrings.resolve(ctx, "device_info_unread")
-                NativePreferenceAccess.setIfChanged(row, "Summary", "${ModuleStrings.resolve(ctx, "hold_modes_shared")} · $detail")
+                val summary = if (setting.phase == me.hyperpods.bridge.backend.SharedSettingUi.Phase.UNKNOWN && !setting.writeFailed) {
+                    ctx?.let { ModuleStrings.resolve(it, "setting_tap_to_configure") } ?: "点此设置"
+                } else {
+                    withStatus(ctx, c, id, ctx?.let { holdActionLabel(it, action) } ?: holdActionLabel(action))
+                }
+                NativePreferenceAccess.setIfChanged(row, "Summary", summary as CharSequence)
             }
             findIncludingCollapsed(screen, KEY_STEM_ACTIONS)?.let { row ->
                 runCatching {
@@ -318,7 +316,7 @@ fun syncPreferenceStates(screen: Any) {
                 if (mic != null) {
                     NativePreferenceAccess.setIfChanged(mic, "Enabled", live)
                     val mode = try {
-                        c.micMode
+                        c.setting("mic_mode").intValue() ?: -1
                     } catch (_: Throwable) {
                         -1
                     }
@@ -338,7 +336,7 @@ fun syncPreferenceStates(screen: Any) {
                         NativePreferenceAccess.setIfChanged(p, "Enabled", live)
                     }
                     val idx = try {
-                        c.getChoice(item.id)
+                        c.setting(item.id).intValue() ?: -1
                     } catch (_: Throwable) {
                         -1
                     }
@@ -383,7 +381,7 @@ fun syncPreferenceStates(screen: Any) {
                 if (cvPref != null) {
                     NativePreferenceAccess.setIfChanged(cvPref, "Enabled", live)
                     val rowCtx = strCtx ?: findContext(cvPref)
-                    val v = runCatching { c.toneVolume }.getOrNull()?.takeIf { it in 0..100 }
+                    val v = c.confirmedInt("chime_volume")?.takeIf { it in 0..100 }
                     val summary = if (v == null) {
                         rowCtx?.let { ModuleStrings.resolve(it, "device_info_unread") } ?: "未读取"
                     } else {
@@ -412,20 +410,13 @@ fun syncPreferenceStates(screen: Any) {
                 if (eqPref != null) {
                     NativePreferenceAccess.setIfChanged(eqPref, "Enabled", live)
                     val rowCtx = strCtx ?: findContext(eqPref)
-                    val summary = runCatching {
-                        if (c.isCustomEqEnabled) {
-                            val low = c.customEqLow
-                            val mid = c.customEqMid
-                            val high = c.customEqHigh
-                            check(low in 0..100 && mid in 0..100 && high in 0..100)
-                            rowCtx?.let { ModuleStrings.resolve(it, "inject_eq_custom_summary", low, mid, high) }
-                                ?: "自定义 · 低$low 中$mid 高$high"
-                        } else rowCtx?.let { ModuleStrings.resolve(it, "inject_eq_recommended_short") } ?: "推荐"
-                    }.getOrElse { rowCtx?.let { ModuleStrings.resolve(it, "device_info_unread") } ?: "未读取" }
-                    val status = listOf("eq_enabled", "eq_low", "eq_mid", "eq_high").mapNotNull(c::status)
-                    val statusKey = status.firstOrNull { !isProvenanceNoise(it) }
-                    val statusText = statusKey?.let { key -> rowCtx?.let { ModuleStrings.resolve(it, key) } }
-                    val text = if (statusText != null && statusText != summary) "$summary · $statusText" else summary
+                    val eq = me.hyperpods.bridge.backend.SharedEqSnapshot.from(c.snapshot)?.value
+                    val text = when {
+                        eq == null -> rowCtx?.let { ModuleStrings.resolve(it, "device_info_unread") } ?: "未读取"
+                        eq.enabled -> rowCtx?.let { ModuleStrings.resolve(it, "inject_eq_custom_summary", eq.low, eq.mid, eq.high) }
+                            ?: "自定义 · 低${eq.low} 中${eq.mid} 高${eq.high}"
+                        else -> rowCtx?.let { ModuleStrings.resolve(it, "inject_eq_recommended_short") } ?: "推荐"
+                    }
                     NativePreferenceAccess.setIfChanged(eqPref, "Summary", text as CharSequence)
                 }
             } catch (t: Throwable) {
@@ -448,15 +439,10 @@ fun syncPreferenceStates(screen: Any) {
             log("sync prefs aborted: ${t.javaClass.simpleName} ${t.message}")
         }
     }
-    private fun isProvenanceNoise(key: String?): Boolean =
-        key == "setting_value_local" || key == "setting_value_recalled" ||
-            key == "setting_value_written" || key == "setting_value_sent" ||
-            key == "setting_value_failed"
-
     private fun withStatus(ctx: Context?, values: NativeUiValues, id: String, value: String): CharSequence {
-        val key = values.status(id)?.takeUnless(::isProvenanceNoise) ?: return value
-        val status = ctx?.let { ModuleStrings.resolve(it, key) } ?: "未读取"
-        return if (key == "device_info_unread") status else "$value · $status"
+        val key = values.status(id)?.takeIf { it == "setting_value_failed" } ?: return value
+        val status = ctx?.let { ModuleStrings.resolve(it, key) } ?: return value
+        return "$value · $status"
     }
 
     /** Enable/disable case-only preferences + update summary. */

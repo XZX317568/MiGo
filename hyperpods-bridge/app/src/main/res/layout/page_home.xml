@@ -1,14 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 
-<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/pageScroll"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/homeRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+<androidx.core.widget.NestedScrollView
+    android:id="@+id/pageScroll"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:fillViewport="true"
     android:scrollbars="none">
 
     <LinearLayout
+        android:id="@+id/homeScrollContent"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
@@ -17,36 +23,34 @@
         android:paddingTop="@dimen/hp_page_top_padding"
         android:paddingBottom="@dimen/hp_page_bottom_padding">
 
-        
+<FrameLayout
+    android:id="@+id/homeHeroStage"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
 <LinearLayout android:id="@+id/homeHeader" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:paddingTop="@dimen/hp_hero_top_padding" android:paddingBottom="@dimen/hp_hero_bottom_padding">
 <LinearLayout android:id="@+id/heroLeftColumn" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center_horizontal">
-        <ImageView android:id="@+id/heroProductImage" android:layout_width="match_parent" android:layout_height="@dimen/hp_review_hero_art_height" android:paddingStart="@dimen/hp_hero_bud_gap" android:paddingEnd="@dimen/hp_hero_bud_gap" android:scaleType="fitCenter" android:importantForAccessibility="no" android:src="@drawable/pair_pro2_left" />
+        <ImageView android:id="@+id/heroProductImage" android:layout_width="match_parent" android:layout_height="@dimen/hp_review_hero_art_height" android:paddingStart="@dimen/hp_hero_bud_gap" android:paddingEnd="@dimen/hp_hero_bud_gap" android:scaleType="fitCenter" android:importantForAccessibility="no" android:visibility="gone" android:src="@drawable/pair_pro2_left" />
         <me.hyperpods.bridge.ui.IosBatteryView android:id="@+id/batteryLeft" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="@dimen/hp_hero_battery_gap" app:hpBatteryRing="true" app:hpBatteryWidth="@dimen/hp_hero_battery_width" app:hpBatteryHeight="@dimen/hp_hero_battery_height" />
-        <TextView android:id="@+id/heroLeftBadge" style="@style/HpText.Caption" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="@dimen/hp_hero_pct_gap" android:gravity="center" android:text="@string/app_battery_left" />
+        <TextView android:id="@+id/heroLeftBadge" style="@style/HpText.Caption" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="@dimen/hp_hero_pct_gap" android:gravity="center" android:text="@string/app_battery_left" android:visibility="gone" />
         <TextView android:id="@+id/tvBatteryLeft" style="@style/HpText.Battery" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:text="@string/app_battery_unknown" />
     </LinearLayout>
 <LinearLayout android:id="@+id/heroRightColumn" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center_horizontal">
-        <ImageView android:id="@+id/heroRightImage" android:layout_width="match_parent" android:layout_height="@dimen/hp_review_hero_art_height" android:paddingStart="@dimen/hp_hero_bud_gap" android:paddingEnd="@dimen/hp_hero_bud_gap" android:scaleType="fitCenter" android:importantForAccessibility="no" android:src="@drawable/pair_pro2_right" />
+        <ImageView android:id="@+id/heroRightImage" android:layout_width="match_parent" android:layout_height="@dimen/hp_review_hero_art_height" android:paddingStart="@dimen/hp_hero_bud_gap" android:paddingEnd="@dimen/hp_hero_bud_gap" android:scaleType="fitCenter" android:importantForAccessibility="no" android:visibility="gone" android:src="@drawable/pair_pro2_right" />
         <me.hyperpods.bridge.ui.IosBatteryView android:id="@+id/batteryRight" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="@dimen/hp_hero_battery_gap" app:hpBatteryRing="true" app:hpBatteryWidth="@dimen/hp_hero_battery_width" app:hpBatteryHeight="@dimen/hp_hero_battery_height" />
-        <TextView android:id="@+id/heroRightBadge" style="@style/HpText.Caption" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="@dimen/hp_hero_pct_gap" android:gravity="center" android:text="@string/app_battery_right" />
+        <TextView android:id="@+id/heroRightBadge" style="@style/HpText.Caption" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="@dimen/hp_hero_pct_gap" android:gravity="center" android:text="@string/app_battery_right" android:visibility="gone" />
         <TextView android:id="@+id/tvBatteryRight" style="@style/HpText.Battery" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:text="@string/app_battery_unknown" />
     </LinearLayout>
 <LinearLayout android:id="@+id/heroCaseColumn" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center_horizontal">
-        <ImageView android:id="@+id/heroCaseImage" android:layout_width="match_parent" android:layout_height="@dimen/hp_review_hero_art_height" android:paddingStart="@dimen/hp_hero_bud_gap" android:paddingEnd="@dimen/hp_hero_bud_gap" android:scaleType="fitCenter" android:importantForAccessibility="no" android:src="@drawable/pair_pro2_case" />
+        <ImageView android:id="@+id/heroCaseImage" android:layout_width="match_parent" android:layout_height="@dimen/hp_review_hero_art_height" android:paddingStart="@dimen/hp_hero_bud_gap" android:paddingEnd="@dimen/hp_hero_bud_gap" android:scaleType="fitCenter" android:importantForAccessibility="no" android:visibility="gone" android:src="@drawable/pair_pro2_case" />
         <me.hyperpods.bridge.ui.IosBatteryView android:id="@+id/batteryCase" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="@dimen/hp_hero_battery_gap" app:hpBatteryRing="true" app:hpBatteryWidth="@dimen/hp_hero_battery_width" app:hpBatteryHeight="@dimen/hp_hero_battery_height" />
-        <TextView android:id="@+id/heroCaseBadge" style="@style/HpText.Caption" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="@dimen/hp_hero_pct_gap" android:gravity="center" android:text="@string/app_battery_case" />
+        <TextView android:id="@+id/heroCaseBadge" style="@style/HpText.Caption" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="@dimen/hp_hero_pct_gap" android:gravity="center" android:text="@string/app_battery_case" android:visibility="gone" />
         <TextView android:id="@+id/tvBatteryCase" style="@style/HpText.Battery" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:text="@string/app_battery_unknown" />
     </LinearLayout>
 </LinearLayout>
+</FrameLayout>
         <TextView android:id="@+id/batteryObservationAge" style="@style/HpText.Caption"
             android:layout_width="match_parent" android:layout_height="wrap_content"
             android:gravity="center" android:visibility="gone" />
-
-        <me.hyperpods.bridge.ui.ConnectionRecoveryView
-            android:id="@+id/connectionRecovery"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/hp_footer_top_gap" />
 
         <me.hyperpods.bridge.ui.PeerAudioCardView
             android:id="@+id/peerAudioCard"
@@ -55,11 +59,13 @@
             android:layout_marginTop="@dimen/hp_footer_top_gap" />
 
         <TextView
+            android:id="@+id/listeningModeHeader"
             style="@style/HpText.SectionHeader"
             android:tag="hp_header"
             android:text="@string/sec_listening_modes" />
 
         <me.hyperpods.bridge.ui.IosCard
+            android:id="@+id/listeningModeCard"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="@android:color/transparent">
@@ -83,11 +89,13 @@
         </me.hyperpods.bridge.ui.IosCard>
 
         <TextView
+            android:id="@+id/volumeSectionHeader"
             style="@style/HpText.SectionHeader"
             android:tag="hp_header"
             android:text="@string/row_volume" />
 
         <me.hyperpods.bridge.ui.IosCard
+            android:id="@+id/volumeCard"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="@android:color/transparent">
@@ -202,3 +210,13 @@
 
     </LinearLayout>
 </androidx.core.widget.NestedScrollView>
+
+    <me.hyperpods.bridge.ui.ConnectionRecoveryView
+        android:id="@+id/connectionRecovery"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:layout_marginStart="@dimen/hp_floating_bar_margin"
+        android:layout_marginEnd="@dimen/hp_floating_bar_margin"
+        android:layout_marginBottom="@dimen/hp_floating_bar_margin" />
+</FrameLayout>

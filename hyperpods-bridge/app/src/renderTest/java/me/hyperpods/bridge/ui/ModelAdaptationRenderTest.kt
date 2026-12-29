@@ -8,6 +8,7 @@ import android.view.View
 import android.view.ViewGroup
 import java.io.File
 import java.util.concurrent.TimeUnit
+import me.hyperpods.bridge.BuildConfig
 import me.hyperpods.bridge.IAirPodsControl
 import me.hyperpods.bridge.NoiseMode
 import me.hyperpods.bridge.R
@@ -100,8 +101,13 @@ class ModelAdaptationRenderTest {
             shadowOf(Looper.getMainLooper()).idleFor(400, TimeUnit.MILLISECONDS)
             val header = activity.findViewById<View>(R.id.homeHeader)
             val image = header.findViewById<android.widget.ImageView>(R.id.heroProductImage)
-            assertEquals(R.drawable.pair_pro2_left, image.tag)
-            assertNotNull(image.drawable)
+            if (BuildConfig.PUBLIC_ARTWORK) {
+                assertEquals(View.GONE, image.visibility)
+                assertEquals(View.VISIBLE, header.findViewById<View>(R.id.heroLeftBadge).visibility)
+            } else {
+                assertEquals(R.drawable.pair_pro2_left, image.tag)
+                assertNotNull(image.drawable)
+            }
             for (id in listOf(R.id.tvBatteryLeft, R.id.tvBatteryRight, R.id.tvBatteryCase)) {
                 assertEquals(activity.getString(R.string.app_battery_unknown),
                     activity.findViewById<android.widget.TextView>(id).text.toString())
@@ -110,19 +116,23 @@ class ModelAdaptationRenderTest {
             // XML must already show the picture, before any service/model callback.
             val fresh = activity.layoutInflater.inflate(R.layout.page_home, null)
                 .findViewById<android.widget.ImageView>(R.id.heroProductImage)
-            assertEquals(R.drawable.pair_pro2_left, shadowOf(fresh.drawable).createdFromResId)
+            if (BuildConfig.PUBLIC_ARTWORK) assertEquals(View.GONE, fresh.visibility)
+            else assertEquals(R.drawable.pair_pro2_left, shadowOf(fresh.drawable).createdFromResId)
             // Placeholder has no authority to identify a model, and does not stick after identity arrives.
             assertNull(AppleDeviceArt.of(""))
             assertEquals(0, AppleDeviceArt.id(""))
             ModelHeroBinding.bind(header, "A3184")
-            assertEquals(R.drawable.pair_pro2_left, image.tag)
+            if (BuildConfig.PUBLIC_ARTWORK) assertEquals(View.GONE, image.visibility)
+            else assertEquals(R.drawable.pair_pro2_left, image.tag)
             assertNull(AppleDeviceArt.of("A3184"))
             assertEquals(View.VISIBLE, header.findViewById<View>(R.id.heroRightColumn).visibility)
             ModelHeroBinding.bind(header, "A3053")
-            assertEquals(R.drawable.pair_airpods4_left, image.tag)
+            if (BuildConfig.PUBLIC_ARTWORK) assertEquals(View.GONE, image.visibility)
+            else assertEquals(R.drawable.pair_airpods4_left, image.tag)
             assertEquals(View.VISIBLE, header.findViewById<View>(R.id.heroRightColumn).visibility)
             ModelHeroBinding.bind(header, "")
-            assertEquals(R.drawable.pair_pro2_left, image.tag)
+            if (BuildConfig.PUBLIC_ARTWORK) assertEquals(View.GONE, image.visibility)
+            else assertEquals(R.drawable.pair_pro2_left, image.tag)
             assertNull(AppleDeviceArt.of(""))
         } finally { controller.close() }
     }
@@ -209,8 +219,12 @@ class ModelAdaptationRenderTest {
                                 texts.contains(a.getString(R.string.mode_adaptive)))
                         }
                         val hero = home.findViewById<View>(R.id.homeHeader)
-                        assertEquals(AppleDeviceArt.of(number)!!.left,
-                            hero.findViewById<android.widget.ImageView>(R.id.heroProductImage).tag)
+                        val heroImage = hero.findViewById<android.widget.ImageView>(R.id.heroProductImage)
+                        if (BuildConfig.PUBLIC_ARTWORK) {
+                            assertEquals("public build omits private product art for $number", View.GONE, heroImage.visibility)
+                            assertEquals("public build keeps an explicit battery label", View.VISIBLE,
+                                hero.findViewById<View>(R.id.heroLeftBadge).visibility)
+                        } else assertEquals(AppleDeviceArt.of(number)!!.left, heroImage.tag)
                         for (id in listOf(R.id.heroLeftColumn, R.id.heroRightColumn, R.id.heroCaseColumn)) {
                             assertTrue("$number has three battery slots", shown(hero.findViewById(id), home))
                         }
@@ -327,7 +341,7 @@ class ModelAdaptationRenderTest {
         }
     }
 
-    @Test fun officialArtworkGallery() {
+    @Test fun modelHeroFollowsThePublicArtworkPolicy() {
         val controller = Robolectric.buildActivity(Fixture::class.java).setup()
         try {
             val header = controller.get().findViewById<View>(R.id.homeHeader)
@@ -342,11 +356,16 @@ class ModelAdaptationRenderTest {
             for ((i, number) in numbers.withIndex()) {
                 ModelHeroBinding.bind(header, number)
                 val image = header.findViewById<android.widget.ImageView>(R.id.heroProductImage)
-                assertNotNull(number, image.drawable)
                 val art = AppleDeviceArt.of(number)
                 val expected = if (AppleDeviceArt.singleBattery(number)) art?.product ?: R.drawable.pair_pro2
                     else art?.left ?: R.drawable.pair_pro2_left
-                assertEquals(number, expected, image.tag)
+                if (BuildConfig.PUBLIC_ARTWORK) {
+                    assertEquals("public build omits private product art for $number", View.GONE, image.visibility)
+                    assertEquals(View.VISIBLE, header.findViewById<View>(R.id.heroLeftBadge).visibility)
+                } else {
+                    assertNotNull(number, image.drawable)
+                    assertEquals(number, expected, image.tag)
+                }
                 canvas.save()
                 canvas.translate((i % 4 * 250).toFloat(), (i / 4 * 320).toFloat())
                 header.measure(View.MeasureSpec.makeMeasureSpec(250, View.MeasureSpec.EXACTLY),

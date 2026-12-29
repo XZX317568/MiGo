@@ -92,6 +92,11 @@ internal class ControlConnectionPolicy(
         authorize()
     }
 
+    /** 提前检测到合盖断连时只清掉在途请求窗口，不置 blocked（开盖仍可立刻自动重连）。 */
+    @Synchronized fun clearRequest() {
+        requestedUntilMs = 0L
+    }
+
     /** 显式请求仍在有效期内时，不用盒内/离耳的慢重试覆盖这次请求。 */
     @Synchronized fun hasControlRequest(nowMs: Long): Boolean = nowMs < requestedUntilMs
 

@@ -1,17 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <dimen name="hp_onboarding_inset">24dp</dimen>
+    <dimen name="hp_onboarding_inset">20dp</dimen>
     <dimen name="hp_onboarding_max_width">560dp</dimen>
     <dimen name="hp_onboarding_art_height">160dp</dimen>
     <dimen name="hp_onboarding_art_compact_height">112dp</dimen>
-    <dimen name="hp_onboarding_hero_tile">64dp</dimen>
-    <dimen name="hp_onboarding_hero_gap">20dp</dimen>
-    <dimen name="hp_onboarding_feature_tile">32dp</dimen>
+    <dimen name="hp_onboarding_hero_tile">80dp</dimen>
+    <dimen name="hp_onboarding_hero_compact_tile">64dp</dimen>
+    <dimen name="hp_onboarding_hero_gap">24dp</dimen>
+    <dimen name="hp_onboarding_check_hero">72dp</dimen>
+    <dimen name="hp_onboarding_feature_tile">36dp</dimen>
+    <dimen name="hp_onboarding_row_tile">32dp</dimen>
     <dimen name="hp_onboarding_status_badge">40dp</dimen>
     <dimen name="hp_onboarding_progress_height">4dp</dimen>
     <dimen name="hp_onboarding_progress_radius">2dp</dimen>
     <dimen name="hp_onboarding_progress_gap">6dp</dimen>
-    <dimen name="hp_onboarding_progress_label_gap">8dp</dimen>
+    <dimen name="hp_onboarding_progress_seg_width">24dp</dimen>
+    <dimen name="hp_onboarding_progress_seg_active_width">36dp</dimen>
+    <dimen name="hp_onboarding_progress_top_gap">8dp</dimen>
+    <dimen name="hp_onboarding_progress_label_gap">14dp</dimen>
     <dimen name="hp_onboarding_secondary_height">44dp</dimen>
     <style name="HpText.OnboardingTitle" parent="HpText.EnhancementTitle" />
     <style name="HpText.OnboardingProgress" parent="HpText.Footnote">

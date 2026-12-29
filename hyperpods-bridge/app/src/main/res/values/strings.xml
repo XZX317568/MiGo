@@ -24,8 +24,8 @@
     <string name="notification_text_mode_failed">切换失败 · 仍是 %1$s</string>
     <string name="notification_text_mode_failed_unknown">切换失败 · 打开 App 看详情</string>
     <!-- connect1：控制通道按策略待命 ≠ 未连接。系统 ACL 还连着时一律用这两条。 -->
-    <string name="notification_text_system_only">已连接 · 控制待命</string>
-    <!-- 低电量提醒：单独一条通知，静默（IMPORTANCE_LOW），一只耳机一辈子一条会话一次。 -->
+    <string name="notification_text_system_only">已连接 · 点此控制</string>
+    <!-- 低电量提醒：一条静默通知，按每只耳机已达到的 20% / 10% / 5% 档位更新。 -->
     <string name="notification_channel_battery">AirPods 电量提醒</string>
     <string name="notification_low_battery_title">AirPods 电量低</string>
     <!-- 判据是「<= 阈值」，所以文案必须是「不高于」：写「低于 20%」时耳机正好 20% 会自相矛盾。 -->
@@ -33,7 +33,7 @@
     <!-- 模式磁贴的第三态：控制通道在线但还没读到当前模式（不是「未连接」）。 -->
     <string name="widget_mode_reading">读取中</string>
     <!-- 控制桥接（协议后端）从未启动：这时不能说「未连接」。 -->
-    <string name="notification_text_not_started">控制桥接未启动 · 点此打开 MiGo</string>
+    <string name="notification_text_not_started">服务未开启 · 点此打开 MiGo</string>
     <string name="notification_low_battery_left">左耳</string>
     <string name="notification_low_battery_right">右耳</string>
 
@@ -47,20 +47,21 @@
     <string name="daily_item_bluetooth">缺少蓝牙权限</string>
     <!-- 2026-10-20 审查 OI-K72：前台服务起不来以前只有一行 Log.e，界面上看不出任何异常。 -->
     <string name="daily_item_foreground_service">常驻服务启动失败</string>
-    <string name="daily_item_host_wiring">系统增强未就绪</string>
+    <string name="daily_item_host_wiring">澎湃系统增强未就绪</string>
     <!-- 「连接与排障」三行状态的行名（行名常驻，详情另起一行；20261028-labui1） -->
     <string name="lab_row_link">AirPods 连接</string>
     <string name="lab_row_readiness">运行环境</string>
     <string name="lab_recent_fmt">最近：%1$s</string>
     <string name="lab_host_detail_fmt">系统组件：%1$s</string>
     <!-- 2026-10-27 OI-K167：注入侧「宿主接线」健康（App 自检页） -->
-    <string name="row_host_wiring">系统增强</string>
+    <string name="row_host_wiring">澎湃系统增强</string>
     <string name="host_wiring_never">尚未检测到（系统页面可能已更新）</string>
     <string name="host_wiring_reboot_pending">重启后尚未复核 · 打开一次系统 AirPods 页即可确认</string>
     <string name="host_wiring_module_outdated">系统设置页仍在用旧版本模块 · 重新打开一次系统设置页即可</string>
-    <string name="host_wiring_gated">未启用（在 App 里开启系统增强后生效）</string>
-    <string name="host_wiring_gated_stale">系统页还没刷新 · 重新打开一次系统 AirPods 页；若仍未生效，请确认增强模块与作用范围已开启</string>
+    <string name="host_wiring_gated">未启用（在 App 里开启澎湃系统增强后生效）</string>
+    <string name="host_wiring_gated_stale">系统页还未刷新，请重新打开一次；若仍未生效，请检查 LSPosed 模块与勾选范围</string>
     <string name="app_status_bridge_not_started">耳机控制未开启</string>
+    <string name="app_status_unknown">连接状态暂时无法确认</string>
     <string name="widget_mode_expired">数据已过期</string>
     <string name="host_wiring_ok_fmt">正常 · 检测于 %1$s</string>
     <string name="host_wiring_degraded_fmt">未就绪（系统版本可能已变化）· 检测于 %1$s</string>
@@ -76,6 +77,7 @@
     <string name="toast_autostart_manual">请在「自启动管理」里允许 MiGo</string>
     <string name="toast_permission_denied">未授予蓝牙权限。你可以继续浏览，连接耳机时再授权。</string>
     <string name="mode_off">关闭</string>
+    <string name="off_mode_permission_unread">耳机关闭模式许可尚未读取，当前不可选择</string>
     <string name="mode_anc">降噪</string>
     <string name="mode_transparency">通透模式</string>
     <string name="hub_mode_transparency">通透</string>
@@ -93,7 +95,7 @@
     <string name="qs_reading">正在读取耳机状态…</string>
     <string name="qs_disconnected_hint">耳机未连接 · 打开完整 App 可连接</string>
     <!-- connect1：系统蓝牙还连着、控制通道待命 —— 不能说成「未连接」。 -->
-    <string name="qs_standby_hint">系统已连接 · 控制待命，打开完整 App 可接管控制</string>
+    <string name="qs_standby_hint">蓝牙已连接 · 打开完整 App 开始控制</string>
     <string name="qs_service_unavailable">控制服务暂不可用，请打开完整 App 查看</string>
     <string name="qs_permissions_required">请先在完整 App 中授予蓝牙权限</string>
     <string name="qs_mode_unsupported">这副耳机暂不支持聆听模式控制</string>
@@ -124,7 +126,7 @@
     <string name="app_status_connected">已连接</string>
     <string name="app_status_disconnected">未连接</string>
     <!-- connect1：系统蓝牙还连着、只是控制通道按策略待命。写成「未连接」是假话。 -->
-    <string name="app_status_system_only">系统已连接 · 控制待命</string>
+    <string name="app_status_system_only">蓝牙已连接 · 等待控制</string>
     <string name="app_status_connecting">正在连接 MiGo…</string>
     <string name="app_battery_left">左耳</string>
     <string name="app_battery_right">右耳</string>
@@ -173,7 +175,7 @@
 
     <!-- 设备卡片 -->
     <string name="row_system_settings">系统蓝牙设置</string>
-    <string name="row_system_settings_sub">在 HyperOS 原生页面里设置耳机</string>
+    <string name="row_system_settings_sub">打开系统蓝牙中的耳机设置</string>
     <string name="row_name">名称</string>
 
     <!-- 噪声控制 -->
@@ -218,12 +220,12 @@
     <!-- 官方截图里这一行叫 Hearing Assistance（听力辅助），副标题是状态文字（Hearing Aid is On）；
          开关本身（二级页里）才是「助听器」。 -->
     <string name="row_hearing_aid">听力辅助</string>
-    <string name="row_hearing_aid_sub_on">耳机辅助开关已开启</string>
-    <string name="row_hearing_aid_sub_off">耳机辅助开关已关闭</string>
+    <string name="row_hearing_aid_sub_on">已开启</string>
+    <string name="row_hearing_aid_sub_off">已关闭</string>
     <string name="row_hearing_aid_switch">听力辅助开关</string>
-    <string name="row_hearing_aid_switch_sub">控制耳机已有的辅助设置</string>
+    <string name="row_hearing_aid_switch_sub">开关耳机自带的听力辅助功能</string>
     <string name="footer_hearing_aid">效果取决于耳机已有配置。此处不提供听力检查或验配。</string>
-    <string name="footer_hearing_protection">此开关控制 AirPods Pro 3 的 PPE 媒体音量限制。</string>
+    <string name="footer_hearing_protection">限制 AirPods Pro 3 播放媒体时的最高音量，帮助保护听力。</string>
     <!-- 官方听力健康截图里卡片下面那句说明（英文原文的翻译） -->
     <string name="footer_hearing_health">这里提供耳机相关开关；实际效果取决于耳机已有配置。MiGo 不提供听力检查、验配或健康数据监测。</string>
     <string name="row_ppe">听力保护</string>
@@ -251,13 +253,13 @@
 
     <!-- 通话 -->
     <string name="row_auto_answer">自动接听</string>
-    <string name="row_auto_answer_sub">来电响铃后自动接通</string>
-    <string name="row_software_mute">软件静音</string>
-    <string name="row_software_mute_sub">手机静音时耳机也跟着静音</string>
-    <string name="row_siri_multitone">多音提示（语音助手）</string>
-    <string name="row_siri_multitone_sub">唤醒语音助手时播放多段提示音</string>
-    <string name="row_system_siri_message">系统语音提示音</string>
-    <string name="row_system_siri_message_sub">唤醒语音助手时使用系统默认提示音</string>
+    <string name="row_auto_answer_sub">来电时自动接通</string>
+    <string name="row_software_mute">通话静音控制</string>
+    <string name="row_software_mute_sub">通话时按耳机柄静音或取消静音</string>
+    <string name="row_siri_multitone">唤醒提示音</string>
+    <string name="row_siri_multitone_sub">唤醒语音助手时播放耳机提示音</string>
+    <string name="row_system_siri_message">系统语音提示（实验）</string>
+    <string name="row_system_siri_message_sub">实验性选项，实际效果取决于耳机固件</string>
 
     <!-- 音频与路径（Apple 官方叫法）——官方这几行都没有副标题，说明写在卡下的官方脚注里 -->
     <string name="row_ear_detection">自动人耳检测</string>
@@ -272,7 +274,7 @@
     <string name="row_multi_device_sub">同时连接手机与平板</string>
     <string name="row_auto_connect">自动连接</string>
     <string name="row_takeover">从其他设备接管音频</string>
-    <string name="row_takeover_sub">把播放抢回这台设备</string>
+    <string name="row_takeover_sub">将音频切回这台手机</string>
 
     <!-- 查找 -->
     <string name="row_find_pods">查找耳机</string>
@@ -314,7 +316,7 @@
 
     <!-- 实验室 -->
     <string name="row_reconnect">重新连接耳机</string>
-    <string name="row_reconnect_sub">重置耳机控制连接并重试</string>
+    <string name="row_reconnect_sub">断开并重新连接耳机</string>
 
     <!-- 选项值 -->
 
@@ -375,12 +377,15 @@
     <string name="sec_press_hold">按住 AirPods</string>
     <string name="row_side_left">左</string>
     <string name="row_side_right">右</string>
+    <string name="mode_off_ios">关闭</string>
+    <string name="mode_off_ios_sub">关闭主动降噪与通透</string>
     <string name="mode_transparency_ios">通透模式</string>
     <string name="mode_transparency_ios_sub">允许外部声音</string>
     <string name="mode_adaptive_ios">自适应</string>
     <string name="mode_adaptive_ios_sub">动态调整外部噪声</string>
     <string name="mode_anc_ios">降噪</string>
     <string name="mode_anc_ios_sub">阻隔外部声音</string>
+    <string name="footer_hold_pick_one_more">已选 1 种，请再选择至少 1 种模式即可保存。</string>
     <string name="toast_need_two_modes">至少要保留两个聆听模式</string>
     <string name="sec_press_actions">按压操作</string>
     <string name="sec_press_and_head">按压与头部动作</string>
@@ -397,7 +402,7 @@
     <string name="toast_settings_failed">打开系统设置失败：%1$s</string>
     <string name="toast_generic_failed">操作失败：%1$s</string>
     <string name="toast_widget_requested">已发起添加，请在桌面确认</string>
-    <string name="toast_widget_unsupported">启动器不支持直接锁定小组件，请在桌面空白处双指捏合添加</string>
+    <string name="toast_widget_unsupported">当前桌面不支持一键添加，请在桌面空白处双指捏合手动添加</string>
     <string name="toast_widget_too_old">请在系统桌面长按添加小组件</string>
     <string name="sec_more">更多设置</string>
     <!-- 「更多设置」六个入口下面的一行说明（20261028-labui1）：「连接」与「连接与排障」挨着、名字又像，
@@ -406,14 +411,14 @@
     <string name="more_sub_connect">耳机在多台设备之间怎么连接</string>
     <string name="more_sub_onboarding">重新检测耳机，逐步完成设置</string>
     <string name="more_sub_lab">检查连接、权限和电池组件</string>
-    <string name="more_sub_enhancements">蓝牙详情、融合设备卡、电池组件与多设备共用</string>
-    <string name="more_sub_about">版本、检查更新、支持与备份</string>
+    <string name="more_sub_enhancements">系统蓝牙页、融合设备中心、小组件与多设备</string>
+    <string name="more_sub_about">版本、检查更新与支持</string>
     <string name="onboarding_tier_badge_base">基础模式</string>
     <string name="onboarding_tier_badge_root">通用 Root</string>
     <string name="onboarding_tier_badge_xiaomi">小米增强</string>
-    <string name="onboarding_summary_cap_header">当前模式可用能力</string>
+    <string name="onboarding_summary_cap_header">按需使用</string>
     <string name="onboarding_summary_cap_base">App 内电量查看、模式与强度控制、开盖弹窗、连接帮助与低电量提醒</string>
-    <string name="onboarding_summary_cap_root">多设备快速切换（连接就绪后可用）</string>
+    <string name="onboarding_summary_cap_root">在支持的耳机上使用多设备连接</string>
     <string name="onboarding_summary_cap_xiaomi">系统蓝牙详情页集成、官方 2×2 电池组件、融合设备中心卡片与超级岛</string>
     <string name="onboarding_summary_cap_note">所有选项随时可以在首页和「帮助与设置」中调整。</string>
     <string name="onboarding_summary_start">开始使用</string>
@@ -422,8 +427,8 @@
 
     <!-- 2026-10-26 阶段 3 第 2 批：App 侧零散文案迁资源（中英同 key） -->
     <string name="assistant_bridge_opening">正在打开小爱同学…</string>
-    <string name="assistant_bridge_result_ok">结果: 已触发系统小爱（应出现底部输入/语音条）</string>
-    <string name="assistant_bridge_result_fail">结果: 未检测到小爱窗口</string>
+    <string name="assistant_bridge_result_ok">已唤起小爱同学</string>
+    <string name="assistant_bridge_result_fail">未能唤起小爱同学</string>
     <string name="eq_graph_switch_band">切换频段</string>
     <string name="lid_popup_left">左</string>
     <string name="lid_popup_right">右</string>
@@ -442,12 +447,12 @@
     <string name="row_hearing_aid_inject_sub">仅控制耳机已有的听力辅助开关</string>
     <!-- UiCopy 长文案 -->
     <string name="inject_copy_connecting">正在连接 MiGo…</string>
-    <string name="inject_copy_control_connecting">正在连接耳机控制服务，请稍后重试</string>
-    <string name="inject_copy_control_disconnected">耳机控制通道未连接，请重新连接控制服务</string>
-    <string name="inject_copy_control_standby">控制通道待命，正在接管…</string>
+    <string name="inject_copy_control_connecting">正在连接耳机，请稍后再试</string>
+    <string name="inject_copy_control_disconnected">耳机尚未连接，请重新连接</string>
+    <string name="inject_copy_control_standby">正在连接耳机…</string>
     <string name="inject_copy_allow_off_required">耳机当前不允许关闭模式，请先在已连接的 Apple 设备设置中开启。</string>
-    <string name="inject_copy_mode_standby_retry">控制通道待命，切模式失败；打开 MiGo 后再试</string>
-    <string name="inject_copy_foreground_not_running">常驻服务没起来（多半缺蓝牙权限），请打开 MiGo 检查</string>
+    <string name="inject_copy_mode_standby_retry">切换失败，请打开 MiGo 后重试</string>
+    <string name="inject_copy_foreground_not_running">服务未运行，请打开 MiGo 检查蓝牙权限</string>
     <string name="inject_copy_set_failed">设置失败(%1$d)</string>
     <string name="inject_copy_chime_volume_toast">提示声音量 %1$d%%</string>
     <!-- 注入侧 CHOICE_UI 的标题与选项（表里存资源名） -->
@@ -471,10 +476,10 @@
     <string name="nav_summary_tone">聆听 · 麦克风 · 提示音</string>
     <string name="nav_summary_control">按压 · 头部 · 轻扫</string>
     <string name="nav_summary_a11y">按键 · 降噪 · 提示音</string>
-    <string name="nav_summary_call">通话响应 · 语音提示</string>
+    <string name="nav_summary_call">接听 · 静音 · 助手</string>
     <string name="nav_summary_connect">多设备 · 自动连接</string>
     <string name="nav_summary_adv">优化电池充电 · 充电盒提醒</string>
-    <string name="nav_summary_find">查找耳机 · 铃声</string>
+    <string name="nav_summary_find">播放提示音找耳机</string>
     <!-- SettingsInjector Toast / 无障碍描述（阶段 3 第 5 批） -->
     <string name="inject_mode_switch_failed">切换失败(%1$d)</string>
     <string name="inject_mode_connection_lost">连接已中断，请重新尝试</string>
@@ -484,7 +489,7 @@
     <string name="row_rename_inject_sub">修改后会同步到耳机和其他设备</string>
     <string name="row_ear_detection_inject_sub">@string/review_ear_detail</string>
     <string name="inject_unread_tap_to_set">未读取 · 点此设置</string>
-    <string name="row_in_case_tone_inject_sub">放回充电盒时播放提示音</string>
+    <string name="row_in_case_tone_inject_sub">充电盒在放回、充电等情况时播放提示音</string>
     <string name="row_adaptive_volume_inject_sub">根据环境噪音自动调节音量</string>
     <string name="inject_volume_mute">静音</string>
     <string name="inject_volume_low">低</string>
@@ -492,10 +497,10 @@
     <string name="inject_volume_standard">标准</string>
     <string name="inject_eq_summary">推荐或自定义</string>
     <string name="inject_chime_current">当前 %1$d%%</string>
-    <string name="inject_writes_to_firmware">写入耳机固件</string>
+    <string name="inject_writes_to_firmware">直接保存在耳机上</string>
     <string name="inject_find_pods_connect_tone">点此选择左耳或右耳播放提示音</string>
     <string name="inject_find_case_experimental">查找充电盒（实验）</string>
-    <string name="inject_find_case_firmware_silent">当前固件多半无声</string>
+    <string name="inject_find_case_firmware_silent">当前版本可能听不到声音</string>
     <string name="inject_dual_device_sub">与 iPhone、iPad 等设备共用</string>
     <string name="inject_auto_connect_sub">靠近时自动连回本机</string>
     <!-- FeatureUiInjector 弹窗标题/条目（第 5 批收尾） -->
@@ -511,11 +516,11 @@
     <string name="dlg_find_side_right">查找右耳</string>
     <string name="inject_eq_reset_ok">已还原为推荐</string>
     <string name="inject_case_not_connected">充电盒未连接</string>
-    <string name="inject_case_features_unavailable">充电盒未连接，无法使用仓相关功能</string>
+    <string name="inject_case_features_unavailable">充电盒未连接，暂无法使用充电盒设置</string>
     <string name="inject_rename_dialog_message">修改后的名称会同步到耳机和其他设备，并更新本机蓝牙显示名。</string>
     <string name="inject_rename_save">存储</string>
     <string name="inject_find_case_failed">无法启动查找充电盒 (%1$d)</string>
-    <string name="inject_find_target_unknown">无法确认目标耳机，请更新模块并重新连接</string>
+    <string name="inject_find_target_unknown">未能确认当前耳机，请重新连接后再试</string>
     <string name="inject_cancel">取消</string>
     <string name="inject_apply">应用</string>
     <string name="inject_stem_play_pause">播放/暂停</string>
@@ -524,14 +529,14 @@
     <string name="inject_stem_next_sub">跳到下一首</string>
     <string name="inject_stem_prev">上一曲</string>
     <string name="inject_stem_prev_sub">跳到上一首</string>
-    <string name="inject_stem_assistant">手机助理</string>
+    <string name="inject_stem_assistant">语音助手</string>
     <string name="inject_stem_assistant_sub">唤醒小爱同学</string>
     <string name="inject_stem_cycle_sub">在所选降噪模式之间切换</string>
     <string name="inject_hold_action_entry">按住操作（%1$s）</string>
     <string name="inject_hold_modes_entry">切换的聆听模式（%1$d 种）</string>
     <string name="inject_hold_action_listening">聆听模式</string>
     <string name="inject_hold_action_listening_sub">在所选模式之间切换</string>
-    <string name="inject_hold_action_assistant">手机助理</string>
+    <string name="inject_hold_action_assistant">语音助手</string>
     <string name="inject_hold_action_assistant_sub">小爱同学等系统语音助手</string>
     <string name="inject_hold_modes_unavailable">当前耳机聆听模式不可用</string>
     <string name="inject_mode_transparency_full">通透模式</string>
@@ -547,15 +552,15 @@
     <string name="inject_eq_custom_summary">自定义 · 低%1$d 中%2$d 高%3$d</string>
     <string name="inject_eq_recommended_short">标准（推荐）</string>
     <string name="inject_eq_custom_label">自定义 EQ</string>
-    <string name="inject_eq_band_failed">波段失败(%1$d)</string>
+    <string name="inject_eq_band_failed">频段调整失败（%1$d）</string>
     <string name="inject_eq_custom_result">均衡器 自定义 低%1$d 中%2$d 高%3$d</string>
     <string name="inject_eq_recommended_result">均衡器 推荐</string>
     <string name="inject_eq_reset">还原</string>
     <string name="inject_chime_dialog_title">提示声音量</string>
     <string name="inject_finding_case">正在查找充电盒…</string>
-    <string name="dlg_find_route_confirm_body">确认路由后播放提示音。退出、断连、切换路由或 30 秒后停止。</string>
+    <string name="dlg_find_route_confirm_body">确认音频已连接到耳机后再播放。离开页面、断连、切走音频或 30 秒后会自动停止。</string>
     <string name="btn_stop_play">停止</string>
-    <string name="inject_tone_stopped_reason">提示音已停止（路由被切走或耳机断开）</string>
+    <string name="inject_tone_stopped_reason">提示音已停止（音频已切走或耳机断开）</string>
     <string name="inject_rename_hint">例如：我的 AirPods Pro</string>
     <string name="inject_rename_empty">名称不能为空</string>
     <string name="inject_rename_too_long">名称过长：最多 32 个字符，且 UTF-8 不超过 64 字节</string>
@@ -564,14 +569,14 @@
     <string name="inject_press_hub_entry">按压 · %1$s</string>
     <string name="inject_press_hub_current">当前：%1$s</string>
     <string name="inject_set_done">已设置</string>
-    <string name="inject_set_saved_pending">已保存（协议连接后自动写入耳机）</string>
-    <string name="inject_set_save_failed">保存异常(%1$d)，请确认 MiGo 服务在运行</string>
+    <string name="inject_set_saved_pending">已保存，连接耳机后自动生效</string>
+    <string name="inject_set_save_failed">保存失败（%1$d），请确认 MiGo 正在运行</string>
     <string name="inject_hold_need_two">请至少选择 2 种支持的聆听模式</string>
     <string name="inject_cmd_sent">指令已发送</string>
     <string name="inject_cmd_failed_retry">设置失败(%1$d)，请重新设置</string>
     <string name="inject_connection_lost">连接已中断，请重新尝试</string>
-    <string name="inject_multi_device_bt_hint">请关闭再打开手机蓝牙，使双设备伪装生效</string>
-    <string name="inject_case_tone_missing">充电盒未连接，无法使用入盒提示音</string>
+    <string name="inject_multi_device_bt_hint">请开关一次手机蓝牙，使双设备设置生效</string>
+    <string name="inject_case_tone_missing">充电盒未连接，暂无法设置提示音</string>
     <!-- ProtocolSession 常见状态模板（第 6 批） -->
     <string name="status_mode_unknown">未知</string>
     <string name="status_mask_none">无</string>
@@ -582,7 +587,7 @@
     <string name="status_saved_pending_colon">%1$s：已保存（连接后生效）</string>
     <string name="status_set_failed_no_code">%1$s：设置失败</string>
     <string name="status_cmd_sent_suffix">（指令已发送）</string>
-    <string name="inject_case_volume_unavailable">充电盒未连接，无法调整盒提示音量</string>
+    <string name="inject_case_volume_unavailable">充电盒未连接，暂无法调整提示音量</string>
     <!-- 阶段 4：关于页链接行 -->
     <string name="about_github">GitHub 仓库</string>
     <string name="about_github_sub">访问 MiGo 官方仓库主页</string>
@@ -609,7 +614,7 @@
     <string name="update_version_transition">%1$s → %2$s</string>
     <string name="update_installed_pill">当前 %1$s</string>
     <string name="update_bytes_progress">%1$s / %2$s</string>
-    <string name="update_intro">仅在你点按后连接 GitHub 检查。\n下载和安装均由你手动确认。</string>
+    <string name="update_intro">只在你点按“检查更新”后连接 GitHub 查询版本信息；不会后台检查或下载。</string>
     <string name="update_checking">正在检查更新…</string>
     <string name="update_checking_hint">正在向 GitHub 查询最新正式版。</string>
     <string name="update_empty">暂无正式发布</string>
@@ -617,7 +622,7 @@
     <string name="update_current_title">已是最新版本</string>
     <string name="update_current_hint">当前安装的已经是 GitHub 最新正式版。</string>
     <string name="update_available">发现新版本 %1$s</string>
-    <string name="update_now">立即更新</string>
+    <string name="update_download_deferred">此版本只检查版本信息，暂不提供应用内下载。</string>
     <string name="update_again">重新检查</string>
     <string name="update_retry">重试</string>
     <string name="update_cancel">取消下载</string>
@@ -644,7 +649,7 @@
     <string name="update_metadata">版本信息不完整或格式不支持，请查看官方网页。</string>
     <string name="update_file">没有唯一可用的安装包，请查看官方网页。</string>
     <string name="update_channel">安装包与当前版本类型不同，调试版和正式版不能互相覆盖。</string>
-    <string name="update_source">安装包来源不受信任，已停止下载。</string>
+    <string name="update_source">无法确认版本信息中的文件来源，请查看官方网页。</string>
     <string name="update_size">文件大小不符或超出限制，请重新检查。</string>
     <string name="update_paused">下载中断</string>
     <string name="update_interrupted">无法续传，请联网后重新下载。</string>
@@ -658,7 +663,7 @@
     <string name="update_storage">无法保存更新，请检查可用存储空间后重试。</string>
     <string name="update_row_download">正在后台下载 · 点按查看进度</string>
     <string name="update_row_ready">更新已下载 · 点按安装</string>
-    <string name="update_row_failed">更新未完成 · 点按查看原因</string>
+    <string name="update_row_failed">检查失败 · 点按查看原因</string>
     <string name="about_open_releases">去 GitHub 查看版本</string>
     <string name="about_github_pending">GitHub 仓库和更新页面暂未开放。</string>
     <string name="about_version_copied">已复制版本号</string>
@@ -675,7 +680,7 @@
     <string name="choice_crown_reversed">反向</string>
     <string name="app_battery_headphones">耳机电量</string>
     <string name="product_experiments_title">实验功能</string>
-    <string name="product_experiments_summary">头部动作、小爱与通透调音</string>
+    <string name="product_experiments_summary">头部动作与小爱</string>
     <string name="product_experiments_detail">实验功能默认关闭，可按需单独开启；所需权限仅在使用时申请。</string>
     <string name="product_experiments_head">默认关闭；按应用检查可用动作</string>
     <string name="product_experiments_assistant">小爱适配</string>
@@ -689,8 +694,8 @@
     <string name="section_battery_care">充电与提醒</string>
     <string name="section_lid_display">开盖与电量显示</string>
     <string name="section_peer_display">对端播放提示</string>
-    <string name="section_system_enhancements">系统增强</string>
-    <string name="presentation_enhancements_footer">全部系统增强功能均免费开放，可按需开启或暂停。</string>
+    <string name="section_system_enhancements">澎湃系统增强</string>
+    <string name="presentation_enhancements_footer">全部澎湃系统增强功能均免费开放，可按需开启或暂停。</string>
     <string name="section_phone_audio">本机音频</string>
     <string name="nav_summary_presentation">开盖弹窗 · 超级岛</string>
 </resources>

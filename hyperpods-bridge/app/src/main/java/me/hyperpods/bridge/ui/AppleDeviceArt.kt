@@ -58,6 +58,11 @@ internal object AppleDeviceArt {
         val art = synchronized(cache) {
             cache.get(resource) ?: run {
                 val context = resolveModuleContext(host)
+                // A public source checkout also has drawable XML in a non-public debug build.
+                // Decode only real bitmaps; XML must go through Android's drawable inflater.
+                val type = android.util.TypedValue()
+                context.resources.getValue(resource, type, true)
+                if (type.string?.endsWith(".xml") == true) return context.getDrawable(resource)
                 val bitmap = BitmapFactory.decodeResource(context.resources, resource) ?: return null
                 val source = alphaBounds(bitmap)
                 Art(bitmap, source).also { cache.put(resource, it) }

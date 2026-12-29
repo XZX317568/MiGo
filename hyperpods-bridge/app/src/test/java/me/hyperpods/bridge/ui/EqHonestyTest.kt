@@ -31,7 +31,7 @@ class EqHonestyTest {
         val read = EqPresentation().show(unread, 0L to "")
         assertFalse(read.known)
         assertTrue("兜底值必须显式标未知", main.contains("EqUiSnapshot(known = false)"))
-        assertTrue("完整快照必须来自当前会话的已确认值", main.contains("state.confirmed && !state.custom") && main.contains("state.confirmed && state.custom"))
+        assertTrue("完整快照或本会话已接受写入才显示选中态", main.contains("eqOptRecommended?.bind(getString(R.string.eq_recommended), !state.custom, null)") && main.contains("eqOptCustom?.bind(getString(R.string.eq_custom), state.custom, null)"))
         assertTrue("未知时不许勾任何一项", main.contains("eqOptRecommended?.bind(getString(R.string.eq_recommended), false)"))
     }
 

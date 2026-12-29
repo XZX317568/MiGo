@@ -825,9 +825,11 @@ object SettingsInjector {
                         // Always full sync on resume (settle CA stuck transparency)
                         lastController?.let { scheduleInjectFromController(it) }
                         activityDecor(ctx)?.let { scheduleInjectFromRoot(it, ctx) }
-                        // Extra delayed settle after system paints mCurrentAnc
+                        // A late host repaint only needs repair if the replacement was lost.
+                        val page = pageActivity
                         lastController?.let { c ->
                             mainHandler.postDelayed({
+                                if (pagePaused || pageActivity !== page || lastController !== c) return@postDelayed
                                 try {
                                     injectAdaptiveFromController(c, allowSync = true)
                                 } catch (t: Throwable) {
@@ -1157,12 +1159,8 @@ object SettingsInjector {
         val controller = lastController ?: return
         if (!authorized(controller)) return
         val off = getFieldView(controller, "mAncOff") ?: return
-        // 三态：true = 允许 / false = **确认不允许** / null = 读不到（服务未绑定、调用抛异常）。
-        // 只有"确认不允许"才隐藏「关闭」格；读不到时保持可见 —— 这正是当初不敢改的原因：
-        // 早期实现把"读不到"当成 false，冷启动那一瞬四格会变三格，属可见回归。
-        // 反过来，确认不允许时还留着可点的「关闭」格，就是"看着有、其实不动"：
-        // 点下去必然被设备拒绝，只弹一句 Toast。（OI-K82）
-        // 绘制只读本进程快照；断连/解绑立即作废，未知保持可见。
+        // Hide the slot only when the headset explicitly reports allow_off=false.
+        // Write-only firmware (e.g. A3049 0x34) stays null and keeps Off enabled by default.
         val allowOff = allowOffTriState()
         val visibility = if (allowOff == false) View.GONE else View.VISIBLE
         if (off.visibility != visibility) {
@@ -1170,6 +1168,12 @@ object SettingsInjector {
             off.visibility = visibility
             (off.parent as? ViewGroup)?.let { equalizeWeights(it) }
         }
+        val model = me.hyperpods.bridge.protocol.AirPodsModels.of(
+            uiSnapshot?.textValues?.get("model_number").orEmpty())
+        val selectable = model.supports(me.hyperpods.bridge.protocol.Capability.LISTENING_MODE) &&
+            (!model.supports(me.hyperpods.bridge.protocol.Capability.OFF_MODE_PERMISSION) || allowOff != false)
+        off.isEnabled = selectable
+        off.isClickable = selectable
         if (allowOff == false && pendingNoiseMode == NoiseMode.OFF) clearPendingMode(clearOperation = false)
     }
     /** allow_off 三态；无快照或断连时保持未知。 */
@@ -1363,6 +1367,14 @@ object SettingsInjector {
 
         ensureService(ctx.applicationContext)
 
+        // Once mounted the native buttons are hidden. Snapshot pushes and duplicate
+        // lifecycle hooks must not rewire, reorder and repaint them while the user scrolls.
+        if (ownedRows[parent] == pageSupport && adaptiveStrength.mountedFor(parent) &&
+            findByTag(parent, ADAPTIVE_TAG) != null && lastUiAncCode >= 0 &&
+            currentDisplayNoiseMode()?.let { noiseToUiCode(it) } == lastUiAncCode) {
+            adaptiveStrength.refresh()
+            return
+        }
         captureRow(parent)
         // Always (re)wire the 3 native buttons -HyperPods
         wireNativeModeClicks(controller, ctx, parent, mAncOff, mAncOn, mAncTransparent)
@@ -1507,6 +1519,7 @@ object SettingsInjector {
         listOf(120L, 350L, 800L, 1600L).forEach { delay ->
             mainHandler.postDelayed({
                 if (seq != selectionSeq) return@postDelayed
+                if (adaptiveStrength.mountedFor(parent) && lastUiAncCode == ui) return@postDelayed
                 if (paintingUi.get()) return@postDelayed
                 if (lastController !== controller && lastController != null) return@postDelayed
                 // Do not re-settle here — would kill live CA 通透 while still on page speaking.
@@ -1595,6 +1608,7 @@ object SettingsInjector {
      */
     private fun injectAdaptiveFromRoot(root: View, ctx: Context) {
         if (!root.isAttachedToWindow || root.rootView !== currentDecorView()) return
+        if (adaptiveStrength.mountedIn(root)) return
         if (!authorized()) return
         // 阶段 2D 授权闸门（FromRoot 兜底路径同样要拦）。
         if (!SystemEnhancementGate.isEnabled(ctx)) {

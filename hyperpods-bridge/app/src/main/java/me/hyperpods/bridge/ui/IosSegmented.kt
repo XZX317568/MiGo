@@ -15,6 +15,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.core.widget.ImageViewCompat
+import androidx.core.view.ViewCompat
 import android.content.res.ColorStateList
 import me.hyperpods.bridge.NoiseMode
 import me.hyperpods.bridge.R
@@ -26,17 +27,19 @@ internal data class ListeningRowState(
     val strengthUnknown: Boolean = false,
     /** allow_off 三态折算后的「关闭」格是否可用：只有设备**确认不允许**才收起。 */
     val offAvailable: Boolean = true,
+    /** Whether selecting Off is authorized; null/unread remains visible but disabled. */
+    val offActionAllowed: Boolean = true,
     val transparency: Boolean = true,
     val modePending: Boolean = false,
     val modeFailure: ModeRequestFeedback.Failure? = null
 )
 
 /**
- * allow_off 是三态：true=允许关闭 / false=设备明确不允许 / null=读不到。
- * 只有**确认不允许**才收起「关闭」格；读不到时保持原样 —— 把 null 折成 false 会让冷启动/
- * 控制通道读取失败那一瞬少一格，正是 OI-K82/K173 要消的「看着有、其实不动」的反面。
+ * allow_off 三态：true=允许关闭 / false=设备明确不允许 / null=固件未回报（如 A3049 不回报 0x34）。
+ * 默认保留「关闭」格且允许点击；仅在设备**确认不允许（false）**时直接隐藏，不再出现灰色死格。
  */
 internal fun offSegmentVisible(allowOff: Boolean?): Boolean = allowOff != false
+internal fun offSegmentEnabled(allowOff: Boolean?): Boolean = allowOff != false
 
 /** Host-owned icons and typography; animation and transport stay shared. */
 internal interface ListeningRowAppearance {
@@ -62,11 +65,13 @@ internal interface ListeningRowSource {
  * outside the track. Pending selection and adaptive visibility share HpControlBus.
  * Settings mounts this same widget with its own AIDL source.
  */
-class IosSegmented @JvmOverloads constructor(
-    context: Context,
-    attrs: AttributeSet? = null,
-    defStyleAttr: Int = 0
+class IosSegmented private constructor(
+    context: Context, attrs: AttributeSet?, defStyleAttr: Int, forSettings: Boolean
 ) : LinearLayout(context, attrs, defStyleAttr), HpControlBus.Client {
+
+    @JvmOverloads
+    constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0) :
+        this(context, attrs, defStyleAttr, false)
 
     private class Segment(
         val mode: Int,
@@ -75,13 +80,18 @@ class IosSegmented @JvmOverloads constructor(
         val container: View,
         val icon: ImageView,
         val label: TextView,
-        val strength: IosAdaptiveStrengthControl?
+        val strength: IosAdaptiveStrengthControl?,
+        var lastIconSelected: Boolean? = null,
+        var lastIconUiMode: Int = 0,
+        var lastStateDesc: CharSequence? = null,
+        var hasStateDesc: Boolean = false
     )
 
     private val segments = ArrayList<Segment>(4)
     private val segmentModes = ArrayList<Int>(4)
 
     private var includeOff = true
+    private var offActionAllowed = true
 
     /** 底槽里有没有「自适应」那一格（由型号是否支持 ADAPTIVE_AUDIO 决定）。 */
     private var includeAdaptive = false
@@ -99,7 +109,7 @@ class IosSegmented @JvmOverloads constructor(
     /** The ordinary horizontal layout keeps labels immediately below their icons. */
     private val labelRow = AnimatedCellRow(context)
     private val selection = View(context).apply {
-        setBackgroundResource(R.drawable.hp_ios_segment_item_selected)
+        if (!forSettings) setBackgroundResource(R.drawable.hp_ios_segment_item_selected)
     }
     private var externalSource: ListeningRowSource? = null
     private var hostAppearance: ListeningRowAppearance? = null
@@ -139,7 +149,7 @@ class IosSegmented @JvmOverloads constructor(
         clipChildren = false
         iconRow.clipChildren = false
         iconRow.clipToPadding = false
-        iconRow.setBackgroundResource(R.drawable.hp_ios_segment_track)
+        if (!forSettings) iconRow.setBackgroundResource(R.drawable.hp_ios_segment_track)
         val pad = resources.getDimensionPixelSize(R.dimen.hp_segment_padding)
         iconRow.setPadding(pad, pad, pad, pad)
         iconRow.layoutParams = LayoutParams(
@@ -159,7 +169,8 @@ class IosSegmented @JvmOverloads constructor(
             topMargin = resources.getDimensionPixelSize(R.dimen.hp_segment_label_gap)
         })
 
-        rebuildSegments(withOff = true, withAdaptive = true)
+        // The Settings row needs its host style and live source before creating cells.
+        if (!forSettings) rebuildSegments(withOff = true, withAdaptive = true)
     }
 
     /**
@@ -191,7 +202,7 @@ class IosSegmented @JvmOverloads constructor(
     private fun addSegment(mode: Int, iconRes: Int, labelRes: Int) {
         val iconSize = resources.getDimensionPixelSize(R.dimen.hp_segment_icon)
         val icon = ImageView(context).apply {
-            setImageResource(iconRes)
+            if (hostAppearance == null) setImageResource(iconRes)
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         }
         val strength = if (mode == NoiseMode.ADAPTIVE) IosAdaptiveStrengthControl(context, externalSource?.strength ?: AppAdaptiveStrengthSource) else null
@@ -266,7 +277,7 @@ class IosSegmented @JvmOverloads constructor(
 
     private fun select(mode: Int) {
         // 断连 / 型号不支持时不响应（整条控件的可点态由 applyEnabled 控制，这里再兜一道）。
-        if (!isEnabled) return
+        if (!isEnabled || (mode == NoiseMode.OFF && (!includeOff || !offActionAllowed))) return
         externalSource?.let {
             if (it.select(mode)) performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK)
             syncFromState()
@@ -310,7 +321,7 @@ class IosSegmented @JvmOverloads constructor(
         // Settings has individual native discs, never the App's cross-cell capsule.
         iconRow.background = null
         selection.visibility = View.GONE
-        rebuildSegments(includeOff, includeAdaptive)
+        if (segments.isNotEmpty()) rebuildSegments(includeOff, includeAdaptive, includeTransparency)
     }
 
     internal fun useExternalSource(source: ListeningRowSource) {
@@ -342,18 +353,24 @@ class IosSegmented @JvmOverloads constructor(
             if (isDraggingStrength) return
         }
         val strength = if (externalSource == null) HpControlBus.displayedAdaptiveStrength() else null
-        val state = externalSource?.state() ?: ListeningRowState(
-            HpControlBus.isConnected,
-            HpControlBus.supportsCapability(Capability.LISTENING_MODE.name),
-            HpControlBus.supportsCapability(Capability.ADAPTIVE_AUDIO.name),
-            HpControlBus.displayedNoiseMode() ?: -1,
-            strength?.phase == AdaptiveStrengthFeedback.Phase.UNKNOWN,
-            offAvailable = offSegmentVisible(HpControlBus.allowOffOrNull()),
-            transparency = HpControlBus.displayedTransparency(),
-            modePending = HpControlBus.displayedNoiseModePending(),
-            modeFailure = HpControlBus.displayedNoiseModeFailure()
-        )
+        val state = externalSource?.state() ?: run {
+            val requiresOffPermission = HpControlBus.supportsCapability(Capability.OFF_MODE_PERMISSION.name)
+            val allowOff = if (requiresOffPermission) HpControlBus.allowOffOrNull() else true
+            ListeningRowState(
+                HpControlBus.isConnected,
+                HpControlBus.supportsCapability(Capability.LISTENING_MODE.name),
+                HpControlBus.supportsCapability(Capability.ADAPTIVE_AUDIO.name),
+                HpControlBus.displayedNoiseMode() ?: -1,
+                strength?.phase == AdaptiveStrengthFeedback.Phase.UNKNOWN,
+                offAvailable = offSegmentVisible(allowOff),
+                offActionAllowed = offSegmentEnabled(allowOff),
+                transparency = HpControlBus.displayedTransparency(),
+                modePending = HpControlBus.displayedNoiseModePending(),
+                modeFailure = HpControlBus.displayedNoiseModeFailure()
+            )
+        }
         val showOff = state.offAvailable
+        offActionAllowed = state.offActionAllowed
         val adaptiveOk = state.adaptive
         if (showOff != includeOff || adaptiveOk != includeAdaptive || state.transparency != includeTransparency) {
             rebuildSegments(withOff = showOff, withAdaptive = adaptiveOk, withTransparency = state.transparency)
@@ -374,7 +391,7 @@ class IosSegmented @JvmOverloads constructor(
         isEnabled = enabled
         alpha = if (enabled) 1f else DISABLED_ALPHA
         for (s in segments) {
-            val canSelect = enabled
+            val canSelect = enabled && (s.mode != NoiseMode.OFF || offActionAllowed)
             s.container.isEnabled = canSelect
             s.label.isEnabled = canSelect
             s.container.isClickable = canSelect
@@ -433,21 +450,36 @@ class IosSegmented @JvmOverloads constructor(
             }
         }
         placeStatusParent()
+        val uiModeNight = resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK
         for (s in segments) {
             val selected = s.mode == activeMode
-            s.container.isSelected = selected
-            androidx.core.view.ViewCompat.setStateDescription(s.container,
-                status.takeIf { selected && (modePending || modeFailure != null || strengthUnknown) })
-            s.container.elevation = 0f
-            s.label.setTextColor(labelColor(selected))
+            if (s.container.isSelected != selected) s.container.isSelected = selected
+            val offUnavailable = s.mode == NoiseMode.OFF && !offActionAllowed
+            val nextDesc = when {
+                offUnavailable -> context.getString(R.string.off_mode_permission_unread)
+                selected && (modePending || modeFailure != null || strengthUnknown) -> status
+                else -> null
+            }
+            if (!s.hasStateDesc || s.lastStateDesc != nextDesc) {
+                ViewCompat.setStateDescription(s.container, nextDesc)
+                s.lastStateDesc = nextDesc
+                s.hasStateDesc = true
+            }
+            if (s.container.elevation != 0f) s.container.elevation = 0f
+            val nextColor = labelColor(selected)
+            if (s.label.currentTextColor != nextColor) s.label.setTextColor(nextColor)
             // 图标沿用选中配色；窄布局的标签由 labelColor 匹配胶囊前景色。
             val tint = if (selected) tintSelected else tintUnselected
             val appearance = hostAppearance
-            if (appearance == null) ImageViewCompat.setImageTintList(s.icon, ColorStateList.valueOf(tint))
-            else {
-                ImageViewCompat.setImageTintList(s.icon, null)
-                // A missing asset must clear the previous selection image as well.
-                s.icon.setImageDrawable(appearance.icon(s.mode, selected))
+            if (s.lastIconSelected != selected || s.lastIconUiMode != uiModeNight) {
+                if (appearance == null) ImageViewCompat.setImageTintList(s.icon, ColorStateList.valueOf(tint))
+                else {
+                    ImageViewCompat.setImageTintList(s.icon, null)
+                    // A missing asset must clear the previous selection image as well.
+                    s.icon.setImageDrawable(appearance.icon(s.mode, selected))
+                }
+                s.lastIconSelected = selected
+                s.lastIconUiMode = uiModeNight
             }
             s.strength?.let {
                 androidx.core.view.ViewCompat.setStateDescription(it,
@@ -579,10 +611,12 @@ class IosSegmented @JvmOverloads constructor(
             segment.label.visibility = cellVis
             if (segment.mode == NoiseMode.OFF) {
                 val normal = geometryWidth / segments.size.toFloat()
-                segment.container.alpha = (cellWidth / normal).coerceIn(0f, 1f)
+                val unavailableUnselectedOff = !offActionAllowed && segment.mode != activeMode
+                segment.container.alpha = (cellWidth / normal).coerceIn(0f, 1f) *
+                    if (unavailableUnselectedOff) DISABLED_ALPHA else 1f
                 segment.label.alpha = segment.container.alpha
                 // Disable the shrinking target immediately, including accessibility clicks.
-                val available = isEnabled && activeMode != NoiseMode.ADAPTIVE
+                val available = isEnabled && activeMode != NoiseMode.ADAPTIVE && offActionAllowed
                 for (view in listOf(segment.container, segment.label)) {
                     // 手指正按在这个格子上时**不改可点态**：动画第一帧 activeMode 就已经是新值，
                     // 把正在按住的 View 置成 DISABLED 会让 UP 被 View.onTouchEvent 直接丢掉
@@ -590,10 +624,11 @@ class IosSegmented @JvmOverloads constructor(
                     if (view.isPressed) continue
                     view.isEnabled = available
                     view.isClickable = available
-                    view.isFocusable = available && view === segment.container
+                    view.isFocusable = (available || !offActionAllowed) && view === segment.container
                     view.importantForAccessibility = when {
                         view === segment.label -> IMPORTANT_FOR_ACCESSIBILITY_NO
                         available -> IMPORTANT_FOR_ACCESSIBILITY_AUTO
+                        view === segment.container && !offActionAllowed -> IMPORTANT_FOR_ACCESSIBILITY_AUTO
                         else -> IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
                     }
                 }
@@ -761,13 +796,15 @@ class IosSegmented @JvmOverloads constructor(
                 cell.layoutParams = cellParams
             }
             cell.visibility = if (hidden) View.INVISIBLE else View.VISIBLE
-            cell.alpha = 1f
+            val locked = segment.mode == NoiseMode.OFF && !offActionAllowed
+            val selectable = isEnabled && !hidden && !locked
+            cell.alpha = if (locked && isEnabled && segment.mode != activeMode) DISABLED_ALPHA else 1f
             label.alpha = 1f
-            if (!cell.isPressed) {
-                cell.isEnabled = isEnabled && !hidden
-                cell.isClickable = isEnabled && !hidden
-                label.isEnabled = isEnabled && !hidden
-                label.isClickable = isEnabled && !hidden
+            if (!cell.isPressed || locked) {
+                cell.isEnabled = selectable
+                cell.isClickable = selectable
+                label.isEnabled = selectable
+                label.isClickable = selectable
             }
             cell.isFocusable = isEnabled && !hidden && !showEditor
             cell.importantForAccessibility = if (hidden) IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
@@ -853,19 +890,21 @@ class IosSegmented @JvmOverloads constructor(
         }
     }
 
-    private companion object {
-        const val DISABLED_ALPHA = 0.35f
+    companion object {
+        internal fun forSettings(context: Context) = IosSegmented(context, null, 0, true)
+
+        private const val DISABLED_ALPHA = 0.35f
 
         /**
          * Settings 的选中自适应先画原生蓝环图标。让宽度先走完大半段，再把蓝环交叉淡成
          * 强度滑块的白色拇指，避免几何、选中色和滑块同时变化，看起来像“弹开”。
          * App 外观保持原来的同步交叉淡入。
          */
-        const val HOST_STRENGTH_REVEAL_START = 0.55f
-        const val PRESS_SCALE = 0.92f
-        const val PRESS_IN_MS = 90L
-        const val PRESS_OUT_MS = 160L
-        val PRESS_EASE = PathInterpolator(0.22f, 1.0f, 0.36f, 1.0f)
+        private const val HOST_STRENGTH_REVEAL_START = 0.55f
+        private const val PRESS_SCALE = 0.92f
+        private const val PRESS_IN_MS = 90L
+        private const val PRESS_OUT_MS = 160L
+        private val PRESS_EASE = PathInterpolator(0.22f, 1.0f, 0.36f, 1.0f)
     }
 }
 

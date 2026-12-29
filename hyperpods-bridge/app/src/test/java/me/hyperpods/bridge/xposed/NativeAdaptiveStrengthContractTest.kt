@@ -18,7 +18,7 @@ class NativeAdaptiveStrengthContractTest {
 
     @Test fun settingsAndAppUseExactlyTheSameEditor() {
         val adapter = source("xposed/NativeAdaptiveStrength")
-        assertTrue(adapter.contains("IosSegmented(ctx)"))
+        assertTrue(adapter.contains("IosSegmented.forSettings(ctx)"))
         assertTrue(adapter.contains("view.useExternalSource(object : ListeningRowSource"))
         assertTrue(source("ui/IosSegmented").contains("IosAdaptiveStrengthControl(context, externalSource?.strength ?: AppAdaptiveStrengthSource)"))
         val editor = source("ui/IosAdaptiveStrengthControl")
@@ -105,7 +105,10 @@ class NativeAdaptiveStrengthContractTest {
         val adapter = source("xposed/NativeAdaptiveStrength")
         assertTrue(source("xposed/SettingsInjector").contains("adaptiveStrength.mount(parent)"))
         assertTrue(adapter.contains("frame.addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT"))
-        assertTrue(adapter.contains("nativeRow?.visibility = View.GONE"))
+        val refresh = adapter.substringAfter("fun refresh()").substringBefore("catch (t: Throwable)")
+        assertTrue(refresh.contains("val row = nativeRow"))
+        assertTrue(refresh.contains("if (row != null && row.visibility != View.GONE) row.visibility = View.GONE"))
+        assertTrue(refresh.contains("if (it.visibility != wanted) it.visibility = wanted"))
         assertFalse(adapter.contains("iconAncestors"))
     }
 

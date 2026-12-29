@@ -19,7 +19,7 @@
     <string name="ble_observation_stop">Stop</string>
     <string name="ble_observation_grant">Allow scanning</string>
     <string name="ble_observation_settings">Open settings</string>
-    <string name="ble_battery_approximate">Broadcast estimate · %1$d seconds ago</string>
+    <string name="ble_battery_approximate">Nearby estimate · %1$ds ago</string>
     <string name="ble_battery_percent">About %1$d%%</string>
-    <string name="battery_reading_age">Earphone report · %1$d seconds ago</string>
+    <string name="battery_reading_age">Live reading · %1$ds ago</string>
 </resources>

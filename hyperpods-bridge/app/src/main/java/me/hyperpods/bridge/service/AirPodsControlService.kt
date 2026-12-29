@@ -34,7 +34,7 @@ import me.hyperpods.bridge.protocol.DeviceSupportChannel
 import me.hyperpods.bridge.protocol.FastConnectBattery
 import me.hyperpods.bridge.protocol.OpeningProbeRequest
 import me.hyperpods.bridge.protocol.LinkState
-import me.hyperpods.bridge.protocol.LinkTruth
+import me.hyperpods.bridge.protocol.BluetoothConnectAccess
 import me.hyperpods.bridge.protocol.RetainedBatteryFeed
 import me.hyperpods.bridge.protocol.WidgetChargeContract
 import me.hyperpods.bridge.protocol.WidgetPatchSpec
@@ -96,8 +96,8 @@ class AirPodsControlService : Service() {
     }
 
     private fun publishExternalUiVisibility() {
-        stateHandler.post {
-            if (destroyed) return@post
+        runOnServiceWorker {
+            if (destroyed) return@runOnServiceWorker
             withExistingBackend { backend ->
                 if (destroyed) return@withExistingBackend
                 val visible = synchronized(uiSurfaceLock) { uiSurfaceOwners.isVisible() }
@@ -108,6 +108,7 @@ class AirPodsControlService : Service() {
     // Creating/binding the exported component and passive metadata transactions must not
     // start protocol work. An authenticated method that requires a backend realizes this lazy.
     private val stateChangeQueued = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val startupStatePending = java.util.concurrent.atomic.AtomicBoolean(false)
     @Volatile private var latestCaseState: CaseBatteryState? = null
     private val backendHolder = BackendLifecycleGate(
         create = { chooseBackend() },
@@ -124,6 +125,17 @@ class AirPodsControlService : Service() {
                     FastConnectBattery.forget()
                 }
                 if (!stateChangeQueued.compareAndSet(false, true)) return@setOnStateChanged
+                // ProtocolSession.start() notifies synchronously while BackendLifecycleGate is
+                // still finishing its lazy initialization. readState() cannot schedule a capture
+                // yet, so release the coalescing flag here; otherwise every later state change
+                // would be dropped forever (only the direct widget battery feed would keep working).
+                if (!backendReadyForStateRead()) {
+                    startupStatePending.set(true)
+                    stateChangeQueued.set(false)
+                    // Close the race with the first completed acquisition on another thread.
+                    publishStartupStateIfReady()
+                    return@setOnStateChanged
+                }
                 readState { backend ->
                     stateChangeQueued.set(false)
                     val caseState = latestCaseState ?: CaseBatteryState.capture(backend)
@@ -161,7 +173,26 @@ class AirPodsControlService : Service() {
     private val stateReader = java.util.concurrent.Executors.newSingleThreadExecutor { task ->
         Thread(task, "HpServiceState").apply { isDaemon = true }
     }
+    private val trustedRunLock = Any()
+
+    private fun runOnServiceWorker(action: () -> Unit) {
+        if (destroyed) return
+        try {
+            stateReader.execute {
+                if (!destroyed) runCatching(action).onFailure { Log.w(TAG, "service worker task failed", it) }
+            }
+        } catch (e: java.util.concurrent.RejectedExecutionException) {
+            if (!destroyed) throw e
+        }
+    }
     private val publicationOrder = me.hyperpods.bridge.backend.ControlSnapshotOrder()
+    /** Backend initialization is still in progress during owner.onStart(); do not queue yet. */
+    private fun backendReadyForStateRead(): Boolean = !destroyed && backendHolder.isInitialized()
+
+    private fun publishStartupStateIfReady() {
+        if (backendReadyForStateRead() && startupStatePending.compareAndSet(true, false)) dispatchState()
+    }
+
     private fun readState(action: (AirPodsBackend) -> Unit) {
         if (destroyed || !backendHolder.isInitialized()) return
         try {
@@ -188,7 +219,8 @@ class AirPodsControlService : Service() {
     @Volatile private var trustedRun = false
 
     private fun acquireTrustedBackend() = backendHolder.acquire().also {
-        if (!trustedRun) synchronized(notificationPublicationLock) {
+        publishStartupStateIfReady()
+        if (!trustedRun) synchronized(trustedRunLock) {
             if (!destroyed && !trustedRun) {
                 restartState.edit().putBoolean("active", true).apply()
                 trustedRun = true
@@ -223,7 +255,10 @@ class AirPodsControlService : Service() {
 
     private inline fun withOptionalBackend(action: (AirPodsBackend) -> Unit) {
         val lease = backendHolder.tryAcquire() ?: return
-        lease.use { action(it.backend) }
+        lease.use {
+            publishStartupStateIfReady()
+            action(it.backend)
+        }
     }
     private var stateRequestReceiver: android.content.BroadcastReceiver? = null
 
@@ -307,14 +342,19 @@ class AirPodsControlService : Service() {
     @Volatile private var connectingUntilMs = 0L
 /** 上次写「正在连接…」的时刻：5 分钟内只提示一次，避免自动恢复把它刷成随机岛提示。 */
 @Volatile private var lastConnectNoticeAtMs = 0L
-    /** 低电量提醒：已提示的耳机集合，以及上一次画出去的文案（用于"只在变化时发一次"）。 */
+    /** 低电量提醒的已提示耳机、档位和文案。 */
     private var lowBatteryShown: Set<Int> = emptySet()
+    /** Last delivered 20 / 10 / 5 percent tier per bud; persisted beside the membership set. */
+    private var lowBatteryThresholds: Map<Int, Int> = emptyMap()
     /** 这一刻该显示通知的耳机（充电中/读数未知只是不显示，不抹掉 [lowBatteryShown]）。 */
     private var lowBatteryVisible: Set<Int> = emptySet()
     private var lowBatteryEpoch = -1L
     private var lowBatteryAddress: String? = null
     private data class RestoredLowBatteryMemory(
-        val address: String, val notified: Set<Int>, val notifiedAtMs: Long
+        val address: String,
+        val notified: Set<Int>,
+        val thresholds: Map<Int, Int>,
+        val notifiedAtMs: Long
     )
     private var restoredLowBatteryMemory: RestoredLowBatteryMemory? = null
     private var lastLowBatteryText: String? = null
@@ -597,8 +637,9 @@ class AirPodsControlService : Service() {
             backend.isConnected()
         }
 
+        // A failed read is an exception, never a fourth wire value. Use the transaction's lease.
         override fun getLinkState(): Int = withBackend { backend ->
-            refreshLinkState().code()
+            backend.observedLinkState() ?: error("System link state unavailable")
         }
 
         /**
@@ -1038,38 +1079,38 @@ class AirPodsControlService : Service() {
         }
 
         override fun unregisterCallback(cb: IAirPodsCallback?) {
-            return withBackend { backend ->    
-                if (cb != null) {
-                    synchronized(uiSurfaceLock) {
-                        callbacks.unregister(cb)
-                    }
-                    val removed = synchronized(uiSurfaceLock) { uiSurfaceOwners.remove(cb.asBinder()) }
-                    if (removed) publishExternalUiVisibility()
+            if (cb != null) {
+                synchronized(uiSurfaceLock) {
+                    callbacks.unregister(cb)
                 }
+                val removed = synchronized(uiSurfaceLock) { uiSurfaceOwners.remove(cb.asBinder()) }
+                if (removed) publishExternalUiVisibility()
             }
         }
 
         override fun requestConnect(): Int {
             // K181：先把三种静态可判的失败说清楚（权限/蓝牙开关/没有配对设备），
             // 别让调用方拿到 0 后只能等 15 秒窗口到期。
+            if (!BluetoothConnectAccess.granted(this@AirPodsControlService)) {
+                return AirPodsResult.ERR_PERMISSION
+            }
             val adapter = runCatching {
                 getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter
             }.getOrNull()
-            val granted = runCatching {
-                val perms = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    listOf(android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_SCAN)
-                } else {
-                    listOf(android.Manifest.permission.ACCESS_FINE_LOCATION)
-                }
-                perms.all {
-                    checkSelfPermission(it) == android.content.pm.PackageManager.PERMISSION_GRANTED
-                }
-            }.getOrDefault(true)
+            val adapterEnabled = runCatching { adapter?.isEnabled == true }.getOrDefault(true)
+            // 读不到配对列表（蓝牙服务重启等）时不要误判成「没有配对设备」；
+            // 权限在检查后被收回时直接返回 ERR_PERMISSION。
+            val bondedCount = try {
+                adapter?.bondedDevices?.size ?: 1
+            } catch (_: SecurityException) {
+                return AirPodsResult.ERR_PERMISSION
+            } catch (_: Throwable) {
+                1
+            }
             val check = ConnectRequestPolicy.check(
-                bluetoothGranted = granted,
-                adapterEnabled = runCatching { adapter?.isEnabled == true }.getOrDefault(true),
-                // 读不到配对列表（蓝牙服务重启等）时不要误判成「没有配对设备」。
-                bondedCount = runCatching { adapter?.bondedDevices?.size }.getOrNull() ?: 1
+                bluetoothGranted = true,
+                adapterEnabled = adapterEnabled,
+                bondedCount = bondedCount
             )
             if (check != AirPodsResult.OK) return check
             return withBackend { backend ->    
@@ -1097,7 +1138,7 @@ class AirPodsControlService : Service() {
         }
 
         override fun requestConnectDevice(address: String?): Int {
-            val granted = bluetoothConnectPermissionsGranted()
+            val granted = BluetoothConnectAccess.granted(this@AirPodsControlService)
             if (!granted) return AirPodsResult.ERR_PERMISSION
             val normalized = ConnectRequestPolicy.normalizeAddress(address)
                 ?: return AirPodsResult.ERR_INVALID_ARG
@@ -1183,15 +1224,6 @@ class AirPodsControlService : Service() {
         }
     }
 
-    private fun bluetoothConnectPermissionsGranted(): Boolean {
-        val permissions = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            listOf(android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_SCAN)
-        } else {
-            listOf(android.Manifest.permission.ACCESS_FINE_LOCATION)
-        }
-        return permissions.all { checkSelfPermission(it) == android.content.pm.PackageManager.PERMISSION_GRANTED }
-    }
-
     private val lidPopupListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == LidPopupPreferences.FEATURE_ID || key == LidIslandPreferences.FEATURE_ID) stateHandler.post {
             if (!destroyed) {
@@ -1242,6 +1274,11 @@ class AirPodsControlService : Service() {
         me.hyperpods.bridge.protocol.AppBleBatteryStore.onChanged = {
             stateHandler.post { if (!destroyed) notifyServiceState() }
         }
+        me.hyperpods.bridge.protocol.AppBleBatteryStore.onLidObserved = { target, lidOpen, observedAtMs ->
+            runOnServiceWorker {
+                withExistingBackend { it.onVerifiedLidState(target, lidOpen, observedAtMs) }
+            }
+        }
         super.onCreate()
         me.hyperpods.bridge.protocol.bluetooth.WireTap.install(applicationContext)
         getSharedPreferences("hyperpods_session", MODE_PRIVATE).registerOnSharedPreferenceChangeListener(accessListener)
@@ -1257,7 +1294,7 @@ class AirPodsControlService : Service() {
         me.hyperpods.bridge.BridgeApp.loadNativeHooks()
         Log.i(TAG, "AirPodsControlService created; awaiting trusted client")
         // Cold creation does not initialize the backend or make the old process's readings fresh.
-        publishWidgetState()
+        runOnServiceWorker { publishWidgetState() }
         // 设置页打开时会请求一次状态（它的接收器注册晚于状态变化），这里立刻回一次。
         // Android 14+ 现场注册接收器必须显式声明导出标志，否则注册直接被拒（实测报错：
         // "One of RECEIVER_EXPORTED or RECEIVER_NOT_EXPORTED should be specified"）。
@@ -1271,18 +1308,21 @@ class AirPodsControlService : Service() {
                         onOpeningProbeRequest(i)
                         return
                     }
-                    me.hyperpods.bridge.protocol.DeviceSupportChannel.replay(this@AirPodsControlService)
                     if (i?.action == FastConnectBattery.ACTION_REQUEST) {
                         onOpeningBatteryRequest(i)
                         return
                     }
-                    withExistingBackend { backend ->    
-                        if (!backendHolder.isInitialized()) return
+                    val appRequest = i?.getStringExtra(EXTRA_APP_STATE_REQUEST)
+                    runOnServiceWorker {
+                        me.hyperpods.bridge.protocol.DeviceSupportChannel.replay(this@AirPodsControlService)
+                        withExistingBackend { _ ->
+                            if (!backendHolder.isInitialized()) return@withExistingBackend
                             // Explicit host/App request must always receive a fresh reply.
-                        lastChargingStateSignature = null
-                        lastAppStateSignature = null
-                        widgetChargeGate.reset()
-                        dispatchState(i?.getStringExtra(EXTRA_APP_STATE_REQUEST))
+                            lastChargingStateSignature = null
+                            lastAppStateSignature = null
+                            widgetChargeGate.reset()
+                            dispatchState(appRequest)
+                        }
                     }
                 }
             }
@@ -1316,13 +1356,16 @@ class AirPodsControlService : Service() {
 
             val selfReceiver = object : android.content.BroadcastReceiver() {
                 override fun onReceive(c: android.content.Context?, i: Intent?) {
-                    me.hyperpods.bridge.protocol.DeviceSupportChannel.replay(this@AirPodsControlService)
-                    withExistingBackend { backend ->    
-                        if (!backendHolder.isInitialized()) return
-                        lastChargingStateSignature = null
-                        lastAppStateSignature = null
-                        widgetChargeGate.reset()
-                        dispatchState(i?.getStringExtra(EXTRA_APP_STATE_REQUEST))
+                    val appRequest = i?.getStringExtra(EXTRA_APP_STATE_REQUEST)
+                    runOnServiceWorker {
+                        me.hyperpods.bridge.protocol.DeviceSupportChannel.replay(this@AirPodsControlService)
+                        withExistingBackend { _ ->
+                            if (!backendHolder.isInitialized()) return@withExistingBackend
+                            lastChargingStateSignature = null
+                            lastAppStateSignature = null
+                            widgetChargeGate.reset()
+                            dispatchState(appRequest)
+                        }
                     }
                 }
             }
@@ -1457,7 +1500,7 @@ class AirPodsControlService : Service() {
                         me.hyperpods.bridge.protocol.WidgetBatteryFreshness.remainingMs(it.readingAtMs, now)
                     } ?: 0L)
                 val coversNextCheck = remaining > WIDGET_KEEPFRESH_MS
-                val linkUp = snapshot.linkState != LinkState.OFFLINE.code()
+                val linkUp = LinkState.fromCode(snapshot.linkState)?.let { it != LinkState.OFFLINE } == true
                 if (!snapshot.connected && linkUp && !coversNextCheck) requestBatteryProbe("widget keep-fresh")
             }
             stateHandler.postDelayed(this, WIDGET_KEEPFRESH_MS)
@@ -1550,9 +1593,9 @@ class AirPodsControlService : Service() {
                             // as soon as the phone is looked at again (never initialises the backend).
                             readState { backend ->
                                 val frame = stateCapture.capture(backend)
+                                if (screenInteractive()) publishWidgetState(frame.device)
                                 postFrame(frame) {
                                     if (!screenInteractive()) return@postFrame
-                                    publishWidgetState(frame.device)
                                     publishWidgetCharge(frame.device, force = true)
                                 }
                             }
@@ -1668,11 +1711,13 @@ class AirPodsControlService : Service() {
 
     private fun onA2dpProbe(address: String?) {
         val target = ConnectRequestPolicy.normalizeAddress(address) ?: return
-        val model = getSharedPreferences(DeviceSupportChannel.PREFS, MODE_PRIVATE).getString(target, null)
-        if (!AirPodsModels.isKnown(model.orEmpty())) return
-        withExistingBackend { backend ->
-            if (!backend.uiSnapshot().deviceAddress.equals(target, ignoreCase = true)) return@withExistingBackend
-            requestBatteryProbe("a2dp connected", target)
+        runOnServiceWorker {
+            val model = getSharedPreferences(DeviceSupportChannel.PREFS, MODE_PRIVATE).getString(target, null)
+            if (!AirPodsModels.isKnown(model.orEmpty())) return@runOnServiceWorker
+            withExistingBackend { backend ->
+                if (!backend.uiSnapshot().deviceAddress.equals(target, ignoreCase = true)) return@withExistingBackend
+                requestBatteryProbe("a2dp connected", target)
+            }
         }
     }
 
@@ -1805,27 +1850,34 @@ class AirPodsControlService : Service() {
         val openingAt = intent.getLongExtra(FastConnectBattery.EXTRA_OPENING_AT, 0L)
         @Suppress("DEPRECATION")
         val cancel = intent.extras?.get(FastConnectBattery.EXTRA_CANCEL) as? Boolean ?: return
-        withExistingBackend { it.onOpeningProbe(address, openingAt, cancel) }
+        runOnServiceWorker {
+            me.hyperpods.bridge.protocol.DeviceSupportChannel.replay(this@AirPodsControlService)
+            withExistingBackend { it.onOpeningProbe(address, openingAt, cancel) }
+        }
     }
 
     /** A delayed host request keeps its original admission; it cannot refresh a newer session. */
     private fun onOpeningBatteryRequest(intent: Intent) {
         val support = supportToken(intent, intent.getStringExtra(FastConnectBattery.EXTRA_ADDRESS)) ?: return
-        withExistingBackend { backend ->
-            val snapshot = backend.uiSnapshot()
-            if (supportFor(snapshot) != support) return@withExistingBackend
-            val openingAt = intent.getLongExtra(FastConnectBattery.EXTRA_OPENING_AT, 0L)
-            if (intent.getBooleanExtra(FastConnectBattery.EXTRA_CANCEL, false)) {
-                backend.cancelOpeningBattery(support.address, openingAt, support)
-                return@withExistingBackend
+        val openingAt = intent.getLongExtra(FastConnectBattery.EXTRA_OPENING_AT, 0L)
+        val cancel = intent.getBooleanExtra(FastConnectBattery.EXTRA_CANCEL, false)
+        val deadline = intent.getLongExtra(FastConnectBattery.EXTRA_DEADLINE, 0L)
+        runOnServiceWorker {
+            me.hyperpods.bridge.protocol.DeviceSupportChannel.replay(this@AirPodsControlService)
+            withExistingBackend { backend ->
+                val snapshot = backend.uiSnapshot()
+                if (supportFor(snapshot) != support) return@withExistingBackend
+                if (cancel) {
+                    backend.cancelOpeningBattery(support.address, openingAt, support)
+                    return@withExistingBackend
+                }
+                if (openingAt > 0L) {
+                    val accepted = backend.requestOpeningBattery(support.address, openingAt, deadline, support)
+                    Log.i(TAG, "lid battery request probe=$accepted device=…${support.address.takeLast(5)}")
+                }
+                // Recheck before publication, which itself captures a fresh, admitted snapshot.
+                if (DeviceSupportChannel.token(support.address) == support) publishFastConnectBattery(force = true)
             }
-            if (openingAt > 0L) {
-                val accepted = backend.requestOpeningBattery(support.address, openingAt,
-                    intent.getLongExtra(FastConnectBattery.EXTRA_DEADLINE, 0L), support)
-                Log.i(TAG, "lid battery request probe=$accepted device=…${support.address.takeLast(5)}")
-            }
-            // Recheck before publication, which itself captures a fresh, admitted snapshot.
-            if (DeviceSupportChannel.token(support.address) == support) publishFastConnectBattery(force = true)
         }
     }
 
@@ -1859,7 +1911,7 @@ class AirPodsControlService : Service() {
                 (active == null || active == origin)
         }
         reminder.onBackendState(CaseBatteryState(report, current.deviceAddress,
-            current.linkState != LinkState.OFFLINE.code()))
+            LinkState.fromCode(current.linkState)?.let { it != LinkState.OFFLINE } == true))
     }
 
     private fun batteryReadingAt(snapshot: ControlUiSnapshot) = snapshot.textValues["battery_reading_at"]?.toLongOrNull() ?: 0L
@@ -2072,6 +2124,7 @@ class AirPodsControlService : Service() {
             me.hyperpods.bridge.preferences.LocalPreferenceChanges.listener = null
         if (HostEvidenceWrites.onChanged === hostEvidenceListener) HostEvidenceWrites.onChanged = null
         me.hyperpods.bridge.protocol.AppBleBatteryStore.onChanged = null
+        me.hyperpods.bridge.protocol.AppBleBatteryStore.onLidObserved = null
         peerIsland.stop()
         synchronized(widgetSnapshotLock) {
             BatterySnapshotStore.invalidate(this)
@@ -2237,7 +2290,8 @@ class AirPodsControlService : Service() {
             nowMs = android.os.SystemClock.elapsedRealtime(),
             connectingUntilMs = connectingUntilMs,
             modeFailureUntilMs = frame.mode.failureUntilMs,
-            pendingMode = pending)
+            pendingMode = pending,
+            systemLinkObserved = LinkState.fromCode(snapshot.linkState) != null)
         val card = NotificationCardState.from(snapshot, phase, pending)
         val accepted = notificationStrengthAccepted
         return if (accepted != null && accepted.appliesTo(snapshot)) {
@@ -2296,6 +2350,8 @@ class AirPodsControlService : Service() {
         runCatching {
             val prefs = getSharedPreferences(ALERTS_PREFS_NAME, MODE_PRIVATE)
             val stored = LowBatteryPersistence.decode(prefs.getString(KEY_LOW_BATTERY_NOTIFIED, null))
+            val thresholds = LowBatteryPersistence.decodeThresholds(
+                prefs.getString(KEY_LOW_BATTERY_THRESHOLDS, null), stored)
             val at = prefs.getLong(KEY_LOW_BATTERY_NOTIFIED_AT, 0L)
             val fresh = LowBatteryPersistence.shouldRestore(stored, at, LowBatteryPersistence.nowMs())
             val address = ConnectRequestPolicy.normalizeAddress(
@@ -2303,7 +2359,8 @@ class AirPodsControlService : Service() {
             if (fresh.isNotEmpty() && address != null) {
                 // Startup is not an observed disconnect. Adopt only after this same device
                 // is admitted and has fresh battery data; a different device cannot inherit it.
-                restoredLowBatteryMemory = RestoredLowBatteryMemory(address, fresh, at)
+                restoredLowBatteryMemory = RestoredLowBatteryMemory(address, fresh,
+                    thresholds.filterKeys { it in fresh }, at)
                 Log.i(TAG, "restored low-battery notice memory pending current device")
             } else if (stored.isNotEmpty()) {
                 persistLowBatteryMemory(emptySet())
@@ -2311,10 +2368,15 @@ class AirPodsControlService : Service() {
         }.onFailure { Log.w(TAG, "could not restore low-battery memory", it) }
     }
 
-    private fun persistLowBatteryMemory(notified: Set<Int>) {
+    private fun persistLowBatteryMemory(
+        notified: Set<Int>,
+        thresholds: Map<Int, Int> = lowBatteryThresholds
+    ) {
         runCatching {
             getSharedPreferences(ALERTS_PREFS_NAME, MODE_PRIVATE).edit()
                 .putString(KEY_LOW_BATTERY_NOTIFIED, LowBatteryPersistence.encode(notified))
+                .putString(KEY_LOW_BATTERY_THRESHOLDS,
+                    LowBatteryPersistence.encodeThresholds(thresholds.filterKeys { it in notified }))
                 .putString(KEY_LOW_BATTERY_ADDRESS, lowBatteryAddress.takeIf { notified.isNotEmpty() })
                 .putLong(
                     KEY_LOW_BATTERY_NOTIFIED_AT,
@@ -2335,6 +2397,7 @@ class AirPodsControlService : Service() {
             lowBatteryAddress = null
             lowBatteryShown = emptySet()
             lowBatteryVisible = emptySet()
+            lowBatteryThresholds = emptyMap()
             lastLowBatteryText = null
         }
         persistLowBatteryMemory(emptySet())
@@ -2355,9 +2418,11 @@ class AirPodsControlService : Service() {
         val epoch = connectionEpoch.get()
         if (!connected) {
             lowBatteryEpoch = epoch
-            if (lowBatteryShown.isNotEmpty() || lowBatteryVisible.isNotEmpty() || lastLowBatteryText != null) {
+            if (lowBatteryShown.isNotEmpty() || lowBatteryVisible.isNotEmpty() ||
+                lowBatteryThresholds.isNotEmpty() || lastLowBatteryText != null) {
                 lowBatteryShown = emptySet()
                 lowBatteryVisible = emptySet()
+                lowBatteryThresholds = emptyMap()
                 lastLowBatteryText = null
                 persistLowBatteryMemory(emptySet())
                 runCatching { nm.cancel(LOW_BATTERY_NOTIFICATION_ID) }
@@ -2369,6 +2434,8 @@ class AirPodsControlService : Service() {
         val restored = pending?.takeIf { it.address == address }?.let {
             LowBatteryPersistence.shouldRestore(it.notified, it.notifiedAtMs, LowBatteryPersistence.nowMs())
         }.orEmpty()
+        val restoredThresholds = pending?.takeIf { it.address == address && restored.isNotEmpty() }
+            ?.thresholds?.filterKeys { it in restored }.orEmpty()
         // Admission can precede the first battery packet. Do not turn that startup
         // unknown into a visible-state change that would re-post a dismissed alert.
         if (restored.isNotEmpty() && !batteryReadingFresh(snapshot)) return
@@ -2378,8 +2445,9 @@ class AirPodsControlService : Service() {
             lowBatteryAddress = address
             lowBatteryShown = restored
             lowBatteryVisible = restored
+            lowBatteryThresholds = restoredThresholds
             lastLowBatteryText = null
-            if (restored.isEmpty()) persistLowBatteryMemory(emptySet())
+            if (restored.isEmpty()) persistLowBatteryMemory(emptySet(), emptyMap())
         }
         val state = LowBatteryAlert.next(
             shown = lowBatteryShown,
@@ -2389,17 +2457,19 @@ class AirPodsControlService : Service() {
             levelRight = display.right,
             chargingLeft = snapshot.booleanValues["battery_left_charging"] == true,
             chargingRight = snapshot.booleanValues["battery_right_charging"] == true,
-            connected = true
+            connected = true,
+            shownThresholds = lowBatteryThresholds
         )
-        // notified 是粘性的（决定要不要再提示），visible 是这一刻该不该显示。两者都要比较：
-        // 只比 visible 会在"充电中收掉"时丢掉已提示状态，取出来后又弹一次。
-        if (state.notified == lowBatteryShown && state.visible == lowBatteryVisible) return
+        // Compare tiers too: 20 -> 10 -> 5 updates one stable notification without a new sound.
+        if (state.notified == lowBatteryShown && state.visible == lowBatteryVisible &&
+            state.thresholds == lowBatteryThresholds) return
         // 电量恢复可以结束旧周期；新耳机的提醒记忆只在 notify 成功后加入。
         // 权限/渠道关闭或发送失败时，保留已经成功提醒且仍在低电量周期内的记忆。
         val retained = lowBatteryShown.intersect(state.notified)
         if (retained != lowBatteryShown) {
             lowBatteryShown = retained
-            persistLowBatteryMemory(retained)
+            lowBatteryThresholds = lowBatteryThresholds.filterKeys { it in retained }
+            persistLowBatteryMemory(retained, lowBatteryThresholds)
         }
         if (!state.show) {
             lowBatteryVisible = emptySet()
@@ -2412,18 +2482,24 @@ class AirPodsControlService : Service() {
             if (!nm.areNotificationsEnabled() ||
                 (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
                     nm.getNotificationChannel(LOW_BATTERY_CHANNEL_ID)?.importance == NotificationManager.IMPORTANCE_NONE)) return
-            // 文案里**不放实时百分比**：放了就会随着 19%→18% 反复重发同一条提醒。
-            val names = state.visible.sorted().joinToString("、") { getString(LowBatteryAlert.budNameRes(it)) }
-            val text = getString(R.string.notification_low_battery_text, names, LowBatteryAlert.NOTIFY_AT_OR_BELOW)
-            if (text == lastLowBatteryText && state.notified == lowBatteryShown) return
+            // Only the fixed 20 / 10 / 5% tier appears here; live readings within a tier do not republish.
+            val text = state.visible.groupBy { state.thresholds.getValue(it) }
+                .toSortedMap(compareByDescending { it })
+                .entries.joinToString(" · ") { (threshold, buds) ->
+                    val names = buds.sorted().joinToString("、") { getString(LowBatteryAlert.budNameRes(it)) }
+                    getString(R.string.notification_low_battery_text, names, threshold)
+                }
+            if (text == lastLowBatteryText && state.notified == lowBatteryShown &&
+                state.thresholds == lowBatteryThresholds) return
             val notification = buildLowBatteryNotification(text)
             synchronized(notificationPublicationLock) {
                 if (destroyed) return
                 nm.notify(LOW_BATTERY_NOTIFICATION_ID, notification)
                 lowBatteryShown = state.notified
                 lowBatteryVisible = state.visible
+                lowBatteryThresholds = state.thresholds
                 lastLowBatteryText = text
-                persistLowBatteryMemory(state.notified)
+                persistLowBatteryMemory(state.notified, state.thresholds)
             }
         }.onFailure { Log.w(TAG, "low-battery notification failed; will retry", it) }
     }
@@ -2484,8 +2560,6 @@ class AirPodsControlService : Service() {
             } else false
         }
         if (hidePopup) me.hyperpods.bridge.ui.LidPopupWindow.hide()
-        // 三态先算：回调、通知、组件都必须读同一份，否则同一个界面会出现两种说法。
-        linkState = LinkState.fromCode(snapshot.linkState)
         val n = callbacks.beginBroadcast()
         try {
             for (i in 0 until n) {
@@ -2709,21 +2783,7 @@ class AirPodsControlService : Service() {
             display.status
         )
         // 三态单独一条（追加的回调方法），老客户端不认识也不会崩 —— oneway 调用不会阻塞服务。
-        runCatching { cb.onLinkState(snapshot.linkState) }
-    }
-
-    /**
-     * 连接真值三态。**只能**由这里算，其它地方一律读 [linkState]，避免同一个界面上
-     * 出现两种说法（例如通知写"待命"、App 写"未连接"）。
-     */
-    @Volatile private var linkState = LinkState.OFFLINE
-
-    private fun refreshLinkState(): LinkState {
-        val state = withBackendSnapshot(LinkState.OFFLINE) { backend ->
-            LinkTruth.of(controlConnected = backend.isConnected(), systemLinkUp = backend.systemLinkUp())
-        }
-        linkState = state
-        return state
+        LinkState.fromCode(snapshot.linkState)?.let { state -> runCatching { cb.onLinkState(state.code()) } }
     }
 
     /** App-private optional extras; the existing Settings charging broadcast is unchanged. */
@@ -2829,6 +2889,7 @@ class AirPodsControlService : Service() {
         /** 低电量提醒去重的持久化（复核 L3）；与前台服务健康位分开一份。 */
         private const val ALERTS_PREFS_NAME = "hyperpods_alerts"
         private const val KEY_LOW_BATTERY_NOTIFIED = "low_battery_notified"
+        private const val KEY_LOW_BATTERY_THRESHOLDS = "low_battery_thresholds"
         private const val KEY_LOW_BATTERY_NOTIFIED_AT = "low_battery_notified_at_ms"
         private const val KEY_LOW_BATTERY_ADDRESS = "low_battery_address"
 

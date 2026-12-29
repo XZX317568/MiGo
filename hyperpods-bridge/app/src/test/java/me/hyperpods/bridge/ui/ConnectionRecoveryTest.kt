@@ -52,7 +52,9 @@ class ConnectionRecoveryTest {
         assertEquals(ConnectionRecovery.State.SERVICE, request.state(false, true, false, 2))
         assertEquals(ConnectionRecovery.State.STANDBY, request.state(false, true, true, 1))
         assertEquals(ConnectionRecovery.State.DISCONNECTED, request.state(false, true, true, 2))
-        assertEquals(ConnectionRecovery.State.DISCONNECTED, request.state(false, true, true, -1))
+        assertEquals(ConnectionRecovery.State.UNKNOWN,
+            request.state(false, true, true, LinkStateReadPolicy.UNKNOWN))
+        assertEquals(ConnectionRecovery.State.UNKNOWN, request.state(false, true, true, 99))
     }
 
     @Test fun cancellationAndClockReversalDoNotSendALateRequest() {

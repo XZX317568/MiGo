@@ -41,8 +41,8 @@ class FrontendAuditRegressionTest {
     }
 
     @Test
-    fun buildMarkUpdatedToOnboardClean2() {
-        assertEquals("20261223-slimopt1", FeatureUiInjector.BUILD_MARK)
+    fun buildMarkMatchesCurrentPreview() {
+        assertEquals("20261226-preview1", FeatureUiInjector.BUILD_MARK)
     }
 
     @Test
@@ -70,11 +70,11 @@ class FrontendAuditRegressionTest {
     }
 
     @Test
-    fun f04f05f07IosRowShowsPendingImmediatelyDeduplicatesA11yAndExplainsUnsupportedError() {
+    fun f04f05f07IosRowKeepsSwitchCleanDeduplicatesA11yAndExplainsUnsupportedError() {
         val source = readSource("src/main/java/me/hyperpods/bridge/ui/IosRow.kt")
         assertTrue(
-            "F-04: commitBool 写入发送中状态后应立刻更新可见副标题",
-            source.contains("switchSource = context.getString(R.string.setting_value_pending_short)\n        applySwitchSubtitle(switchSource)")
+            "F-04: commitBool 不再在开关下展示「待确认」常驻碎小字",
+            source.contains("switchSource = null\n        applySwitchSubtitle(null)")
         )
         assertTrue(
             "F-05: contentDescription 不应与 stateDescription 重复朗读 switchSource",
@@ -96,7 +96,7 @@ class FrontendAuditRegressionTest {
         val onboarding = readSource("src/main/java/me/hyperpods/bridge/ui/OnboardingView.kt")
         val diagnostics = readSource("src/main/java/me/hyperpods/bridge/ui/DiagnosticsView.kt")
         val main = readSource("src/main/java/me/hyperpods/bridge/ui/MainActivity.kt")
-        assertTrue("OnboardingView 应将 root 探测按钮渲染为次级按钮而非带箭头跳转行", onboarding.contains("tierProbeButton = tierAction(R.string.tier_probe_root_action)"))
+        assertTrue("OnboardingView 应将 root 探测按钮渲染为次级胶囊而非带箭头跳转行", onboarding.contains("tierProbeButton = softPillAction(R.string.tier_probe_root_action)"))
         assertFalse("OnboardingView 不应再把 root 探测按钮做成 rowAction", onboarding.contains("tierProbeButton = rowAction(R.string.tier_probe_root_action)"))
         assertTrue("OnboardingView.renderTierCard 需支持 probing 忙碌态", onboarding.contains("fun renderTierCard(probing: Boolean? = null)"))
         assertTrue("DiagnosticsView 应展示评分环与精简能力行", diagnostics.contains("diag-score-ring") && diagnostics.contains("fun refreshCapabilityRows("))

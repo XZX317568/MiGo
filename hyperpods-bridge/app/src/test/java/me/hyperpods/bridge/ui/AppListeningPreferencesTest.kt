@@ -12,7 +12,9 @@ class AppListeningPreferencesTest {
     // SettingsUiSnapshotReplayTest; keep the untouched App hold-page wiring contract here.
     @Test fun holdPageKeepsTheThreeStateAllowOffContract() {
         val main = SourceTree.unit(SourceUnit.MAIN_ACTIVITY)
-        assertTrue("按住页也用三态快照（OI-K174）", main.contains("offSegmentVisible(HpControlBus.allowOffOrNull())"))
+        assertTrue("Pro 2/3 按住页区分许可格的可见性和操作许可",
+            main.contains("offSegmentEnabled(HpControlBus.allowOffOrNull())"))
+        assertTrue(main.contains("!requiresOffPermission ||"))
         assertFalse("不再把 allow_off 读取失败折成 false", main.contains("read(false) { it.getToggle(\"allow_off\") }"))
     }
     @Test fun obsoleteVisibilityAndRestrictionSwitchesAreRemoved() {

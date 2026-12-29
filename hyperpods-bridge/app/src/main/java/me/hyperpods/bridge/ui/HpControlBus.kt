@@ -444,12 +444,17 @@ object HpControlBus {
         if (activeRead == null) readBoundState()
     }
 
-    // A pre-snapshot service can still report link status, never a writable physical session.
-    private fun legacyConnection(owner: IAirPodsControl): ControlUiSnapshot = runCatching {
+    // The legacy getter is a read-only fallback, not a writable session. A failed query or
+    // contradictory pair is a local observation failure, never a new AIDL status code.
+    private fun unreadConnection() = ControlUiSnapshot(0, monotonicMs(), "", false, LinkStateReadPolicy.UNKNOWN)
+
+    internal fun legacyConnection(owner: IAirPodsControl): ControlUiSnapshot = runCatching {
         val online = owner.isConnected
+        val code = owner.linkState
+        if (code !in 0..2 || online != (code == 0)) return@runCatching unreadConnection()
         ControlUiSnapshot(0, monotonicMs(), if (online) owner.connectedDeviceAddress.orEmpty() else "",
-            online, owner.linkState, textValues = mapOf("model_number" to owner.modelNumber.orEmpty()))
-    }.getOrElse { ControlUiSnapshot(0, monotonicMs(), "", false, 2) }
+            online, code, textValues = mapOf("model_number" to owner.modelNumber.orEmpty()))
+    }.getOrElse { unreadConnection() }
 
     private fun readBoundState() {
         val owner = api ?: return
@@ -457,8 +462,10 @@ object HpControlBus {
         val generation = synchronized(sessionMetadataLock) { sessionGeneration }
         activeRead = ticket
         stateReader.execute {
-            val snapshot = runCatching { owner.uiSnapshot?.let(ControlUiSnapshotCodec::decode) }.getOrNull()
-                ?: legacyConnection(owner)
+            val snapshot = runCatching {
+                val bundle = owner.uiSnapshot
+                if (bundle == null) legacyConnection(owner) else ControlUiSnapshotCodec.decode(bundle)
+            }.getOrElse { unreadConnection() }
             handler.post {
                 if (activeRead != ticket) return@post
                 activeRead = null
@@ -467,7 +474,9 @@ object HpControlBus {
                     return@post
                 }
                 synchronized(sessionMetadataLock) {
-                    if (settingsOrder.accept(snapshot.version)) {
+                    // Keep the ordering watermark on a failed read, but revoke the stale display.
+                    val failedRead = snapshot.version == null && snapshot.linkState == LinkStateReadPolicy.UNKNOWN
+                    if (failedRead || settingsOrder.accept(snapshot.version)) {
                         val address = snapshot.takeIf { it.connected }?.deviceAddress.orEmpty()
                         committedSessionObservationRevision = ++sessionObservationRevision
                         if (lastSession != address) {
@@ -610,13 +619,24 @@ object HpControlBus {
         }
     }
 
-    internal fun toneEdit() = me.hyperpods.bridge.backend.ScopedToneEdit.from(settingsSnapshot)
+    internal fun toneEdit() = me.hyperpods.bridge.backend.ScopedToneEdit.from(presentationSnapshot() ?: settingsSnapshot)
 
     internal fun applyToneEdit(edit: me.hyperpods.bridge.backend.ScopedToneEdit): Int = write { control ->
         control.setExtendedConfigJson(me.hyperpods.bridge.backend.ScopedToneEditCodec.encode(edit))
     }
 
     internal fun eqSnapshot() = me.hyperpods.bridge.backend.SharedEqSnapshot.from(presentationSnapshot() ?: settingsSnapshot)
+
+    /** Feedback only: neither a pending target nor same-session sent history is an edit baseline. */
+    internal fun eqAwaitingReadback(): Boolean {
+        val frame = presentationSnapshot() ?: settingsSnapshot ?: return false
+        if (!frame.connected || frame.sessionId <= 0 || frame.deviceAddress.isBlank()) return false
+        return listOf("eq_enabled", "eq_low", "eq_mid", "eq_high").any { id ->
+            val value = SharedSettingUi.from(frame, id)
+            value.phase == SharedSettingUi.Phase.REQUESTED ||
+                (value.recalledApplied && !value.writeFailed && frame.textValues["setting_${id}_accepted_current"] == "true")
+        }
+    }
 
     internal fun applyEq(edit: me.hyperpods.bridge.backend.SharedEqEdit): Int = write { control ->
         control.setExtendedConfigJson(me.hyperpods.bridge.backend.SharedEqEditCodec.encode(edit))

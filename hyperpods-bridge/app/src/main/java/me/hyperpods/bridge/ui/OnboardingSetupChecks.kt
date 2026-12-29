@@ -18,7 +18,8 @@ internal object OnboardingSetupChecks {
         PHONE_MODEL(required = false, shownInGuide = false),
         SYSTEM_VERSION(required = false, shownInGuide = false),
         HEADPHONE_MODEL(required = false, shownInGuide = false),
-        NOTIFICATIONS(required = false)
+        NOTIFICATIONS(required = false),
+        BLE_LOCATION(required = false, shownInGuide = false)
     }
 
     enum class Status { NOT_CHECKED, VERIFIED, NEEDS_SETUP, UNKNOWN, OUTSIDE_RELEASE }
@@ -42,7 +43,8 @@ internal object OnboardingSetupChecks {
     data class Facts(val bluetoothGranted: Boolean? = null, val bluetoothOn: Boolean? = null,
         val pairedWithTarget: Boolean? = null, val targetAddress: String? = null,
         val snapshot: ControlUiSnapshot? = null, val phone: Phone = Phone(),
-        val notificationsEnabled: Boolean? = null)
+        val notificationsEnabled: Boolean? = null,
+        val bleLocationGranted: Boolean? = null)
 
     private const val RELEASE_BUILD = "OS4.0.2.0.XOLCNXM"
     private val allItems = Item.entries.toSet()
@@ -73,9 +75,15 @@ internal object OnboardingSetupChecks {
         val notifications = runCatching {
             context.getSystemService(NotificationManager::class.java)?.areNotificationsEnabled()
         }.getOrNull()
+        val bleLocation = runCatching {
+            me.hyperpods.bridge.protocol.AndroidBleObservation.requiredPermissions().all {
+                androidx.core.content.ContextCompat.checkSelfPermission(context, it) ==
+                    android.content.pm.PackageManager.PERMISSION_GRANTED
+            }
+        }.getOrNull()
         return Facts(bluetoothGranted, on, bonded, address, current,
             Phone(Build.MANUFACTURER, Build.MODEL, Build.DEVICE, Build.DISPLAY, Build.VERSION.INCREMENTAL),
-            notifications)
+            notifications, bleLocation)
     }
 
     private fun currentSnapshot(facts: Facts?, now: Long): ControlUiSnapshot? {
@@ -94,6 +102,7 @@ internal object OnboardingSetupChecks {
             else when (item) {
                 Item.BLUETOOTH_PERMISSION -> Row(item, observed(facts.bluetoothGranted))
                 Item.NOTIFICATIONS -> Row(item, observed(facts.notificationsEnabled))
+                Item.BLE_LOCATION -> Row(item, observed(facts.bleLocationGranted))
                 Item.PHONE_MODEL -> phoneModel(item, facts.phone)
                 Item.SYSTEM_VERSION -> systemVersion(item, facts.phone)
                 else -> when {

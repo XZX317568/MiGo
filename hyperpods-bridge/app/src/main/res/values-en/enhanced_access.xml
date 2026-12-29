@@ -2,15 +2,15 @@
 <resources>
     <string name="enhanced_access_intro">App battery readings, listening modes, ordinary earbud settings, low-battery alerts, finding earbuds, diagnostics, preference transfer, and all system integration enhancements are free.</string>
     <string name="enhanced_access_features">System integration and device sharing</string>
-    <string name="enhanced_access_free_controls">Battery readings, listening modes, EQ, ordinary gesture settings and finding earbuds. Options depend on the model and current earbud reports.</string>
+    <string name="enhanced_access_free_controls">Battery, listening modes, EQ, gestures, and Find (depends on your AirPods model).</string>
     <string name="enhanced_access_free_connection">Paired-device selection, connection help, low-battery alerts, compatibility checks, diagnostics and preference transfer.</string>
     <string name="enhanced_access_free_popup">Both the MiGo custom open-case card and the native island can be configured in system display settings.</string>
     <string name="enhanced_setup_title">Enhancement setup on this phone</string>
     <string name="enhanced_setup_detail">“Unconfirmed” means no recent status is available. You do not need to repeat setup.</string>
-    <string name="enhanced_setup_access_on">System enhancements enabled</string>
-    <string name="enhanced_setup_access_paused">System enhancements paused</string>
+    <string name="enhanced_setup_access_on">HyperOS enhancements enabled</string>
+    <string name="enhanced_setup_access_paused">HyperOS enhancements paused</string>
     <string name="enhanced_setup_paused_detail">Settings are saved. Bluetooth audio and basic controls still work. Some system features may remain active until the phone restarts.</string>
-    <string name="enhanced_setup_ready_count">Confirmed ready on this phone: %1$d. See each feature below.</string>
+    <string name="enhanced_setup_ready_count">%1$d confirmed ready on this phone</string>
     <string name="enhanced_setup_available">Ready</string>
     <string name="enhanced_setup_unconfirmed">Unconfirmed</string>
     <string name="enhanced_setup_paused">Paused</string>
@@ -39,6 +39,8 @@
     <string name="enhanced_setup_check">Compatibility check</string>
     <string name="enhanced_setup_technical">Technical details</string>
     <string name="enhanced_setup_technical_close">Hide technical details</string>
+    <string name="enhanced_setup_copy_adaptation">Copy adaptation info</string>
+    <string name="enhanced_setup_copy_adaptation_done">Sanitized adaptation info copied — ready to share</string>
     <string name="enhanced_setup_technical_intro">These are the most recent system component checks. Recheck after system, module, or app updates.</string>
     <string name="enhanced_setup_technical_item">%1$s\n%2$s · %3$s</string>
     <string name="enhanced_setup_host_unknown">Component version not read</string>

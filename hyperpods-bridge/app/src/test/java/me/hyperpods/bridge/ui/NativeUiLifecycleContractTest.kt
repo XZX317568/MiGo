@@ -289,7 +289,15 @@ class NativeUiLifecycleContractTest {
                 previewManifest.contains("""<provider tools:node="removeAll" />"""))
         assertTrue("预览不得申请蓝牙权限",
             previewManifest.contains("""android.permission.BLUETOOTH_CONNECT" tools:node="remove""""))
+        listOf("FOREGROUND_SERVICE", "FOREGROUND_SERVICE_CONNECTED_DEVICE", "POST_NOTIFICATIONS",
+            "SYSTEM_ALERT_WINDOW", "INTERNET", "REQUEST_INSTALL_PACKAGES").forEach { permission ->
+            assertTrue("试验版必须移除 $permission",
+                previewManifest.contains("android.permission.$permission\" tools:node=\"remove\""))
+        }
+        assertTrue("试验版标签必须清楚标为 MiGo 试验版", previewManifest.contains("@string/preview_app_name"))
         assertTrue(gradle.contains("""packaging.resources.excludes += "META-INF/xposed/**""""))
+        assertTrue("预览只豁免其已移除组件和权限的静态 lint 误报",
+            gradle.contains("disable += setOf(\"ForegroundServiceType\", \"NotificationPermission\")"))
         val activity = file("src/preview/java/me/hyperpods/bridge/ui/ListeningWorkbenchActivity.kt")
         assertTrue(activity.contains("""require(packageName.endsWith(".preview"))"""))
     }

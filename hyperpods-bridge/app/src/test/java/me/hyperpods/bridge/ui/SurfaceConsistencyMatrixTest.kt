@@ -97,6 +97,11 @@ class SurfaceConsistencyMatrixTest {
         assertEquals(SurfaceVerdict.BRIDGE_NOT_STARTED, appVerdict(false, false, false))
     }
 
+    @Test fun unavailableAppLinkObservationDoesNotBecomeOffline() {
+        assertEquals(R.string.app_status_unknown,
+            AppStatusCopy.statusRes(false, true, LinkStateReadPolicy.UNKNOWN))
+    }
+
     @Test fun expiredSnapshotIsNeverReportedAsControlReady() {
         assertEquals(SurfaceVerdict.EXPIRED, widgetVerdict(true, true, false))
     }

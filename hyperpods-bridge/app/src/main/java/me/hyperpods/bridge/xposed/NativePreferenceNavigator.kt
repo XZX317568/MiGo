@@ -32,11 +32,19 @@ internal class NativePreferenceNavigator(
     private val preferenceClass: Class<*>,
     private val categoryClass: Class<*>,
     private val onScreen: (Any) -> Unit,
-    private val onLeave: () -> Unit
+    private val onLeave: () -> Unit,
+    internal val details: NativeDetailContent = NativeDetailContent()
 ) {
-    private data class Page(val key: String, var title: CharSequence, val screen: Any,
+    private inner class Page(val key: String, var title: CharSequence, initial: Any? = null,
                             var scroll: Parcelable? = null, var outerY: Int = 0,
-                            var expandState: Int = 1, var outerTop: Int? = null)
+                            var expandState: Int = 1, var outerTop: Int? = null) {
+        var existingScreen: Any? = initial
+            private set
+        val screen: Any get() = existingScreen ?: call(manager, "createPreferenceScreen", context)!!.also {
+            call(it, "setKey", "hyperpods_page_$key")
+            existingScreen = it
+        }
+    }
     private val activity = XposedHelpers.callMethod(fragment, "getActivity") as Activity
     private val manager = XposedHelpers.callMethod(fragment, "getPreferenceManager")
     private val homeTitle = activity.title
@@ -55,6 +63,7 @@ internal class NativePreferenceNavigator(
     private val refreshers = linkedMapOf<String, () -> Unit>()
     private val entries = linkedMapOf<String, MutableList<Any>>()
     private val dynamicPages = linkedMapOf<String, () -> Unit>()
+    private val findCache = HashMap<String, java.lang.ref.WeakReference<Any>>()
     private var backRegistered = false
     private var closed = false
     private var transitioning = false
@@ -78,6 +87,10 @@ internal class NativePreferenceNavigator(
     /** 同一轮发白只记一次。页面关掉之前不再重复打。 */
     private var washLogged = false
     private var washPass = false
+    // Pre-draw is main-thread only and guarded against re-entry. Reuse the buffers
+    // while re-reading the current surfaces and drawables on every pass.
+    private val washNotes = ArrayList<String>(4)
+    private val washProtected = ArrayList<View>(3)
     // 宿主与模块各有自己的 AndroidX，不能把宿主列表强转成模块的 RecyclerView。
     private var washList: ViewGroup? = null
     private var washObserver: ViewTreeObserver? = null
@@ -88,6 +101,8 @@ internal class NativePreferenceNavigator(
     private var cardGroupDiagCount = 0
     private var washNight = false
     private var washNightCheckedAt = Long.MIN_VALUE
+    private val headerCardRestores = arrayListOf<() -> Unit>()
+    private var headerCardsChecked = false
     private val platformBack by lazy { android.window.OnBackInvokedCallback { back() } }
 
     val isHome: Boolean get() = stack.size == 1
@@ -101,7 +116,114 @@ internal class NativePreferenceNavigator(
         val select: () -> Boolean
     )
 
+    internal data class ChoiceRow(
+        val title: String,
+        val summary: (() -> CharSequence?)? = null,
+        val icon: Drawable? = null,
+        val checked: () -> Boolean,
+        val enabled: () -> Boolean = { true },
+        val visible: () -> Boolean = { true },
+        val select: () -> Boolean
+    )
+
+    internal data class ChoiceGroup(
+        val title: String? = null,
+        val footer: (() -> CharSequence?)? = null,
+        val visible: () -> Boolean = { true },
+        val rows: List<ChoiceRow>
+    )
+
     fun registerPage(key: String, create: () -> Unit) { dynamicPages[key] = create }
+
+    /** Native grouped subpage supporting icons, subtitles, checkmarks and optional footers. */
+    fun showChoicePage(key: String, title: String, groups: List<ChoiceGroup>) {
+        if (pages.containsKey(key)) { open(key); return }
+        val screen = call(manager, "createPreferenceScreen", context)!!
+        call(screen, "setKey", "hyperpods_page_$key")
+        pages[key] = Page(key, title, screen)
+        val checkClass = runCatching {
+            XposedHelpers.findClass("miuix.preference.CheckBoxPreference", preferenceClass.classLoader)
+        }.getOrElse { XposedHelpers.findClass("androidx.preference.CheckBoxPreference", preferenceClass.classLoader) }
+        val commentClass = runCatching {
+            XposedHelpers.findClass("miuix.preference.CommentPreference", preferenceClass.classLoader)
+        }.getOrNull()
+        val listenerClass = XposedHelpers.findClass(
+            "androidx.preference.Preference\$OnPreferenceChangeListener", preferenceClass.classLoader
+        )
+        val groupUpdates = arrayListOf<() -> Unit>()
+        groups.forEachIndexed { groupIndex, groupSpec ->
+            val group = HostUiReflection.newWithContext(categoryClass, context)
+            call(group, "setKey", "hyperpods_choice_grp_${key}_$groupIndex")
+            if (!groupSpec.title.isNullOrBlank()) call(group, "setTitle", groupSpec.title)
+            call(screen, "addPreference", group)
+            val rowBindings = groupSpec.rows.mapIndexed { rowIndex, row ->
+                val pref = HostUiReflection.newWithContext(checkClass, context)
+                call(pref, "setKey", "hyperpods_choice_row_${key}_${groupIndex}_$rowIndex")
+                call(pref, "setTitle", row.title)
+                runCatching { call(pref, "setSingleLineTitle", false) }
+                if (row.icon != null) {
+                    runCatching { call(pref, "setIcon", row.icon) }
+                }
+                call(pref, "setPersistent", false)
+                call(pref, "setOnPreferenceChangeListener", Proxy.newProxyInstance(
+                    listenerClass.classLoader, arrayOf(listenerClass)
+                ) { self, method, args ->
+                    HostProxies.objectMethod(self, method, args).let {
+                        if (it !== HostProxies.UNHANDLED) return@newProxyInstance it
+                    }
+                    if (method.name != "onPreferenceChange") null else {
+                        val allowed = runCatching { groupSpec.visible() && row.visible() && row.enabled() }.getOrDefault(false)
+                        if (allowed) {
+                            val ok = runCatching { row.select() }.getOrElse {
+                                Log.w(NAV_TAG, "choice '${row.title}' 切换抛异常（宿主已兜住）", it)
+                                false
+                            }
+                            if (!ok) Log.w(NAV_TAG, "choice '${row.title}' 切换返回 false，勾选按真实状态刷新")
+                        }
+                        refreshCurrent()
+                        false
+                    }
+                })
+                call(group, "addPreference", pref)
+                pref to row
+            }
+            val footerPref = groupSpec.footer?.let {
+                commentClass?.let { cls ->
+                    runCatching {
+                        HostUiReflection.newWithContext(cls, context).also { pref ->
+                            call(pref, "setKey", "hyperpods_choice_footer_${key}_$groupIndex")
+                            runCatching { call(pref, "setSelectable", false) }
+                            call(pref, "setPersistent", false)
+                            call(screen, "addPreference", pref)
+                        }
+                    }.getOrNull()
+                }
+            }
+            groupUpdates += {
+                val groupVisible = runCatching { groupSpec.visible() }.getOrDefault(false)
+                rowBindings.forEach { (pref, row) ->
+                    NativePreferenceAccess.setIfChanged(pref, "Checked", runCatching { row.checked() }.getOrDefault(false))
+                    NativePreferenceAccess.setIfChanged(pref, "Enabled", runCatching { row.enabled() }.getOrDefault(false))
+                    NativePreferenceAccess.setIfChanged(pref, "Visible", groupVisible && runCatching { row.visible() }.getOrDefault(false))
+                    row.summary?.let { summaryProvider ->
+                        val text = runCatching { summaryProvider() }.getOrNull()
+                        runCatching { NativePreferenceAccess.setIfChanged(pref, "Summary", text) }
+                    }
+                }
+                val showGroup = groupVisible && hasVisibleContent(group)
+                NativePreferenceAccess.setIfChanged(group, "Visible", showGroup)
+                if (footerPref != null) {
+                    val footerText = if (showGroup) runCatching { groupSpec.footer?.invoke() }.getOrNull() else null
+                    NativePreferenceAccess.setIfChanged(footerPref, "Title", footerText)
+                    NativePreferenceAccess.setIfChanged(footerPref, "Visible", showGroup && !footerText.isNullOrBlank())
+                }
+            }
+        }
+        refreshers[key] = {
+            groupUpdates.forEach { update -> runCatching { update() } }
+        }
+        open(key)
+    }
 
     fun showOptions(key: String, title: String, enabled: () -> Boolean, options: List<Option>) {
         if (pages.containsKey(key)) { open(key); return }
@@ -149,11 +271,11 @@ internal class NativePreferenceNavigator(
         }
         refreshers[key] = {
             bindings.forEach { (pref, option) ->
-                call(pref, "setChecked", runCatching { option.checked() }.getOrDefault(false))
-                call(pref, "setEnabled", runCatching { enabled() }.getOrDefault(false))
-                call(pref, "setVisible", runCatching { option.visible() }.getOrDefault(false))
+                NativePreferenceAccess.setIfChanged(pref, "Checked", runCatching { option.checked() }.getOrDefault(false))
+                NativePreferenceAccess.setIfChanged(pref, "Enabled", runCatching { enabled() }.getOrDefault(false))
+                NativePreferenceAccess.setIfChanged(pref, "Visible", runCatching { option.visible() }.getOrDefault(false))
             }
-            sections.values.forEach { group -> call(group, "setVisible", hasVisibleContent(group)) }
+            sections.values.forEach { group -> NativePreferenceAccess.setIfChanged(group, "Visible", hasVisibleContent(group)) }
         }
         open(key)
     }
@@ -170,19 +292,27 @@ internal class NativePreferenceNavigator(
     fun refreshCurrent() {
         runCatching {
             runCatching { refreshers[stack.lastOrNull()?.key]?.invoke() }
-            inlineListeningView?.visibility = if (isHome && inlineListeningGroup?.let {
+            val showInline = if (isHome && inlineListeningGroup?.let {
                 runCatching { call(it, "isVisible") as Boolean }.getOrDefault(false) &&
                     hasVisibleContent(it)
             } == true) View.VISIBLE else View.GONE
-            entries.forEach { (key, rows) ->
-                val page = pages[key] ?: return@forEach
-                val visible = runCatching { hasVisibleContent(page.screen) }.getOrDefault(false)
-                rows.forEach { runCatching {
-                    call(it, "setVisible", visible)
-                    call(it, "setTitle", page.title)
-                } }
+            inlineListeningView?.let { if (it.visibility != showInline) it.visibility = showInline }
+            // Skip scanning all 9 detail screens on every push while directory rows are off-screen.
+            if (isHome || restoreWideLayout != null) {
+                entries.forEach { (key, rows) ->
+                    val page = pages[key] ?: return@forEach
+                    val visible = details.hasVisibleRows(key) || runCatching {
+                        page.existingScreen?.let { hasVisibleContent(it) } == true
+                    }.getOrDefault(false)
+                    rows.forEach { runCatching {
+                        NativePreferenceAccess.setIfChanged(it, "Visible", visible)
+                        NativePreferenceAccess.setIfChanged(it, "Title", page.title)
+                    } }
+                }
+                directoryCategories.forEach {
+                    NativePreferenceAccess.setIfChanged(it, "Visible", hasVisibleContent(it))
+                }
             }
-            directoryCategories.forEach { call(it, "setVisible", hasVisibleContent(it)) }
         }.onFailure {
             Log.w(NAV_TAG, "refreshCurrent 失败（已兜住，不影响宿主）：${it.javaClass.simpleName} ${it.message}")
         }
@@ -205,9 +335,19 @@ internal class NativePreferenceNavigator(
         }
     }
 
-    fun find(key: CharSequence?): Any? = NativePreferenceLookup.find(
-        key, listOfNotNull(inlineListeningScreen) + pages.values.map { it.screen }
-    ) { screen, target -> runCatching { call(screen, "findPreference", target) }.getOrNull() }
+    fun find(key: CharSequence?): Any? {
+        if (key.isNullOrEmpty()) return null
+        val name = key.toString()
+        findCache[name]?.get()?.let { cached ->
+            val ok = runCatching { call(cached, "getKey") as? CharSequence == key }.getOrDefault(false)
+            if (ok) return cached
+            findCache.remove(name)
+        }
+        return NativePreferenceLookup.find(
+            key, listOfNotNull(inlineListeningScreen) + pages.values.mapNotNull { it.existingScreen }
+        ) { screen, target -> runCatching { call(screen, "findPreference", target) }.getOrNull() }
+            ?.also { found -> findCache[name] = java.lang.ref.WeakReference(found) }
+    }
 
     /**
      * 装配主页「目录卡」与各二级页。
@@ -237,20 +377,19 @@ internal class NativePreferenceNavigator(
             entry.key to category
         }.toMap()
         pageKeys.forEachIndexed { i, key ->
-            val sections = pageContents.getValue(key).filter { it in groups }
+            val sections = pageContents.getValue(key).filter { it in groups || details.isPending(groupKeyOf(it)) }
             if (sections.isEmpty()) return@forEachIndexed
-            val screen = call(manager, "createPreferenceScreen", context)!!
-            call(screen, "setKey", "hyperpods_page_$key")
             val title = pageTitles[key] ?: titles[sections.first()].orEmpty()
             // 标题栏状态**不再由我们强制收起**：真机实测（layout2c）强制 `expand=0` 会让宿主把
             // 滚动视图排到"收起高度"（≈250px），而内容 inset 是 331px —— 那 81px 的缺口正好把
             // 第一张卡的上沿压在标题栏下（用户：还是不在最上面）。
             // 现在保持展开态（宿主会排到 331 ✓），万一它没排够，由 [applyDetailInsets] 的
             // overlap 补齐（见 NativeLayoutPolicy.detailPadding）。
-            pages[key] = Page(key, title, screen)
-            sections.forEachIndexed { index, section ->
-                val group = groups[section] ?: return@forEachIndexed
-                move(group, screen)
+            val page = Page(key, title)
+            pages[key] = page
+            sections.forEachIndexed section@{ index, section ->
+                val group = groups[section] ?: return@section
+                move(group, page.screen)
                 if (index == 0 && title == titles[section]) {
                     this.titles[group] = call(group, "getTitle") as? CharSequence
                     call(group, "setTitle", null)
@@ -290,6 +429,7 @@ internal class NativePreferenceNavigator(
         updateBackRegistration()
         // 首次进入没有保存的导航状态，不会走 show()；也必须从第一屏开始监听。
         clearListOverlay()
+        optimizeStaticHeaderCards()
         shortPageSpring = hostViewport?.scroll?.let { NativeShortPageSpring.attach(it) { !isHome } }
         Log.i(NAV_TAG, "nav: ${pageKeys.size} 页 ${pageKeys.joinToString(",")}；" +
             "目录副标题 ${navSummary.size} 条")
@@ -324,6 +464,9 @@ internal class NativePreferenceNavigator(
     }
 
     private fun attachInlineListening(group: Any) {
+        // The mode picker normally lives in the host header. No inline rows means
+        // no secondary RecyclerView, extra padding observer or adapter to bind.
+        if (children(group).isEmpty()) return
         val viewport = hostViewport ?: return
         val content = viewport.scroll.getChildAt(0) as? ViewGroup ?: return
         val list = call(fragment, "getListView") as View
@@ -506,6 +649,13 @@ internal class NativePreferenceNavigator(
             return
         }
         val next = pages[key] ?: return
+        // Do not touch the stack until the destination is ready. Restore and sidebar use open too.
+        try {
+            details.populate(key, next.screen)
+        } catch (t: Throwable) {
+            Log.w(NAV_TAG, "Cannot prepare page $key", t)
+            return
+        }
         transition {
             if (key == "home") { stack.clear(); stack.add(home) }
             else {
@@ -666,7 +816,9 @@ internal class NativePreferenceNavigator(
             washAttachWatch = attach
             list.addOnAttachStateChangeListener(attach)
             Log.i(NAV_TAG, "list wash watch: ${list.javaClass.name}")
-            list.postDelayed({ if (!closed && washList === list) dumpCardGroups(list) }, 1000L)
+            if (Log.isLoggable(NAV_TAG, Log.DEBUG)) {
+                list.postDelayed({ if (!closed && washList === list && nightNow()) dumpCardGroups(list) }, 1000L)
+            }
         }
         bindWashDrawWatch()
         checkListWashSafely()
@@ -683,6 +835,11 @@ internal class NativePreferenceNavigator(
     }
 
     private fun bindWashDrawWatch() {
+        // Skip per-frame pre-draw callbacks entirely in light mode where the wash bug cannot occur.
+        if (!nightNow()) {
+            releaseWashDrawWatch()
+            return
+        }
         val observer = washList?.viewTreeObserver ?: return
         val listener = washDrawWatch ?: return
         if (washObserver === observer && observer.isAlive) return
@@ -718,13 +875,13 @@ internal class NativePreferenceNavigator(
         try {
             val list = washList ?: return
             val protectedViews = protectedSurfaces()
-            val notes = ArrayList<String>(4)
+            val notes = washNotes
             var cursor: View? = list
             var depth = 0
             while (cursor != null && depth < 8) {
                 if (isProtectedSurface(cursor, protectedViews)) break
                 stripWashLayers(cursor)?.let { notes.add(it) }
-                if (cursor === list) notes.addAll(restoreRows(list, protectedViews))
+                if (cursor === list) restoreRows(list, protectedViews)
                 val parent = cursor.parent as? View ?: break
                 // 父层已经包住聆听模式卡或头图时停住。当前层还没包住它们，必须先查过。
                 if (isProtectedSurface(parent, protectedViews) || protectsASibling(parent, cursor, protectedViews)) break
@@ -736,6 +893,8 @@ internal class NativePreferenceNavigator(
                 washLogged = true
             }
         } finally {
+            washNotes.clear()
+            washProtected.clear()
             washPass = false
         }
     }
@@ -751,12 +910,63 @@ internal class NativePreferenceNavigator(
     }
 
     internal fun onHostUiAvailable() {
-        if (!closed) watchListWash()
+        if (!closed) {
+            watchListWash()
+            optimizeStaticHeaderCards()
+        }
     }
 
-    /** 每个页面实例最多六次，不读行文本、设备信息或整棵 drawable 树。 */
+    /** The viewport owns a fixed set of header roots. Never rescan it on state pushes. */
+    private fun optimizeStaticHeaderCards() {
+        if (closed || headerCardsChecked) return
+        val viewport = hostViewport ?: return
+        headerCardsChecked = true
+        for ((header, _) in viewport.homeViews) {
+            runCatching { visitHeader(header, 0) }.onFailure {
+                Log.w(NAV_TAG, "Header optimization skipped: ${it.javaClass.simpleName}")
+            }
+        }
+    }
+
+    private fun visitHeader(view: View, depth: Int) {
+        if (depth > 8 || view !is ViewGroup || view is me.hyperpods.bridge.ui.IosSegmented ||
+            view.javaClass.name.endsWith(".RecyclerView")) return
+        if (isClassOrSuper(view.javaClass, "androidx.cardview.widget.CardView")) {
+            // CardView on this host uses View.elevation. Preserve radius, padding, Z animation
+            // and child layers; only touch an idle, opaque card, never the artwork itself.
+            if (view.isPressed || view.isClickable || view.stateListAnimator != null ||
+                view.hasTransientState() || view.animation != null || view.translationZ != 0f ||
+                view.alpha != 1f || view.layerType == View.LAYER_TYPE_SOFTWARE) return
+            val elevation = view.elevation
+            val hardwareLayer = view.layerType == View.LAYER_TYPE_HARDWARE
+            if (elevation > 0f) {
+                view.elevation = 0f
+                headerCardRestores += { if (view.elevation == 0f) view.elevation = elevation }
+            }
+            if (hardwareLayer) {
+                view.setLayerType(View.LAYER_TYPE_NONE, null)
+                headerCardRestores += {
+                    if (view.layerType == View.LAYER_TYPE_NONE) view.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+                }
+            }
+            Log.d(NAV_TAG, "Static header card: elevation=$elevation hardwareLayer=$hardwareLayer")
+            return
+        }
+        for (i in 0 until view.childCount) visitHeader(view.getChildAt(i), depth + 1)
+    }
+
+    private fun isClassOrSuper(type: Class<*>, targetName: String): Boolean {
+        var cur: Class<*>? = type
+        while (cur != null) {
+            if (cur.name == targetName) return true
+            cur = cur.superclass
+        }
+        return false
+    }
+
+    /** 每个页面实例最多两次（仅深色排查蒙灰用），不读行文本、设备信息或整棵 drawable 树。 */
     private fun dumpCardGroups(list: ViewGroup) {
-        if (cardGroupDiagCount >= 6) return
+        if (!nightNow() || cardGroupDiagCount >= 2) return
         cardGroupDiagCount++
         runCatching {
             val count = call(list, "getItemDecorationCount") as? Int ?: return
@@ -773,13 +983,10 @@ internal class NativePreferenceNavigator(
     }
 
     private fun protectedSurfaces(): List<View> {
+        inlineListeningView?.let(washProtected::add)
         val headers = hostViewport?.homeViews
-        val inline = inlineListeningView
-        if (headers.isNullOrEmpty()) return if (inline != null) listOf(inline) else emptyList()
-        val result = ArrayList<View>(headers.size + if (inline != null) 1 else 0)
-        if (inline != null) result.add(inline)
-        for (item in headers) result.add(item.first)
-        return result
+        if (headers != null) for (i in headers.indices) washProtected.add(headers[i].first)
+        return washProtected
     }
 
     private fun isProtectedSurface(view: View, protectedViews: List<View>): Boolean {
@@ -805,8 +1012,8 @@ internal class NativePreferenceNavigator(
         return false
     }
 
-    private fun restoreRows(list: ViewGroup, protectedViews: List<View>): List<String> {
-        val notes = ArrayList<String>(2)
+    private fun restoreRows(list: ViewGroup, protectedViews: List<View>) {
+        val notes = washNotes
         for (index in 0 until list.childCount) {
             val row = list.getChildAt(index)
             if (isProtectedSurface(row, protectedViews)) continue
@@ -818,7 +1025,6 @@ internal class NativePreferenceNavigator(
                 }
             }
         }
-        return notes
     }
 
     private fun stripWashLayers(view: View): String? {
@@ -829,6 +1035,7 @@ internal class NativePreferenceNavigator(
         val backgroundNote = background?.let { removeIfWash(it, "bg") }
         if (backgroundNote != null) view.background = null
         val overlayNote = stripWashOverlay(view)
+        if (foregroundNote == null && backgroundNote == null && overlayNote == null) return null
         return listOfNotNull(foregroundNote, backgroundNote, overlayNote).joinToString(", ").ifEmpty { null }
     }
 
@@ -995,6 +1202,22 @@ internal class NativePreferenceNavigator(
         ) > 0f
     }.getOrDefault(true)
 
+    private fun clearTransientPressedState(root: View, depth: Int = 0) {
+        if (depth > 12) return
+        if (root.isPressed) {
+            root.isPressed = false
+            root.background?.jumpToCurrentState()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) root.foreground?.jumpToCurrentState()
+            root.refreshDrawableState()
+        } else if (root.background != null || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && root.foreground != null)) {
+            root.background?.jumpToCurrentState()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) root.foreground?.jumpToCurrentState()
+        }
+        if (root is ViewGroup) {
+            for (i in 0 until root.childCount) clearTransientPressedState(root.getChildAt(i), depth + 1)
+        }
+    }
+
     private fun animateSwap(forward: Boolean, swap: () -> Unit) {
         // 2026-10-20 slide4：**连标题栏一起滑**。原生换页是整个窗口在动（旧页的标题栏也一起退场），
         // 我们之前只滑内容区，标题是瞬切 —— 抖音/系统那种"整屏推走"的顺滑感就差这一块。
@@ -1014,11 +1237,18 @@ internal class NativePreferenceNavigator(
             return
         }
         val hadSwapPresentation = swapOverlay != null || runningTransition != null
+        // Clear pressed/ripple states before capturing so MIUIX's rectangular highlight never bleeds
+        // past rounded card corners inside the outgoing transition snapshot.
+        runCatching { clearTransientPressedState(if (hadSwapPresentation) parent else sliding) }
         val snapshot = runCatching {
+            // Half-res RGB_565 cuts transition snapshot RAM by 8x and software draw/upload cost by ~4x.
+            val bmpW = (sliding.width * 0.5f).toInt().coerceAtLeast(1)
+            val bmpH = (sliding.height * 0.5f).toInt().coerceAtLeast(1)
             val bmp = android.graphics.Bitmap.createBitmap(
-                sliding.width, sliding.height, android.graphics.Bitmap.Config.ARGB_8888
+                bmpW, bmpH, android.graphics.Bitmap.Config.RGB_565
             )
             val canvas = android.graphics.Canvas(bmp)
+            canvas.scale(bmpW.toFloat() / sliding.width, bmpH.toFloat() / sliding.height)
             // 先把背景画满（内容短时下半截不会透明），再按滚动量平移。
             // `View.draw()` 不会替我们应用 scrollY（滚动偏移是父容器画子 view 时加的），
             // 所以只滑内容区的兜底路径必须自己 translate。
@@ -1141,11 +1371,12 @@ internal class NativePreferenceNavigator(
      *
      * 像素：卡片 `#242424` → `#5e5e5e`、黑底 → `#434343`，约 26% 的白只盖列表。
      * 进页面时清一次前景挡不住，蒙层是之后才加上的。真正的检查在 [watchListWash]。
-     * 这里仍把内容区打进日志，方便对上是哪一层。
+     * 只有主动开启调试日志时才读取内容树和卡片分组，日常首滑不排队做诊断。
      */
     private fun clearListOverlay() {
         watchListWash()
-        washList?.postDelayed({ if (!closed) washList?.let { dumpCardGroups(it) } }, 1200L)
+        if (!Log.isLoggable(NAV_TAG, Log.DEBUG)) return
+        washList?.postDelayed({ if (!closed && nightNow()) washList?.let { dumpCardGroups(it) } }, 1200L)
         if (isHome && overlayDiagCount < 4) {
             overlayDiagCount++
             dumpContentViews()
@@ -1403,6 +1634,7 @@ internal class NativePreferenceNavigator(
 
     fun onHostGeometryChanged() {
         if (closed) return
+        bindWashDrawWatch()
         applyDetailInsets()
         updateSidebarInsets()
         requestWidthUpdate?.invoke()
@@ -1700,6 +1932,8 @@ internal class NativePreferenceNavigator(
         // flicker3：换位期间可能把列表 alpha 置 0，收尾必须还原，绝不能让它一直是透明的
         runCatching { (call(fragment, "getListView") as? View)?.alpha = 1f }
         releaseWashWatch()
+        headerCardRestores.asReversed().forEach { runCatching { it() } }
+        headerCardRestores.clear()
         // Cancel without invoking an old end action against a subsequently reopened root.
         cancelSwapWork()
         runCatching { hostViewport?.scroll?.let { it.translationX = 0f; it.alpha = 1f } }
@@ -1710,6 +1944,7 @@ internal class NativePreferenceNavigator(
         inlineListeningView = null
         inlineListeningGroup = null
         inlineListeningScreen = null
+        findCache.clear()
         hostViewport?.homeViews?.forEach { (view, original) -> view.visibility = original }
         // 先把宿主行放回各自原来的 parent（此时我们的分区卡还挂在页面上，摘起来才准），
         // 再把分区卡搬回原处 —— 顺序反了会在宿主分区里留下一行"孤儿"。

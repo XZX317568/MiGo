@@ -382,7 +382,7 @@ class ConnectionRecoveryActivityTest {
     @Test fun modernAndroidDoesNotRequireTheLegacyLocationPermission() {
         shadowOf(RuntimeEnvironment.getApplication()).denyPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
         val activity = launch().get()
-        assertRecovery(activity, ConnectionRecovery.State.DISCONNECTED)
+        assertRecovery(activity, ConnectionRecovery.State.SERVICE)
         reconnect(activity)
         assertEquals(1, activity.controlFixture.connectRequests)
         assertRecovery(activity, ConnectionRecovery.State.CONNECTING)
@@ -397,7 +397,7 @@ class ConnectionRecoveryActivityTest {
 
         assertEquals(0, activity.controlFixture.connectRequests)
         assertFalse(recovery(activity).pending)
-        assertRecovery(activity, ConnectionRecovery.State.DISCONNECTED)
+        assertRecovery(activity, ConnectionRecovery.State.SERVICE)
     }
 
     @Test fun recreationWhileWaitingForTheBinderKeepsTheExplicitRequest() {
@@ -495,7 +495,7 @@ class ConnectionRecoveryActivityTest {
 
         assertFalse(recovery(next).pending)
         assertEquals(0, next.controlFixture.connectRequests)
-        assertRecovery(next, ConnectionRecovery.State.DISCONNECTED)
+        assertRecovery(next, ConnectionRecovery.State.SERVICE)
     }
 
     @Test fun aLateBinderCannotDispatchAnExpiredRequestBeforeTheTimeoutRunnableRuns() {

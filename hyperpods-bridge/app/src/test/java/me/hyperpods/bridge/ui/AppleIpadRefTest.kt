@@ -97,9 +97,13 @@ class AppleIpadRefTest {
         val all = mutableListOf<Element>()
         collect(doc.documentElement, all)
         // 根标签对不上 = 解析到的不是我们要的那个布局（页面下界另见 rowLowerBounds）
+        val isScrollRoot = doc.documentElement.tagName.endsWith("NestedScrollView")
+        val isHomeFloatingRoot = fileName == "page_home.xml" &&
+            doc.documentElement.tagName == "FrameLayout" &&
+            all.any { it.tagName.endsWith("NestedScrollView") && it.getAttribute("android:id") == "@+id/pageScroll" }
         assertTrue(
             "$fileName 的根标签是 ${doc.documentElement.tagName}，不像一个页面布局 —— 解析多半走错了文件",
-            doc.documentElement.tagName.endsWith("NestedScrollView")
+            isScrollRoot || isHomeFloatingRoot
         )
         assertTrue("$fileName 一个子元素都没解析到 —— DOM 解析失效", all.size >= 3)
 

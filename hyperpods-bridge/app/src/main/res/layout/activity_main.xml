@@ -9,17 +9,28 @@
     · 标题居中（17pt semibold）；
     · 页面滚动后底部浮出一条 0.33pt 分隔线（Apple 的导航栏在内容滚动时才会出现这条线）。
 -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/appRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
     android:background="@color/hp_grouped_bg">
+
+    <FrameLayout
+        android:id="@+id/pageContainer"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <me.hyperpods.bridge.ui.NavBarGlassView
+        android:id="@+id/navGlassBackdrop"
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/hp_nav_height"
+        android:layout_gravity="top" />
 
     <FrameLayout
         android:id="@+id/navBar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_gravity="top"
         android:minHeight="@dimen/hp_nav_height">
 
         <FrameLayout
@@ -75,10 +86,4 @@
             android:alpha="0"
             android:background="@color/hp_separator" />
     </FrameLayout>
-
-    <FrameLayout
-        android:id="@+id/pageContainer"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1" />
-</LinearLayout>
+</FrameLayout>

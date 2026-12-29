@@ -1,13 +1,9 @@
 package me.hyperpods.bridge.ui
 
-import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.ColorStateList
-import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.Paint
-import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
@@ -69,8 +65,7 @@ internal class UpdateSheet : BottomSheetDialogFragment() {
             private val observer = Observer<UpdateState> {
                 val target = rowRef.get() ?: return@Observer
                 target.setSubtitleText(when (it.phase) {
-                    UpdatePhase.READY -> R.string.update_row_ready
-                    UpdatePhase.DOWNLOADING -> R.string.update_row_download
+                    UpdatePhase.CHECKING -> R.string.update_checking
                     UpdatePhase.FAILED -> R.string.update_row_failed
                     else -> R.string.about_version_status
                 })
@@ -101,17 +96,14 @@ internal class UpdateSheet : BottomSheetDialogFragment() {
 
         fun bindStatus(activity: FragmentActivity, row: IosRow) {
             statusBindings.remove(row)?.get()?.detach(row)
-            val binding = StatusBinding(row, activity, UpdateSession.get(activity).state)
+            val binding = StatusBinding(row, activity, UpdateSession.get().state)
             statusBindings[row] = WeakReference(binding)
             binding.attach(row)
         }
     }
 
-    private val session get() = UpdateSession.get(requireContext())
+    private val session get() = UpdateSession.get()
     private var expanded = false
-    private var installerFailed = false
-    private var installShown = false
-    private var foregroundVisit = 0
     private var lastPhase: UpdatePhase? = null
     private var card: UpdateCard? = null
 
@@ -139,27 +131,7 @@ internal class UpdateSheet : BottomSheetDialogFragment() {
         }
         content.action.setOnClickListener { v ->
             v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-            installerFailed = false
-            when (session.current.phase) {
-                UpdatePhase.DOWNLOADING -> session.cancel()
-                UpdatePhase.AVAILABLE, UpdatePhase.CANCELLED -> session.download()
-                UpdatePhase.READY -> {
-                    val installTapped = installShown
-                    val visit = foregroundVisit
-                    session.prepareInstall { apk ->
-                        if (visit == foregroundVisit && isResumed && card === content && dialog?.isShowing == true) {
-                            try {
-                                UpdatePackage.request(requireActivity(), apk, installTapped)
-                            } catch (_: Exception) {
-                                installerFailed = true
-                                render(session.current)
-                            }
-                        }
-                    }
-                }
-                UpdatePhase.CHECKING, UpdatePhase.VERIFYING -> Unit
-                else -> if (session.current.retryDownload) session.download() else session.check()
-            }
+            session.check()
         }
         return content
     }
@@ -175,12 +147,6 @@ internal class UpdateSheet : BottomSheetDialogFragment() {
         configureFloatingSheet(sheet, content)
     }
 
-    override fun onResume() {
-        super.onResume()
-        foregroundVisit++
-        render(session.current)
-    }
-
     private fun animateIfLive(view: ViewGroup) {
         if (!view.isAttachedToWindow || !isResumed) return
         TransitionManager.beginDelayedTransition(view, AutoTransition().apply {
@@ -190,14 +156,11 @@ internal class UpdateSheet : BottomSheetDialogFragment() {
     }
 
     private fun render(state: UpdateState) {
-        val authorized = state.phase == UpdatePhase.READY &&
-            runCatching { UpdatePackage.authorized(requireActivity()) }.getOrDefault(false)
-        installShown = authorized
         val content = card ?: return
         val phaseChanged = lastPhase != null && lastPhase != state.phase
         if (phaseChanged) animateIfLive(content)
         lastPhase = state.phase
-        content.render(state, authorized, installerFailed)
+        content.render(state)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -209,65 +172,6 @@ internal class UpdateSheet : BottomSheetDialogFragment() {
         card = null
         lastPhase = null
         super.onDestroyView()
-    }
-}
-
-/** Rounded pill progress track matching the app's iOS-style controls. */
-private class PillProgressBar(context: Context) : View(context) {
-    private val density = resources.displayMetrics.density
-    private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.hp_segment_bg)
-    }
-    private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.hp_tint)
-    }
-    private val rect = RectF()
-    private val fillRect = RectF()
-    private var displayed = 0f
-    private var animator: ValueAnimator? = null
-
-    fun setProgressValue(target: Int, animate: Boolean) {
-        val clamped = target.coerceIn(0, 100).toFloat()
-        animator?.cancel()
-        if (!animate || !isAttachedToWindow) {
-            displayed = clamped
-            invalidate()
-            return
-        }
-        animator = ValueAnimator.ofFloat(displayed, clamped).apply {
-            duration = 160L
-            interpolator = DecelerateInterpolator()
-            addUpdateListener {
-                displayed = it.animatedValue as Float
-                invalidate()
-            }
-            start()
-        }
-    }
-
-    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val minH = (6 * density + .5f).toInt()
-        setMeasuredDimension(
-            resolveSize(suggestedMinimumWidth, widthMeasureSpec),
-            resolveSize(minH, heightMeasureSpec),
-        )
-    }
-
-    override fun onDraw(canvas: Canvas) {
-        val h = height.toFloat()
-        val r = h / 2f
-        rect.set(0f, 0f, width.toFloat(), h)
-        canvas.drawRoundRect(rect, r, r, trackPaint)
-        if (displayed > 0f) {
-            val fillW = (width * (displayed / 100f)).coerceAtLeast(h).coerceAtMost(width.toFloat())
-            fillRect.set(0f, 0f, fillW, h)
-            canvas.drawRoundRect(fillRect, r, r, fillPaint)
-        }
-    }
-
-    override fun onDetachedFromWindow() {
-        animator?.cancel()
-        super.onDetachedFromWindow()
     }
 }
 
@@ -491,18 +395,6 @@ internal class UpdateCard(activity: FragmentActivity) : LinearLayout(activity) {
         addView(status, LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
     }
 
-    private val progress = PillProgressBar(context)
-
-    private val progressMeta = LinearLayout(context).apply {
-        orientation = HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
-    }
-    private val progressBytes = TextView(context, null, 0, R.style.HpText_Caption).apply {
-        setTextColor(color(R.color.hp_label2))
-        gravity = Gravity.CENTER
-        fontFeatureSettings = "tnum"
-    }
-
     private val detail = label(R.style.HpText_Subheadline).apply {
         setLineSpacing(0f, 1.25f)
     }
@@ -649,9 +541,6 @@ internal class UpdateCard(activity: FragmentActivity) : LinearLayout(activity) {
         addBody(version, 0, WRAP_CONTENT)
         addBody(fullCard, 4)
         addBody(statusRow, 8)
-        addBody(progress, 12)
-        progressMeta.addView(progressBytes, LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-        addBody(progressMeta, 6)
         addBody(detail, 6)
         addBody(notesCard, 14)
 
@@ -688,12 +577,10 @@ internal class UpdateCard(activity: FragmentActivity) : LinearLayout(activity) {
         refreshScrollDividers()
     }
 
-    fun render(state: UpdateState, authorized: Boolean = false, installerFailed: Boolean = false) {
+    fun render(state: UpdateState) {
         val phase = state.phase
         val release = state.release
-        val showTargetHero = release != null && phase in setOf(
-            UpdatePhase.AVAILABLE, UpdatePhase.DOWNLOADING, UpdatePhase.VERIFYING, UpdatePhase.READY,
-        )
+        val showTargetHero = release != null && phase == UpdatePhase.AVAILABLE
         versionHero.text = if (showTargetHero) release!!.version else installedShort
         versionLabel.text = if (showTargetHero) {
             text(R.string.update_version_transition, installedShort, release!!.version)
@@ -703,13 +590,8 @@ internal class UpdateCard(activity: FragmentActivity) : LinearLayout(activity) {
 
         // Badge icon communicates state at a glance.
         val badgeSpec: Pair<Int, Int>? = when (phase) {
-            UpdatePhase.CURRENT, UpdatePhase.READY -> R.color.hp_green to R.drawable.hp_update_badge_check
-            UpdatePhase.AVAILABLE -> R.color.hp_tint to R.drawable.hp_update_badge_download
-            UpdatePhase.FAILED -> when {
-                state.retryDownload -> R.color.hp_orange to R.drawable.hp_update_badge_warn
-                isSecurityRefusal(state.issue) -> R.color.hp_red to R.drawable.hp_update_badge_warn
-                else -> R.color.hp_orange to R.drawable.hp_update_badge_warn
-            }
+            UpdatePhase.CURRENT -> R.color.hp_green to R.drawable.hp_update_badge_check
+            UpdatePhase.FAILED -> R.color.hp_orange to R.drawable.hp_update_badge_warn
             else -> null
         }
         badge.isVisible = badgeSpec != null
@@ -723,73 +605,25 @@ internal class UpdateCard(activity: FragmentActivity) : LinearLayout(activity) {
             UpdatePhase.CHECKING -> Triple(text(R.string.update_checking), R.string.update_checking_hint, 0)
             UpdatePhase.EMPTY -> Triple(text(R.string.update_empty), R.string.update_empty_detail, R.string.update_again)
             UpdatePhase.CURRENT -> Triple(text(R.string.update_current_title), R.string.update_current_hint, R.string.update_again)
-            UpdatePhase.AVAILABLE -> Triple(text(R.string.update_available, release?.version), 0, R.string.update_now)
-            UpdatePhase.DOWNLOADING -> Triple(text(R.string.update_downloading, state.percent), R.string.update_background, R.string.update_cancel)
-            UpdatePhase.VERIFYING -> Triple(text(R.string.update_verifying), R.string.update_verifying_hint, 0)
-            UpdatePhase.READY -> Triple(text(R.string.update_ready, release?.version), when {
-                installerFailed -> R.string.update_installer
-                authorized -> R.string.update_verified
-                else -> R.string.update_grant_info
-            }, if (authorized) R.string.update_install else R.string.update_grant)
-            UpdatePhase.CANCELLED -> Triple(text(R.string.update_stopped), R.string.update_stopped_hint, R.string.update_resume)
-            UpdatePhase.FAILED -> {
-                val issue = requireNotNull(state.issue)
-                val title = when {
-                    isSecurityRefusal(issue) -> R.string.update_refused
-                    issue in setOf(UpdateIssue.NETWORK, UpdateIssue.LIMITED, UpdateIssue.METADATA) && release == null ->
-                        R.string.update_error
-                    else -> R.string.update_failed
-                }
-                when {
-                    state.retryDownload -> Triple(text(R.string.update_paused), R.string.update_interrupted, R.string.update_resume)
-                    issue == UpdateIssue.EXPIRED -> Triple(text(R.string.update_expired), R.string.update_expired_detail, R.string.update_again)
-                    else -> Triple(text(title), issue.message(), R.string.update_retry)
-                }
-            }
+            UpdatePhase.AVAILABLE -> Triple(text(R.string.update_available, release?.version),
+                R.string.update_download_deferred, R.string.update_again)
+            UpdatePhase.FAILED -> Triple(text(R.string.update_error), requireNotNull(state.issue).message(), R.string.update_retry)
         }
 
-        val busy = phase == UpdatePhase.CHECKING || phase == UpdatePhase.VERIFYING
-        spinner.isVisible = busy
+        spinner.isVisible = phase == UpdatePhase.CHECKING
         statusRow.isVisible = heading.isNotEmpty()
         status.text = heading
-        status.setTextColor(color(if (phase == UpdatePhase.FAILED && isSecurityRefusal(state.issue)) {
-            R.color.hp_red
-        } else {
-            R.color.hp_label
-        }))
-
-        val downloading = phase == UpdatePhase.DOWNLOADING
-        progress.isVisible = downloading
-        if (downloading) progress.setProgressValue(state.percent, animate = isAttachedToWindow)
-        val hasSize = release != null && release.bytes > 0L
-        progressMeta.isVisible = downloading && (hasSize || state.downloadedBytes > 0L)
-        if (progressMeta.isVisible) {
-            progressBytes.text = when {
-                hasSize && state.downloadedBytes > 0L ->
-                    text(R.string.update_bytes_progress, formatSize(state.downloadedBytes), formatSize(release!!.bytes))
-                hasSize -> formatSize(release!!.bytes)
-                else -> formatSize(state.downloadedBytes)
-            }
-        }
-
-        detail.isVisible = message != 0
-        if (message != 0) detail.setText(message)
+        detail.setText(message)
 
         action.isVisible = cta != 0
         if (cta != 0) {
             action.setText(cta)
-            // Secondary subtle styling for Cancel avoids framing a stop action as a primary confirm.
-            if (downloading) {
-                action.setTextColor(color(R.color.hp_label))
-                action.background = ripple(R.color.hp_segment_bg, dpf(26f))
-            } else {
-                action.setTextColor(color(R.color.hp_card_bg))
-                action.background = ripple(R.color.hp_text_tint, dpf(26f))
-            }
+            action.setTextColor(color(R.color.hp_card_bg))
+            action.background = ripple(R.color.hp_text_tint, dpf(26f))
         }
 
         notesCard.isVisible = release != null && phase in setOf(
-            UpdatePhase.AVAILABLE, UpdatePhase.CURRENT, UpdatePhase.READY, UpdatePhase.FAILED,
+            UpdatePhase.AVAILABLE, UpdatePhase.CURRENT, UpdatePhase.FAILED,
         )
         if (notesCard.isVisible && release != null) {
             notesTitle.text = text(R.string.update_release, release.tag)
@@ -802,11 +636,6 @@ internal class UpdateCard(activity: FragmentActivity) : LinearLayout(activity) {
         // Check scroll dividers immediately for static captures and again after layout settles.
         refreshScrollDividers()
     }
-
-    private fun isSecurityRefusal(issue: UpdateIssue?) = issue in setOf(
-        UpdateIssue.INVALID, UpdateIssue.PACKAGE, UpdateIssue.SIGNATURE,
-        UpdateIssue.WRONG_CHANNEL, UpdateIssue.VERSION,
-    )
 
     private fun formatSize(bytes: Long): String {
         val mb = bytes / (1024.0 * 1024.0)
@@ -871,13 +700,6 @@ internal class UpdateCard(activity: FragmentActivity) : LinearLayout(activity) {
         UpdateIssue.WRONG_CHANNEL -> R.string.update_channel
         UpdateIssue.SOURCE -> R.string.update_source
         UpdateIssue.SIZE -> R.string.update_size
-        UpdateIssue.INTERRUPTED -> R.string.update_interrupted
-        UpdateIssue.EXPIRED -> R.string.update_expired_detail
-        UpdateIssue.INVALID -> R.string.update_invalid
-        UpdateIssue.PACKAGE -> R.string.update_package
-        UpdateIssue.SIGNATURE -> R.string.update_signature
-        UpdateIssue.VERSION -> R.string.update_version
-        UpdateIssue.INSTALLER -> R.string.update_installer
-        UpdateIssue.STORAGE -> R.string.update_storage
+        else -> R.string.update_metadata
     }
 }

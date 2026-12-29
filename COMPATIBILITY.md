@@ -1,6 +1,6 @@
-# 兼容性 · 2026-12-23
+# 兼容性 · 2026-12-30（v0.3.0-preview）
 
-**实测组合仅限 Redmi Turbo 4 Pro + HyperOS 4 + AirPods Pro 2（A3049）。** 同代其他编号、其他手机和系统版本均待社区实测。即使在此组合上，充电盒播放声音等实验功能也可能受固件影响。
+**实测组合仅限 Redmi Turbo 4 Pro + HyperOS 4 + AirPods Pro 2（A3049）（小米 Root + LSPosed）。** 免 Root 基础档、非小米 Root 档、同代其他编号、其他手机和系统版本均待社区实测。即使在此组合上，充电盒播放声音等实验功能也可能受固件影响。
 
 下表来自 `hyperpods-bridge/app/src/main/java/me/hyperpods/bridge/protocol/AirPodsModel.kt`。按苹果官方规格预适配 10 款、29 个型号，不含 Max/Beats。型号识别、显示控制项、耳机实际响应是三件事。
 

@@ -67,7 +67,7 @@ internal object ModeStatusBanner {
                     banner.alpha = 0f
                     banner.scaleX = 0.96f
                     banner.scaleY = 0.96f
-                    banner.translationY = -dp(banner, 24).toFloat()
+                    banner.translationY = dp(banner, 24).toFloat()
                     banner.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f)
                         .setDuration(FADE_IN_MS).setInterpolator(APPLE_SPRING).start()
                 } else {
@@ -180,8 +180,8 @@ internal object ModeStatusBanner {
         banner.maxWidth = metrics.widthPixels - dp(banner, 48)
         val params = FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-            Gravity.TOP or Gravity.CENTER_HORIZONTAL)
-        params.topMargin = statusBarInset(root) + dp(banner, 10)
+            Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
+        params.bottomMargin = navigationBarInset(root) + dp(banner, 24)
         params.leftMargin = dp(banner, 24)
         params.rightMargin = dp(banner, 24)
         banner.layoutParams = params
@@ -202,7 +202,7 @@ internal object ModeStatusBanner {
             banner.animate().withEndAction(null).cancel()
             if (ValueAnimator.areAnimatorsEnabled()) {
                 banner.animate().alpha(0f).scaleX(0.96f).scaleY(0.96f)
-                    .translationY(-dp(banner, 16).toFloat())
+                    .translationY(dp(banner, 16).toFloat())
                     .setDuration(FADE_OUT_MS)
                     .setInterpolator(APPLE_SPRING)
                     .withEndAction {
@@ -217,15 +217,15 @@ internal object ModeStatusBanner {
         }
     }
 
-    private fun statusBarInset(root: View): Int {
+    private fun navigationBarInset(root: View): Int {
         if (Build.VERSION.SDK_INT >= 30) {
             val insets = root.rootWindowInsets
             if (insets != null) {
-                val top = insets.getInsets(WindowInsets.Type.statusBars()).top
-                if (top > 0) return top
+                val bottom = insets.getInsets(WindowInsets.Type.navigationBars()).bottom
+                if (bottom > 0) return bottom
             }
         }
-        return dp(root, 28)
+        return dp(root, 24)
     }
 
     private fun dp(view: View, value: Int): Int =

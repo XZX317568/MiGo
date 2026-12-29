@@ -126,11 +126,7 @@ private fun choiceIndex(setting: SharedSettingUi?, size: Int): Int =
  */
 private fun choiceTitle(ctx: Context, title: String, setting: SharedSettingUi?): String {
     if (setting == null || setting.phase == SharedSettingUi.Phase.UNKNOWN) return title
-    val source = setting.statusKey?.takeUnless {
-        it == "setting_value_local" || it == "setting_value_recalled" ||
-            it == "setting_value_written" || it == "setting_value_sent" ||
-            it == "setting_value_failed"
-    } ?: return title
+    val source = setting.statusKey?.takeIf { it == "setting_value_failed" || it == "device_info_unread" } ?: return title
     return "$title · ${ModuleStrings.resolve(ctx, source)}"
 }
 }

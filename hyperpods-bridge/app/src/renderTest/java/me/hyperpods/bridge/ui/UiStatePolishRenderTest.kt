@@ -264,7 +264,7 @@ class UiStatePolishRenderTest {
         assertTrue(activity.findViewById<IosOptionRow>(R.id.eqOptCustom).isSelected)
     }
 
-    @Test fun unreadEqDraftIsUncheckedAndExplicitResetIsSubmitted() {
+    @Test fun unreadEqDraftIsUncheckedAndCannotSubmitEvenOnReset() {
         val device = PolishControl().apply {
             failEqReads = true
             settingOverrides = listOf("eq_enabled", "eq_low", "eq_mid", "eq_high")
@@ -278,7 +278,10 @@ class UiStatePolishRenderTest {
         descendants(livePage(activity)).filterIsInstance<IosRow>()
             .single { it.rowFeatureName() == "eq_reset" }.performClick()
         settle()
-        assertEquals(me.hyperpods.bridge.backend.SharedEqValue.RECOMMENDED, device.eqEdits.single().target)
+        assertFalse(activity.findViewById<IosOptionRow>(R.id.eqOptRecommended).isEnabled)
+        assertFalse(activity.findViewById<IosOptionRow>(R.id.eqOptCustom).isEnabled)
+        assertTrue(device.eqEdits.isEmpty())
+        assertTrue(device.eqBandWrites.isEmpty())
     }
 
     @Test fun disconnectedEqualizerOptionsCannotPretendToBeUsable() {
@@ -314,7 +317,7 @@ class UiStatePolishRenderTest {
         assertEquals(me.hyperpods.bridge.backend.SharedEqValue.RECOMMENDED, edit.target)
         assertEquals(device.address, edit.address); assertEquals(device.physicalSession, edit.sessionId)
         assertTrue("Atomic reset must not call either partial setter", device.eqBandWrites.isEmpty())
-        assertEquals(me.hyperpods.bridge.backend.SharedEqValue.RECOMMENDED, HpControlBus.eqSnapshot()?.value)
+        assertNull("sent bands are not a new edit baseline", HpControlBus.eqSnapshot())
         assertFalse(activity.findViewById<IosEqGraph>(R.id.eqGraph).graphEnabled)
         assertFalse(activity.findViewById<IosOptionRow>(R.id.eqOptRecommended).isSelected)
         device.acceptEqReadback(); device.publishState(); settle()
@@ -974,6 +977,7 @@ class UiStatePolishRenderTest {
         activity.openPage("onboarding"); settle()
         val onboardingPage = livePage(activity).findViewById<OnboardingView>(R.id.onboardingView)
         onboardingPage.showStep(OnboardingProgress.CONNECT, false); settle(); layout(activity, 400, 800)
+        onboardingPage.findViewWithTag<Button>("onboarding-advanced").performClick(); settle()
         onboardingPage.findViewWithTag<Button>("onboarding-choice-root").performClick(); settle()
         val probeLabel = activity.getString(R.string.tier_probe_root_action)
         val checkingLabel = activity.getString(R.string.tier_probe_root_checking)

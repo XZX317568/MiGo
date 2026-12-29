@@ -9,10 +9,6 @@
       模块已经启用过时，LSPosed 不会因为 scope.list 多了一行就自动勾上，要在作用域里手动勾手机管家。
     -->
     <string-array name="xposed_scope">
-        <item>com.miui.voiceassist</item>
-        <item>com.tencent.mm</item>
-        <item>com.tencent.mobileqq</item>
-        <item>com.android.mms</item>
         <item>com.android.settings</item>
         <item>com.android.bluetooth</item>
         <item>com.xiaomi.bluetooth</item>

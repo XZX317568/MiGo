@@ -10,10 +10,10 @@ class NativeUiValuesTest {
             booleanValues = mapOf("conversation" to true, "auto_connect" to true, "multi_device" to false),
             intValues = mapOf("mic_mode" to 0), toggles = mapOf("lid_popup_enabled" to true)))
 
-    @Test fun cachedSharedGettersAreIgnoredButLocalPreferencesRemainReadable() {
+    @Test fun unreportedSharedSettersUseDefaultsWhileLocalPreferencesRemainReadable() {
         val state = values()
-        assertEquals(-1, state.micMode)
-        assertTrue(runCatching { state.isConversationalAwarenessEnabled }.isFailure)
+        assertEquals(0, state.micMode)
+        assertFalse(state.isConversationalAwarenessEnabled)
         assertTrue(state.isAutomaticConnectionEnabled)
         assertFalse(state.isMultiDeviceEnabled)
         assertTrue(state.getToggle("lid_popup_enabled"))

@@ -254,8 +254,13 @@ class ReturnRefreshReplayTest {
         activity.device.publishConnected(true)
         main.idleFor(100, TimeUnit.MILLISECONDS)
         assertEquals(View.GONE, compat.visibility)
-        assertTrue(guide.status("BLUETOOTH_PERMISSION").startsWith(activity.getString(R.string.setup_st_2)))
-        assertTrue(guide.status("BLUETOOTH_PERMISSION").contains(activity.getString(R.string.setup_choice_perm_required)))
+        val expectedBtDesc = activity.getString(
+            if (android.os.Build.VERSION.SDK_INT >= 31) R.string.setup_choice_bt_desc
+            else R.string.setup_choice_bt_desc_legacy
+        )
+        assertEquals(expectedBtDesc, guide.status("BLUETOOTH_PERMISSION"))
+        assertEquals(activity.getString(R.string.setup_choice_perm_required),
+            guide.findViewWithTag<TextView>("setup-check-badge-BLUETOOTH_PERMISSION").text.toString())
         assertTrue(guide.status("BLUETOOTH_POWER").contains(activity.getString(R.string.setup_hint_perm)))
         assertEquals(before, prefs.all)
         assertEquals(DiagnosticReport(), model.report)

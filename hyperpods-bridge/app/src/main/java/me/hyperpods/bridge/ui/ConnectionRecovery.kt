@@ -2,7 +2,7 @@ package me.hyperpods.bridge.ui
 
 /** One explicit connection request, including time spent waiting for the service binder. */
 internal class ConnectionRecovery {
-    enum class State { HIDDEN, PERMISSION, SERVICE, DISCONNECTED, STANDBY, CONNECTING, RETRY, UNSUPPORTED }
+    enum class State { HIDDEN, PERMISSION, SERVICE, DISCONNECTED, STANDBY, CONNECTING, RETRY, UNSUPPORTED, UNKNOWN }
 
     @Volatile private var startedAt: Long? = null
     private var undispatched = false
@@ -64,7 +64,11 @@ internal class ConnectionRecovery {
         if (pending) return State.CONNECTING
         if (expired) return State.RETRY
         if (!serviceAvailable) return State.SERVICE
-        return if (linkState == 1) State.STANDBY else State.DISCONNECTED
+        return when (linkState) {
+            1 -> State.STANDBY
+            2 -> State.DISCONNECTED
+            else -> State.UNKNOWN
+        }
     }
 
     companion object {

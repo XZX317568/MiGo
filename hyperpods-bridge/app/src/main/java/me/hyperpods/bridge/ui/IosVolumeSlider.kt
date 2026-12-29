@@ -31,7 +31,18 @@ class IosVolumeSlider @JvmOverloads constructor(
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val bounds = RectF()
     private val clip = Path()
-    private val speaker = ContextCompat.getDrawable(context, R.drawable.hp_ios_ic_volume)?.mutate()
+    private val speakerTrackIcons = arrayOf(
+        ContextCompat.getDrawable(context, R.drawable.hp_ios_ic_volume_mute)?.mutate(),
+        ContextCompat.getDrawable(context, R.drawable.hp_ios_ic_volume_low)?.mutate(),
+        ContextCompat.getDrawable(context, R.drawable.hp_ios_ic_volume_mid)?.mutate(),
+        ContextCompat.getDrawable(context, R.drawable.hp_ios_ic_volume_high)?.mutate()
+    )
+    private val speakerFillIcons = arrayOf(
+        ContextCompat.getDrawable(context, R.drawable.hp_ios_ic_volume_mute)?.mutate(),
+        ContextCompat.getDrawable(context, R.drawable.hp_ios_ic_volume_low)?.mutate(),
+        ContextCompat.getDrawable(context, R.drawable.hp_ios_ic_volume_mid)?.mutate(),
+        ContextCompat.getDrawable(context, R.drawable.hp_ios_ic_volume_high)?.mutate()
+    )
     private val trackColor = ContextCompat.getColor(context, R.color.hp_volume_track)
     private val fillColor = ContextCompat.getColor(context, R.color.hp_volume_fill)
 
@@ -43,29 +54,58 @@ class IosVolumeSlider @JvmOverloads constructor(
         thumbOffset = 0
         minimumHeight = resources.getDimensionPixelSize(R.dimen.hp_volume_row_min_height)
         contentDescription = context.getString(R.string.row_volume)
-        speaker?.setTint(ContextCompat.getColor(context, R.color.hp_volume_glyph))
+        val onTrack = ContextCompat.getColor(context, R.color.hp_volume_glyph_on_track)
+        val onFill = ContextCompat.getColor(context, R.color.hp_volume_glyph_on_fill)
+        speakerTrackIcons.forEach { it?.setTint(onTrack) }
+        speakerFillIcons.forEach { it?.setTint(onFill) }
         isFocusable = true
     }
 
     override fun onDraw(canvas: Canvas) {
         bounds.set(0f, 0f, width.toFloat(), height.toFloat())
         val radius = height / 2f
+        val size = resources.getDimensionPixelSize(R.dimen.hp_volume_row_icon)
+        val inset = resources.getDimensionPixelSize(R.dimen.hp_row_h_padding)
+        val left = if (layoutDirection == LAYOUT_DIRECTION_RTL) width - inset - size else inset
+        val top = (height - size) / 2
+        val level = volumeIconLevel(progress, max)
+        val trackIcon = speakerTrackIcons[level]
+        val fillIcon = speakerFillIcons[level]
+        val filled = width * progress.toFloat() / max.coerceAtLeast(1)
+
+        // 轨道 + 未填充区图标（静音时在深色轨道上依然清晰可辨）
         paint.color = trackColor
         canvas.drawRoundRect(bounds, radius, radius, paint)
+        trackIcon?.setBounds(left, top, left + size, top + size)
+        trackIcon?.draw(canvas)
+
+        // 填充区 + 同位裁剪高对比度图标（滑动经过图标时无缝变色）
         clip.reset()
         clip.addRoundRect(bounds, radius, radius, Path.Direction.CW)
         canvas.save()
         canvas.clipPath(clip)
-        paint.color = fillColor
-        val filled = width * progress.toFloat() / max.coerceAtLeast(1)
         if (layoutDirection == LAYOUT_DIRECTION_RTL) {
-            canvas.drawRect(width - filled, 0f, width.toFloat(), height.toFloat(), paint)
-        } else canvas.drawRect(0f, 0f, filled, height.toFloat(), paint)
+            canvas.clipRect(width - filled, 0f, width.toFloat(), height.toFloat())
+        } else {
+            canvas.clipRect(0f, 0f, filled, height.toFloat())
+        }
+        paint.color = fillColor
+        canvas.drawRect(bounds, paint)
+        fillIcon?.setBounds(left, top, left + size, top + size)
+        fillIcon?.draw(canvas)
         canvas.restore()
-        val size = resources.getDimensionPixelSize(R.dimen.hp_volume_row_icon)
-        val inset = resources.getDimensionPixelSize(R.dimen.hp_row_h_padding)
-        val left = if (layoutDirection == LAYOUT_DIRECTION_RTL) width - inset - size else inset
-        speaker?.setBounds(left, (height - size) / 2, left + size, (height + size) / 2)
-        speaker?.draw(canvas)
+    }
+
+    companion object {
+        /** 0 = 静音（×），1 = 低音量（1 道波），2 = 中音量（2 道波），3 = 高音量（3 道波）。 */
+        internal fun volumeIconLevel(progress: Int, max: Int): Int {
+            if (max <= 0 || progress <= 0) return 0
+            val fraction = progress.toFloat() / max.toFloat()
+            return when {
+                fraction <= 1f / 3f -> 1
+                fraction <= 2f / 3f -> 2
+                else -> 3
+            }
+        }
     }
 }

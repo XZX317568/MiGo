@@ -6,13 +6,18 @@ import androidx.appcompat.app.AppCompatDelegate
 import me.hyperpods.bridge.IAirPodsControl
 import me.hyperpods.bridge.IAirPodsCallback
 import me.hyperpods.bridge.NoiseMode
+import me.hyperpods.bridge.protocol.AirPodsModels
 import me.hyperpods.bridge.service.AirPodsControlService
 
 /** Included only with -PhpUiPreview; it never binds a service or opens Bluetooth. */
 class UiPreviewActivity : MainActivity() {
     override fun onCreate(state: Bundle?) {
-        AppCompatDelegate.setDefaultNightMode(if (intent.getBooleanExtra("night", true))
-            AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO)
+        if (intent.hasExtra("night")) {
+            AppCompatDelegate.setDefaultNightMode(if (intent.getBooleanExtra("night", false))
+                AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO)
+        } else {
+            AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)
+        }
         super.onCreate(state)
         if (state == null) intent.getStringExtra("page")?.takeIf { it != "home" }?.let { openPage(it) }
         intent.getStringExtra("scenario")?.let { scenario ->
@@ -27,6 +32,13 @@ class UiPreviewActivity : MainActivity() {
     override fun requestAppState(requestId: String) {
         lastAppStateRequest = requestId
         sendPreviewBattery(requestId)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // MainActivity can request the first sample during onCreate, before its receiver is
+        // registered. Replay that one correlated sample after the receiver joins in onStart.
+        lastAppStateRequest.takeIf { it.isNotEmpty() }?.let(::sendPreviewBattery)
     }
 
     fun sendPreviewBattery(requestId: String? = null, session: Long = fixture.batterySession) {
@@ -60,9 +72,28 @@ class UiPreviewActivity : MainActivity() {
 
         private fun rawSnapshot(): me.hyperpods.bridge.backend.ControlUiSnapshot {
             val value = me.hyperpods.bridge.xposed.NativeLegacyUiSnapshot.read(this)
-            return me.hyperpods.bridge.backend.ControlUiSnapshot(batterySession, value.capturedAtElapsedMs,
-                value.deviceAddress, value.connected, value.linkState, value.textValues, value.booleanValues,
-                value.intValues, value.toggles, value.choices)
+            val observedAt = android.os.SystemClock.elapsedRealtime()
+            return me.hyperpods.bridge.backend.ControlUiSnapshot(batterySession, observedAt,
+                value.deviceAddress, value.connected, value.linkState,
+                textValues = value.textValues + mapOf(
+                    "display_device_name" to value.textValues["device_name"].orEmpty(),
+                    "display_model_number" to value.textValues["model_number"].orEmpty(),
+                    "battery_reading_at" to observedAt.toString(),
+                    "battery_sequence" to batterySequence.toString(),
+                    "battery_case_source" to "aacp_case",
+                    "battery_case_address" to value.deviceAddress,
+                    "battery_case_session" to batterySession.toString(),
+                    "battery_case_observed_at" to observedAt.toString()),
+                booleanValues = value.booleanValues + mapOf(
+                    "notification_battery_fresh" to value.connected,
+                    "battery_left_charging" to chargingLeft,
+                    "battery_right_charging" to chargingRight,
+                    "battery_case_charging" to chargingCase),
+                intValues = value.intValues + mapOf(
+                    "battery_left" to batteryLeft,
+                    "battery_right" to batteryRight,
+                    "battery_case" to batteryCase),
+                toggles = value.toggles, choices = value.choices)
         }
 
         override fun getUiSnapshot(): android.os.Bundle {
@@ -123,7 +154,7 @@ class UiPreviewActivity : MainActivity() {
         var left = 0
         var right = 0
         var tone = 75
-        var model = intent.getStringExtra("model") ?: "A3063"
+        var model = intent.getStringExtra("model") ?: "A3049"
         var customEq = intent.getBooleanExtra("custom_eq", false)
         var eqLow = intent.getIntExtra("eq_low", 50)
         var eqMid = intent.getIntExtra("eq_mid", 50)
@@ -147,7 +178,7 @@ class UiPreviewActivity : MainActivity() {
         override fun getDeviceName() = name
         override fun setDeviceName(value: String): Int { name = value; return 0 }
         override fun getModelNumber() = model
-        override fun getModelName() = "AirPods Pro 3"
+        override fun getModelName() = AirPodsModels.of(model).name
         override fun getFirmwareVersion() = "Preview"
         override fun getSerialNumber() = "UI-PREVIEW"
         override fun getBatteryLeft() = if (isConnected) leftLevel else -1

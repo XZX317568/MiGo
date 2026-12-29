@@ -64,6 +64,25 @@ class NativeModeSelectionReplayTest {
 
     @Test fun unavailableResourceClearsThePreviousSelectedImage() = replay(false, missingAfterSelection = true)
 
+    @Test fun previewHostUsesDistinctModeGlyphsRatherThanSystemToolsOrSolidTiles() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        for (night in listOf(false, true)) for (state in listOf("on", "off")) {
+            val masks = listOf("openanc", "closeanc", "transparent").map { stem ->
+                val drawable = requireNotNull(NativeModeDrawables.loadHost(app, "${stem}_$state", night))
+                val bitmap = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
+                drawable.setBounds(0, 0, 64, 64)
+                drawable.draw(Canvas(bitmap))
+                val mask = (0 until 64 * 64).filter { pixel ->
+                    android.graphics.Color.alpha(bitmap.getPixel(pixel % 64, pixel / 64)) > 0
+                }
+                bitmap.recycle()
+                assertTrue("$stem must be legible with a clear background", mask.size in 1 until 64 * 64 / 2)
+                mask
+            }
+            assertEquals("each mode needs its own shape: night=$night, state=$state", 3, masks.distinct().size)
+        }
+    }
+
     @Test fun effectiveNightModeWinsOverStalePluginConfiguration() {
         val owner = Robolectric.buildActivity(Activity::class.java).setup()
         val activity = owner.get()

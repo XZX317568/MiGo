@@ -184,7 +184,7 @@ class ProtocolAdmissionReplayTest {
                 .set(session, lazyOf(transport))
             state.running.set(true); state.connected = true; state.advanceControlSession()
             state.airPodsDevice = device; state.selectedAddress = address; state.multiDeviceEnabled = true
-            state.systemLinkUp = true
+            state.systemLinkObservation = true
             transport.admit(socket)
         }
 
@@ -1277,7 +1277,7 @@ class ProtocolAdmissionReplayTest {
         val f = Fixture()
         call(f.session, "closeSocket")
         f.state.connectInProgress = true
-        f.state.systemLinkUp = true
+        f.state.systemLinkObservation = true
         f.state.multiDeviceDesired = false
         f.state.localMac = "00:11:22:33:44:55"
         Shadows.shadowOf(f.context as Application).grantPermissions(android.Manifest.permission.BLUETOOTH_CONNECT)
@@ -1397,7 +1397,7 @@ class ProtocolAdmissionReplayTest {
         val f = Fixture(); f.information("A3049"); f.handshake()
         val packets = f.recordControlPackets()
         assertEquals(AirPodsResult.ERR_INVALID_ARG, f.session.setNoiseMode(99))
-        assertEquals(AirPodsResult.ERR_UNSUPPORTED, f.session.setNoiseMode(NoiseMode.OFF))
+        assertEquals(AirPodsResult.ERR_NOT_READY, f.session.setNoiseMode(NoiseMode.OFF))
         assertEquals(AirPodsResult.ERR_NOT_READY, f.session.setNoiseModeForSession(
             NoiseMode.ADAPTIVE, f.state.controlSessionId - 1, f.address))
         assertEquals(AirPodsResult.ERR_NOT_READY, f.session.setNoiseModeForSession(
@@ -1472,19 +1472,32 @@ class ProtocolAdmissionReplayTest {
         val before = f.sink.available()
         assertEquals(AirPodsResult.ERR_NOT_READY, f.session.ensureOffModeForSession(old, f.address))
         assertEquals(AirPodsResult.ERR_NOT_READY, f.session.ensureOffModeForSession(f.state.controlSessionId, "AA:BB:CC:DD:EE:FF"))
-        assertFalse(f.session.boolFeature("allow_off"))
         assertEquals(before, f.sink.available())
         f.state.controlReady = false
         assertEquals(AirPodsResult.ERR_NOT_READY,
             f.session.ensureOffModeForSession(f.state.controlSessionId, f.address))
         assertTrue(f.state.pendingControls.isEmpty())
         f.state.controlReady = true
+        // A remembered restriction belongs to the retired session. Require a fresh decision.
+        assertEquals(AirPodsResult.ERR_NOT_READY, f.session.ensureOffModeForSession(f.state.controlSessionId, f.address))
+        assertEquals(before, f.sink.available())
+        assertEquals(AirPodsResult.OK, f.session.setBoolFeature("allow_off", false))
         assertEquals(AirPodsResult.OK, f.session.ensureOffModeForSession(f.state.controlSessionId, f.address))
         assertTrue(f.session.boolFeature("allow_off"))
         assertTrue(f.sink.available() > before)
         val sent = f.sink.available()
         assertEquals(AirPodsResult.OK, f.session.ensureOffModeForSession(f.state.controlSessionId, f.address))
         assertEquals("already allowed must not write again", sent, f.sink.available())
+    }
+
+    @Test fun unknownOffPermissionDoesNotAuthorizeOrWriteAnOffRequest() {
+        val f = Fixture(); f.information("A3049"); f.handshake()
+        val packets = f.recordControlPackets()
+        val session = f.state.controlSessionId
+
+        assertEquals(AirPodsResult.ERR_NOT_READY, f.session.ensureOffModeForSession(session, f.address))
+        assertEquals(AirPodsResult.ERR_NOT_READY, f.session.setNoiseModeForSession(NoiseMode.OFF, session, f.address))
+        assertTrue("unknown permission must not write allow_off or mode: ${packets.toList()}", packets.isEmpty())
     }
 
     @Test fun offPermissionKeepsIdentityValidationButRunsPhysicalWriteOutsideTheSessionMonitor() {
@@ -1540,7 +1553,7 @@ class ProtocolAdmissionReplayTest {
         assertNull(BluetoothConnectionManager.aacpSocket)
         assertNull(DeviceSupportChannel.token(f.address))
         assertTrue(f.state.controlSessionId > oldSession)
-        assertTrue(f.state.systemLinkUp)
+        assertTrue(f.state.systemLinkObservation == true)
         assertEquals(f.address, f.state.selectedAddress)
         assertEquals(1, f.state.watchdogRestarts)
         val retired = f.state.controlSessionId
@@ -1816,7 +1829,7 @@ class ProtocolAdmissionReplayTest {
             assertEquals(AirPodsResult.ERR_NOT_READY, f.snapshot().intValues["identity_result"])
             assertEquals(1, f.state.connectionPolicy.recoveryAttempts())
             assertTrue(f.state.connectionPolicy.canOpen(true, false, now))
-            assertTrue(f.state.systemLinkUp)
+            assertTrue(f.state.systemLinkObservation == true)
             assertFalse(f.session.confirmedControlReady)
             assertFalse(f.socket.isConnected)
             assertNull(DeviceSupportChannel.token(f.address))
@@ -1927,7 +1940,7 @@ class ProtocolAdmissionReplayTest {
             val snapshot = f.snapshot()
             assertFalse(snapshot.connected); assertEquals(f.address, snapshot.deviceAddress)
             assertTrue(snapshot.sessionId > originalSession); assertEquals(result, snapshot.intValues["identity_result"])
-            assertTrue(f.state.systemLinkUp); assertTrue(f.state.rejectedAddresses.contains(f.address))
+            assertTrue(f.state.systemLinkObservation == true); assertTrue(f.state.rejectedAddresses.contains(f.address))
             assertTrue(f.state.earlyReadbacks.isEmpty()); assertTrue(f.writes.isEmpty())
             assertEquals(-1, snapshot.intValues["strength_value"]); assertEquals("0", snapshot.textValues["battery_sequence"])
         }
@@ -1935,7 +1948,7 @@ class ProtocolAdmissionReplayTest {
         assertEquals(listOf(20_000L), timeout.delays)
         assertEquals(AirPodsResult.ERR_NOT_READY, timeout.snapshot().intValues["identity_result"])
         assertEquals(timeout.address, timeout.snapshot().deviceAddress)
-        assertTrue(timeout.state.systemLinkUp)
+        assertTrue(timeout.state.systemLinkObservation == true)
     }
 
     @Test fun realReaderInformationAdmissionAllowsConcurrentCloseWhilePhysicalOutputIsBlocked() {
@@ -2045,7 +2058,7 @@ class ProtocolAdmissionReplayTest {
         val f = Fixture(); f.handshake(); f.rejectNotifications = true
         f.information("A3049")
         assertFalse(f.state.connected); assertFalse(f.session.confirmedControlReady)
-        assertFalse(f.socket.isConnected); assertTrue(f.state.systemLinkUp)
+        assertFalse(f.socket.isConnected); assertTrue(f.state.systemLinkObservation == true)
         assertNull(DeviceSupportChannel.token(f.address))
         assertEquals(f.context.getString(R.string.connection_handshake_failed), f.snapshot().textValues["status"])
     }
@@ -2098,14 +2111,14 @@ class ProtocolAdmissionReplayTest {
         assertTrue(f.snapshot().connected)
         assertTrue(f.session.confirmedControlReady)
         assertFalse(f.writes.contains("owns"))
-        assertTrue(f.state.systemLinkUp)
+        assertTrue(f.state.systemLinkObservation == true)
         val rejected = AirPodsResult.ERR_NOT_READY
         assertEquals(rejected, f.session.takeOverAudio())
         assertEquals(rejected, f.session.returnAudio(f.address, f.state.controlSessionId,
             f.state.peerAudio.generation))
         assertEquals(rejected, f.session.setMultiDeviceEnabled(true))
         assertEquals(AirPodsResult.OK, f.session.setMultiDeviceEnabled(false))
-        assertTrue("disabling leaves ordinary audio connected", f.state.systemLinkUp)
+        assertTrue("disabling leaves ordinary audio connected", f.state.systemLinkObservation == true)
     }
 
     @Test fun recreatedOwnerCanAuthorizeTheSameAddressWithoutReusingTheOldToken() {
@@ -2239,7 +2252,7 @@ class ProtocolAdmissionReplayTest {
     private fun exerciseWearProbeWait(received: Boolean) {
         val f = Fixture(); f.information("A3049"); f.handshake()
         f.state.settings.earDetection = true
-        f.state.systemLinkUp = true
+        f.state.systemLinkObservation = true
         ShadowSystemClock.advanceBy(Duration.ofMillis(1))
         val policy = f.state.connectionPolicy
         assertTrue(policy.requestProbe(android.os.SystemClock.elapsedRealtime()))
@@ -2273,7 +2286,7 @@ class ProtocolAdmissionReplayTest {
     @Test fun completedProbeRetainedForWearClosesExactlyOnceAfterObservationEnds() {
         val f = Fixture(); f.information("A3049"); f.handshake()
         f.state.settings.earDetection = true
-        f.state.systemLinkUp = true
+        f.state.systemLinkObservation = true
         ShadowSystemClock.advanceBy(Duration.ofMillis(1))
         assertTrue(f.state.connectionPolicy.requestProbe(android.os.SystemClock.elapsedRealtime()))
         val original = f.state.controlSessionId
@@ -2293,7 +2306,7 @@ class ProtocolAdmissionReplayTest {
     @Test fun userControlPromotionPreventsARetainedCompletedProbeFromClosingTheSession() {
         val f = Fixture(); f.information("A3049"); f.handshake()
         f.state.settings.earDetection = true
-        f.state.systemLinkUp = true
+        f.state.systemLinkObservation = true
         ShadowSystemClock.advanceBy(Duration.ofMillis(1))
         assertTrue(f.state.connectionPolicy.requestProbe(android.os.SystemClock.elapsedRealtime()))
         f.battery()
@@ -2312,7 +2325,7 @@ class ProtocolAdmissionReplayTest {
             "scoped_invalid", "scoped_off_not_permitted", "scoped_write_failure", "write_failure")) {
             val f = Fixture(); f.information("A3049"); f.handshake()
             f.state.settings.earDetection = true
-            f.state.systemLinkUp = true
+            f.state.systemLinkObservation = true
             ShadowSystemClock.advanceBy(Duration.ofMillis(1))
             assertTrue(f.state.connectionPolicy.requestProbe(android.os.SystemClock.elapsedRealtime()))
             f.battery()
@@ -2335,7 +2348,7 @@ class ProtocolAdmissionReplayTest {
             }
             val expected = when (refusal) {
                 "invalid", "scoped_invalid" -> AirPodsResult.ERR_INVALID_ARG
-                "off_not_permitted", "scoped_off_not_permitted" -> AirPodsResult.ERR_UNSUPPORTED
+                "off_not_permitted", "scoped_off_not_permitted" -> AirPodsResult.ERR_NOT_READY
                 "stale_scoped", "wrong_address_scoped" -> AirPodsResult.ERR_NOT_READY
                 else -> AirPodsResult.ERR_PROTOCOL
             }
@@ -2356,7 +2369,7 @@ class ProtocolAdmissionReplayTest {
     @Test fun acceptedScopedModeRequestPromotesARetainedProbeWithoutFabricatingAReadback() {
         val f = Fixture(); f.information("A3049"); f.handshake()
         f.state.settings.earDetection = true
-        f.state.systemLinkUp = true
+        f.state.systemLinkObservation = true
         ShadowSystemClock.advanceBy(Duration.ofMillis(1))
         assertTrue(f.state.connectionPolicy.requestProbe(android.os.SystemClock.elapsedRealtime()))
         f.battery()
@@ -2769,7 +2782,7 @@ class ProtocolAdmissionReplayTest {
             call(f.session, "updateSystemLink", true)
             call(f.session, "updateSystemLink", false)
         }
-        assertFalse(f.state.systemLinkUp)
+        assertFalse(f.state.systemLinkObservation == true)
         assertEquals("ACL churn cannot buy extra time", deadline, field(policy, "requestedUntilMs"))
         assertTrue(policy.hasControlRequest(deadline - 1))
         assertTrue(policy.canOpen(true, false, deadline - 1, false))
@@ -2817,7 +2830,7 @@ class ProtocolAdmissionReplayTest {
         val f = Fixture()
         call(f.session, "closeSocket")
         f.state.selectedAddress = ""
-        f.state.systemLinkUp = true
+        f.state.systemLinkObservation = true
         f.state.running.set(false)
         f.state.settings.automaticConnectionEnabled = false
         f.state.multiDeviceDesired = true
@@ -2856,7 +2869,7 @@ class ProtocolAdmissionReplayTest {
                     targetUpdateObserved.set(true)
                     replayStages.add("B target updated: $priorTarget -> $currentTarget")
                 }
-                replayStages.add("onStateChanged target=$currentTarget systemLink=${f.state.systemLinkUp}")
+                replayStages.add("onStateChanged target=$currentTarget systemLink=${f.state.systemLinkObservation}")
                 if (systemReadObserved.get()) {
                     val published = f.session.uiSnapshot()
                     replayStages.add("observed snapshot deviceAddress=${published.deviceAddress}")
@@ -2882,7 +2895,7 @@ class ProtocolAdmissionReplayTest {
                 val trace = f.session.connectionTrace().joinToString("\n")
                 " (isConnectedRead=${systemReadObserved.get()}, bTargetUpdated=${targetUpdateObserved.get()}, " +
                     "capturedAddress=${observation.get()?.deviceAddress}, currentTarget=$currentTarget, " +
-                    "systemLinkUp=${f.state.systemLinkUp}, selected=${f.state.selectedAddress}, " +
+                    "systemLinkUp=${f.state.systemLinkObservation}, selected=${f.state.selectedAddress}, " +
                     "loopState=${loop.state})\nstages and onStateChanged:\n${replayStages.joinToString("\n")}" +
                     "\nloop thread stack:\n$stack\nconnectionTrace:\n$trace"
             } else ""
@@ -2898,7 +2911,7 @@ class ProtocolAdmissionReplayTest {
         assertEquals("System-only evidence belongs to B", replacement.address, captured!!.deviceAddress)
         assertNotEquals("A's remembered title cannot name B's audio connection",
             "办公室 AirPods", captured.textValues["display_device_name"])
-        assertTrue("B's system link remains up", f.state.systemLinkUp)
+        assertTrue("B's system link remains up", f.state.systemLinkObservation == true)
         assertEquals("The snapshot records B as system-only", 1, captured.linkState)
         assertFalse("A system link does not admit the control channel", captured.connected)
         assertFalse("Passive target discovery does not admit controls", f.session.confirmedControlReady)
@@ -2917,7 +2930,7 @@ class ProtocolAdmissionReplayTest {
         val f = Fixture()
         call(f.session, "closeSocket")
         f.state.selectedAddress = ""
-        f.state.systemLinkUp = oldLink
+        f.state.systemLinkObservation = oldLink
         f.state.running.set(false)
         f.state.settings.automaticConnectionEnabled = false
         f.state.multiDeviceDesired = true
@@ -2951,16 +2964,16 @@ class ProtocolAdmissionReplayTest {
         var observing = false
         f.session.onStateChanged = {
             if (observing && captureOnlyPublishedTarget) {
-                replayStages.add("onStateChanged target=${f.state.airPodsDevice?.address} systemLink=${f.state.systemLinkUp}")
+                replayStages.add("onStateChanged target=${f.state.airPodsDevice?.address} systemLink=${f.state.systemLinkObservation}")
             }
             if (observing && systemReadObserved.get() && observation.get() == null) {
                 val currentTarget = f.state.airPodsDevice?.address
                 val published = if (captureOnlyPublishedTarget) {
                     f.session.uiSnapshot().also {
                         replayStages.add("published deviceAddress=${it.deviceAddress} target=$currentTarget " +
-                            "systemLink=${f.state.systemLinkUp}")
+                            "systemLink=${f.state.systemLinkObservation}")
                     }
-                } else if (f.state.systemLinkUp || currentTarget == replacement.address) {
+                } else if (f.state.systemLinkObservation == true || currentTarget == replacement.address) {
                     f.session.uiSnapshot()
                 } else null
                 if (published != null &&
@@ -2980,7 +2993,7 @@ class ProtocolAdmissionReplayTest {
             val timedOut = loop.isAlive
             val diagnostic = if (timedOut && captureOnlyPublishedTarget) {
                 val targetStatus = "bRead=${systemReadObserved.get()}, airPodsDevice=${f.state.airPodsDevice?.address}, " +
-                    "published=${observation.get()?.deviceAddress}, systemLink=${f.state.systemLinkUp}, " +
+                    "published=${observation.get()?.deviceAddress}, systemLink=${f.state.systemLinkObservation}, " +
                     "selected=${f.state.selectedAddress}, controlSession=${f.state.controlSessionId}, " +
                     "running=${f.state.running.get()}, loopState=${loop.state}"
                 val stack = loop.stackTrace.joinToString("\n")
@@ -3004,7 +3017,7 @@ class ProtocolAdmissionReplayTest {
         assertNotEquals("A's remembered title cannot name B's audio connection",
             "办公室 AirPods", captured.textValues["display_device_name"])
         assertFalse("A paired discovery is not verified control admission", captured.connected)
-        assertEquals(if (unknownNewLink) 2 else 1, captured.linkState)
+        assertEquals(if (unknownNewLink) me.hyperpods.bridge.backend.ControlUiSnapshot.UNREAD_LINK_STATE else 1, captured.linkState)
         assertTrue("Passive discovery sends no headset settings", f.writes.isEmpty())
     }
 

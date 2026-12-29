@@ -87,6 +87,44 @@ class ControlUiSnapshotServiceReplayTest {
         }
     }
 
+    @Test fun switchingToAnUnreadableTargetDoesNotPublishOfflineOverBinderOrSnapshot() {
+        val context = RuntimeEnvironment.getApplication()
+        val backend = ProtocolAirPodsBackend(context)
+        val session = backend.javaClass.getDeclaredField("session").apply { isAccessible = true }
+            .get(backend) as ProtocolSession
+        val applyDiscovery = session.javaClass.getDeclaredMethod("applyDiscoveredSystemLink",
+            android.bluetooth.BluetoothDevice::class.java, Boolean::class.javaObjectType)
+            .apply { isAccessible = true }
+        val adapter = context.getSystemService(android.bluetooth.BluetoothManager::class.java).adapter
+        val first = adapter.getRemoteDevice("00:11:22:33:44:55")
+        val second = adapter.getRemoteDevice("00:11:22:33:44:66")
+        val service = Robolectric.buildService(AirPodsControlService::class.java).get()
+        val gate = BackendLifecycleGate<AirPodsBackend>({ backend }, {}, {})
+        service.javaClass.getDeclaredField("backendHolder").apply { isAccessible = true; set(service, gate) }
+        val binder = service.javaClass.getDeclaredField("binder").apply { isAccessible = true }
+            .get(service) as IAirPodsControl
+        try {
+            applyDiscovery.invoke(session, first, true)
+            assertEquals(1, binder.linkState)
+            applyDiscovery.invoke(session, first, null)
+            assertEquals("same-target failure retains its last observation", 1, binder.linkState)
+            applyDiscovery.invoke(session, second, null)
+            assertThrows(IllegalStateException::class.java) { binder.linkState }
+            val bundle = binder.uiSnapshot
+            assertFalse("unknown is absence, not an extra wire code", bundle.containsKey("linkState"))
+            val frame = ControlUiSnapshotCodec.decode(bundle)
+            assertEquals(second.address, frame.deviceAddress)
+            assertEquals(me.hyperpods.bridge.ui.LinkStateReadPolicy.UNKNOWN, frame.linkState)
+            assertEquals(me.hyperpods.bridge.ui.ConnectionRecovery.State.UNKNOWN,
+                me.hyperpods.bridge.ui.ConnectionRecovery().state(false, true, true, frame.linkState, false))
+            applyDiscovery.invoke(session, second, false)
+            assertEquals(2, binder.linkState)
+            assertEquals(2, ControlUiSnapshotCodec.decode(binder.uiSnapshot).linkState)
+        } finally {
+            gate.close()
+        }
+    }
+
     @Test fun actualBatteryCallbackCapturesRawCaseBeforeProbeRetirementAndDisplayNormalization() {
         val context = RuntimeEnvironment.getApplication()
         org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(1))
@@ -115,6 +153,7 @@ class ControlUiSnapshotServiceReplayTest {
         session.connected = true
         me.hyperpods.bridge.protocol.DeviceSupportChannel.publish(context, address, "A3049", 17, true)
         assertTrue(session.confirmedControlReady)
+        assertEquals(0, session.observedLinkState())
         val callback = session.javaClass.getDeclaredMethod("createPacketDispatcher").let {
             it.isAccessible = true; it.invoke(session) as AACPManager.PacketCallback
         }
@@ -237,13 +276,14 @@ class ControlUiSnapshotServiceReplayTest {
         val context = RuntimeEnvironment.getApplication()
         val backend = ProtocolAirPodsBackend(context)
         val session = field(backend, "session") as ProtocolSession
+        val state = field(session, "state") as SessionState
         val service = Robolectric.buildService(AirPodsControlService::class.java).get()
         val gate = BackendLifecycleGate<AirPodsBackend>({ backend }, {}, {})
         service.javaClass.getDeclaredField("backendHolder").apply { isAccessible = true; set(service, gate) }
         val local = field(service, "binder") as IAirPodsControl
         val beforeSession = field(session, "controlSessionId")
         val beforeThreads = Thread.getAllStackTraces().keys.filter { it.name.startsWith("HyperPods-aacp") }.toSet()
-        fun compare() {
+        fun compare(expectedLinkState: Int) {
             val s = backend.uiSnapshot()
             assertEquals(beforeSession, s.sessionId)
             assertEquals(backend.isConnected(), s.connected)
@@ -277,7 +317,8 @@ class ControlUiSnapshotServiceReplayTest {
             val old = NativeLegacyUiSnapshot.read(local)
             assertEquals(old.connected, actual.connected)
             assertEquals(old.deviceAddress, actual.deviceAddress)
-            assertEquals(old.linkState, actual.linkState)
+            assertEquals(expectedLinkState, old.linkState)
+            assertEquals(expectedLinkState, actual.linkState)
             assertEquals(old.textValues, actual.textValues.filterKeys { it in old.textValues })
             assertEquals(old.booleanValues, actual.booleanValues.filterKeys { it in old.booleanValues })
             assertEquals(old.intValues, actual.intValues.filterKeys { it in old.intValues })
@@ -287,11 +328,16 @@ class ControlUiSnapshotServiceReplayTest {
                 actual.toggles[ControlUiSnapshot.LOCAL_PEER_ISLAND])
             assertEquals(old.choices, actual.choices)
         }
-        compare()
+        // A fresh session has no link observation. Only compare legacy values after an observation.
+        assertThrows(IllegalStateException::class.java) { local.linkState }
+        assertFalse(local.uiSnapshot.containsKey("linkState"))
+        state.systemLinkObservation = false
+        compare(2)
+        state.systemLinkObservation = true
         session.connected = true
-        compare()
-        (field(session, "state") as SessionState).automaticAudioReturn = true
-        compare()
+        compare(1)
+        state.automaticAudioReturn = true
+        compare(1)
         session.connected = false
         assertFalse(field(session, "desiredRunning") as Boolean)
         assertNull(field(session, "socket"))

@@ -526,10 +526,83 @@ class ModeCrossSurfaceReplayTest {
         }
     }
 
-    internal class Fixture(private val address: String = ADDRESS) : AutoCloseable {
+    @Test fun unknownOffPermissionCannotWritePermissionOrMode() {
+        Fixture().use { f ->
+            f.allowOff = null
+            assertEquals(AirPodsResult.ERR_NOT_READY, f.binder.setNoiseModeIntent(NoiseMode.OFF, "unknown-off", false))
+            f.advance(1500)
+            assertTrue("unknown permission issued a setting or mode command: ${f.writes}", f.writes.isEmpty())
+        }
+    }
+
+    @Test fun legacyClientReadsOnlyThreeWireCodesFromNewServiceAndGetsAnExceptionOnFailure() {
+        Fixture().use { f ->
+            // Original IAirPodsControl transaction number, deliberately independent of generated constants.
+            fun readOldClient(): Int {
+                val data = android.os.Parcel.obtain()
+                val reply = android.os.Parcel.obtain()
+                try {
+                    data.writeInterfaceToken("me.hyperpods.bridge.IAirPodsControl")
+                    assertTrue(f.binder.asBinder().transact(android.os.IBinder.FIRST_CALL_TRANSACTION + 68, data, reply, 0))
+                    reply.readException()
+                    return reply.readInt().also { assertTrue(it in 0..2) }
+                } finally { data.recycle(); reply.recycle() }
+            }
+            assertEquals(0, readOldClient())
+            f.connected = false; f.systemLink = true
+            assertEquals(1, readOldClient())
+            f.systemLink = false
+            assertEquals(2, readOldClient())
+            f.failLink = true
+            assertThrows(IllegalStateException::class.java) { readOldClient() }
+            assertTrue(f.writes.isEmpty())
+        }
+    }
+
+    @Test fun newClientConsumesLegacyReadsWithoutInventingAnOfflineOrWritableSession() {
+        for (code in listOf(0, 1, 2, -1, 7, null)) {
+            val old = object : IAirPodsControl.Default() {
+                override fun isConnected() = code == 0
+                override fun getLinkState(): Int = code ?: error("query unavailable")
+                override fun getModelNumber() = "A3049"
+                override fun getConnectedDeviceAddress() = ADDRESS
+            }
+            val frame = HpControlBus.legacyConnection(old)
+            assertEquals(0L, frame.sessionId)
+            assertEquals(code == 0, frame.connected)
+            assertEquals(code?.takeIf { it in 0..2 } ?: me.hyperpods.bridge.ui.LinkStateReadPolicy.UNKNOWN, frame.linkState)
+        }
+    }
+
+    @Test fun synchronousStartupAndTwoLaterReportsPublishWithoutAnotherRequest() {
+        Fixture(notifyAtStartup = true).use { f ->
+            f.service.awaitStateReader()
+            assertTrue("onStart must eventually capture its first frame", f.snapshotReads > 0)
+            val reports = mutableListOf<Int>()
+            val callback = object : me.hyperpods.bridge.IAirPodsCallback.Stub() {
+                override fun onStateChanged(connected: Boolean, noiseMode: Int, batteryLeft: Int,
+                    batteryRight: Int, batteryCase: Int, earDetectionEnabled: Boolean,
+                    conversationalAwarenessEnabled: Boolean, deviceName: String?, statusMessage: String?) = Unit
+                override fun onLinkState(state: Int) { reports.add(state) }
+            }
+            f.binder.registerCallback(callback)
+            val initial = reports.size
+            assertTrue(initial > 0)
+            f.signalChange(); f.service.awaitStateReader()
+            assertEquals(initial + 1, reports.size)
+            f.signalChange(); f.service.awaitStateReader()
+            assertEquals(initial + 2, reports.size)
+            assertTrue(reports.all { it == 0 })
+            assertTrue(f.writes.isEmpty())
+        }
+    }
+
+    internal class Fixture(private val address: String = ADDRESS, notifyAtStartup: Boolean = false) : AutoCloseable {
         var session = 1L
         var connected = true
-        var allowOff = true
+        var systemLink: Boolean? = null
+        var failLink = false
+        var allowOff: Boolean? = true
         var permissionResult = AirPodsResult.OK
         var modeWriteResult = AirPodsResult.OK
         var reportedMode = NoiseMode.ADAPTIVE
@@ -546,14 +619,22 @@ class ModeCrossSurfaceReplayTest {
         private val backend = Proxy.newProxyInstance(AirPodsBackend::class.java.classLoader,
             arrayOf(AirPodsBackend::class.java)) { _, method, args ->
             when (method.name) {
+                "onStart" -> { if (notifyAtStartup) signalChange(); Unit }
                 "uiSnapshot" -> { snapshotReads++; ControlUiSnapshot(session, SystemClock.elapsedRealtime(), address, connected, 0,
                     mapOf("model_number" to "A3049", "status" to "Connected"),
                     intValues = mapOf("noise_mode" to reportedMode, "confirmed_noise_mode" to reportedMode)) }
-                "isConnected", "isReady", "systemLinkUp" -> connected
+                "isConnected", "isReady" -> connected
+                "systemLinkUp" -> if (failLink) error("ACL query unavailable") else systemLink ?: connected
+                "observedLinkState" -> when {
+                    connected -> 0
+                    failLink -> error("ACL query unavailable")
+                    systemLink == true -> 1
+                    else -> 2
+                }
                 "connectedDeviceAddress" -> address
                 "modelNumber" -> "A3049"
                 "statusMessage" -> "Connected"
-                "boolFeature" -> allowOff
+                "boolFeature" -> allowOff == true
                 "headTrackingState" -> HeadTrackingState()
                 "caseBatteryObservation" -> null
                 "noiseMode", "confirmedNoiseMode" -> reportedMode
@@ -570,8 +651,10 @@ class ModeCrossSurfaceReplayTest {
                     beforePermissionWrite?.also { beforePermissionWrite = null; it() }
                     if (method.name == "ensureOffModeForSession" && (args!![0] != session || args[1] != address))
                         AirPodsResult.ERR_NOT_READY
+                    else if (method.name == "ensureOffModeForSession" && allowOff == null)
+                        AirPodsResult.ERR_NOT_READY
                     else if (permissionResult != AirPodsResult.OK) permissionResult
-                    else { if (!allowOff) writes += "permission:$session"; allowOff = true; AirPodsResult.OK }
+                    else { if (allowOff != true) writes += "permission:$session"; allowOff = true; AirPodsResult.OK }
                 }
                 else -> when (method.returnType) {
                     java.lang.Boolean.TYPE -> false
@@ -601,6 +684,7 @@ class ModeCrossSurfaceReplayTest {
             idle()
         }
 
+        fun signalChange() { checkNotNull(changed).invoke() }
         fun reconnect() {
             connected = false
             checkNotNull(changed).invoke()

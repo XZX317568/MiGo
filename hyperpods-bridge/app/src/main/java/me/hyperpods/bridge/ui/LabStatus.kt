@@ -2,7 +2,6 @@ package me.hyperpods.bridge.ui
 
 import android.content.Context
 import me.hyperpods.bridge.R
-import me.hyperpods.bridge.protocol.LinkState
 import me.hyperpods.bridge.service.HostWiringHealth
 
 /** 状态点三色：绿 = 确认正常；橙 = 需要用户处理；灰 = 未知 / 不适用 / 不是故障。 */
@@ -34,11 +33,10 @@ internal object LabStatus {
      * 所以「已连接」配绿点、下一行写「最近：切换失败 …」并不矛盾：连接是真的，失败是那次操作的。
      */
     private fun link(context: Context): StatusLine {
-        val connected = HpControlBus.isConnected
-        val bound = HpControlBus.isBound
+        val connected = HpControlBus.isBound && HpControlBus.isConnected
         val bridgeStarted = HpControlBus.read(true) { it.isBridgeStarted }
         val readState = if (bridgeStarted) HpControlBus.readForDisplay<Int?>(null, { it.linkState }) { it.linkState } else null
-        val state = LinkStateReadPolicy.resolve(bridgeStarted, readState, bound, LinkState.OFFLINE.code())
+        val state = LinkStateReadPolicy.resolve(bridgeStarted, readState)
         val head = AppStatusCopy.statusRes(connected, bridgeStarted, state)
             ?.let { context.getString(it) } ?: context.getString(R.string.app_status_connected)
         val recent = recentEvent(head, HpControlBus.readForDisplay("", { it.textValues["status"].orEmpty() }) { it.getStatusMessage() })

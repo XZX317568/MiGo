@@ -2,15 +2,15 @@
 <resources>
     <string name="enhanced_access_intro">App 电量、聆听模式、普通耳机设置、低电提醒、查找、诊断和偏好迁移，以及系统融合与多设备增强均已全部免费开放。</string>
     <string name="enhanced_access_features">系统融合与多设备增强</string>
-    <string name="enhanced_access_free_controls">电量、聆听模式、EQ、普通手势设置与查找等 App 控制；可用选项随型号和本次耳机回报而定。</string>
+    <string name="enhanced_access_free_controls">电量、聆听模式、均衡器、手势与查找等常用功能（按耳机型号提供）。</string>
     <string name="enhanced_access_free_connection">配对选择、连接排障、低电提醒、兼容检查、诊断与偏好迁移。</string>
     <string name="enhanced_access_free_popup">MiGo 自定义开盖卡与原生超级岛均可在系统显示设置中按需开关。</string>
     <string name="enhanced_setup_title">本机增强配置清单</string>
-    <string name="enhanced_setup_detail">“待确认”表示暂时没有收到最新状态，无需重复配置。</string>
-    <string name="enhanced_setup_access_on">系统增强已开启</string>
-    <string name="enhanced_setup_access_paused">系统增强已暂停</string>
+    <string name="enhanced_setup_detail">“待确认”表示暂未收到最新状态，无需重复配置。</string>
+    <string name="enhanced_setup_access_on">澎湃系统增强已开启</string>
+    <string name="enhanced_setup_access_paused">澎湃系统增强已暂停</string>
     <string name="enhanced_setup_paused_detail">设置已保留，蓝牙音频和基础功能仍可用。部分系统功能可能要重启手机后才会停用。</string>
-    <string name="enhanced_setup_ready_count">已确认 %1$d 项可用。各项状态见下方。</string>
+    <string name="enhanced_setup_ready_count">已确认 %1$d 项可用</string>
     <string name="enhanced_setup_available">已就绪</string>
     <string name="enhanced_setup_unconfirmed">待确认</string>
     <string name="enhanced_setup_paused">已暂停</string>
@@ -39,6 +39,8 @@
     <string name="enhanced_setup_check">兼容检查</string>
     <string name="enhanced_setup_technical">技术详情</string>
     <string name="enhanced_setup_technical_close">收起技术详情</string>
+    <string name="enhanced_setup_copy_adaptation">复制适配信息</string>
+    <string name="enhanced_setup_copy_adaptation_done">已复制脱敏适配信息，可直接发送或贴到 Issue</string>
     <string name="enhanced_setup_technical_intro">以下为最近的系统组件检测信息。系统、模块或相关应用升级后需要重新确认。</string>
     <string name="enhanced_setup_technical_item">%1$s\n%2$s · %3$s</string>
     <string name="enhanced_setup_host_unknown">尚未读到组件版本</string>

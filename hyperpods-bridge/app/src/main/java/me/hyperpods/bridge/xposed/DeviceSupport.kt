@@ -158,7 +158,8 @@ internal object DeviceSupport {
         if (owner is android.app.Activity) return address(owner.intent)
         val values = mutableSetOf<String>()
         for (name in listOf("mDevice", "mBluetoothDevice", "mDeviceMacAddress", "mAddress", "address")) {
-            val value = runCatching { de.robv.android.xposed.XposedHelpers.getObjectField(owner, name) }.getOrNull()
+            // Cache field discovery (including absent alternatives), never a target or its value.
+            val value = HostViewQuery.getFieldAny(owner, name)
             val found = when (value) { is BluetoothDevice -> runCatching { value.address }.getOrNull(); is String -> value; else -> null }
             DeviceSupportRegistry.address(found)?.let(values::add)
         }

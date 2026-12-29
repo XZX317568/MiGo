@@ -11,6 +11,6 @@
     <string name="bt_preview_before">01 · 切换聆听模式</string>
     <string name="bt_preview_after">02 · 自适应，原位展开</string>
     <string name="bt_preview_demo">效果示意 · 电量为示例</string>
-    <string name="bt_preview_compatibility">实际选项随耳机型号与系统版本而定。系统增强需在 LSPosed 中启用模块。</string>
+    <string name="bt_preview_compatibility">实际选项随耳机型号与系统版本而定。澎湃系统增强需在 LSPosed 中启用模块。</string>
     <string name="bt_preview_support_action">支持 MiGo</string>
 </resources>

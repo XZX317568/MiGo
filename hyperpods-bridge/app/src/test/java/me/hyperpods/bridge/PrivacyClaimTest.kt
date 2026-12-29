@@ -87,6 +87,12 @@ class PrivacyClaimTest {
         val source = File(module(), "src/main/java").walkTopDown().filter { it.extension in setOf("java", "kt") }
         val http = Regex("""openConnection\s*[(]|Https?URLConnection|OkHttpClient|java[.]net[.]http|DownloadManager[.]Request""")
         assertEquals(listOf("UpdateClient.kt"), source.filter { http.containsMatchIn(it.readText()) }.map { it.name }.toList())
+        val updates = source.filter { it.name.startsWith("Update") }.joinToString("\n") { it.readText() }
+        for (capability in listOf("fun download(", "fun restore(", "prepareInstall(", "application/octet-stream",
+            "ACTION_MANAGE_UNKNOWN_APP_SOURCES", "application/vnd.android.package-archive", "migo-update-partial",
+            "UpdatePhase.DOWNLOADING", "UpdatePhase.READY", "UpdatePhase.VERIFYING")) {
+            assertTrue("P01: unexpected production capability: $capability", capability !in updates)
+        }
         val config = File(module(), "src/main/res/xml/network_security_config.xml").readText()
         assertTrue(config.contains("cleartextTrafficPermitted=\"false\""))
         assertTrue(!config.contains("cleartextTrafficPermitted=\"true\""))

@@ -2,11 +2,6 @@ package me.hyperpods.bridge.xposed
 
 import android.content.Context
 import android.view.View
-import android.view.ViewGroup
-import android.widget.LinearLayout
-import android.widget.RadioButton
-import android.widget.RadioGroup
-import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import me.hyperpods.bridge.IAirPodsControl
@@ -38,8 +33,11 @@ internal class NativeGestureEditors(private val host: NativeEditorHost) {
 
     private fun readLongPressMask(c: IAirPodsControl): Int? {
         val values = host.settingValues() ?: return null
-        val mask = values.confirmedInt("long_press_modes") ?: return null
-        val allowOff = values.confirmedBoolean("allow_off") ?: return null
+        // A documented mask default is only a display seed. Never use it to mark options checked
+        // or as the expected value in a scoped write; start the explicit picker with no checks.
+        val mask = me.hyperpods.bridge.backend.SharedListeningMaskSnapshot.from(values.snapshot)?.mask ?: return null
+        val allowOff = HoldCycleOffPolicy.allowed(
+            values.snapshot.textValues["model_number"].orEmpty(), values.snapshot.textValues)
         return LongPressMaskPolicy.gate(mask, allowOff, supportedHoldMask(c))
     }
 
@@ -184,94 +182,47 @@ internal class NativeGestureEditors(private val host: NativeEditorHost) {
             Toast.makeText(ctx, ModuleStrings.resolve(ctx, "setting_value_sent"), Toast.LENGTH_SHORT).show()
             return
         }
-        val companion = HoldActionValue.from(opening, !left) ?: run {
-            showInitialHoldActions(ctx, screen, c, values, canApply)
-            return
-        }
+        val companion = HoldActionValue.from(opening, !left)
         val current = HoldActionValue.from(opening, left)?.action ?: -1
         val labels = arrayOf(
             holdActionLabel(ctx, HOLD_LISTENING),
             holdActionLabel(ctx, HOLD_ASSISTANT)
         )
-        val dialog = HpDialogBuilder.of(ctx)
+        val builder = HpDialogBuilder.of(ctx)
+        val dialogCtx = builder.contentContext(ctx)
+        val isNight = NativeDialogFactory.systemNight(dialogCtx)
+        val secondaryColor = themeColor(dialogCtx, android.R.attr.textColorSecondary, if (isNight) 0x99FFFFFF.toInt() else 0x99000000.toInt())
+        val dialog = builder
             .setTitle(ModuleStrings.resolve(ctx, if (left) "row_press_hold_left" else "row_press_hold_right"))
             .setSingleChoiceItems(labels, current) { d, which ->
                 if (which !in labels.indices) return@setSingleChoiceItems
                 d.dismiss()
                 if (!canApply()) return@setSingleChoiceItems
-                sendExplicitGesture(ctx, screen, c, ScopedGestureEdit.Side(
-                    opening.deviceAddress, opening.sessionId, left, which, companion))
+                val edit = if (companion != null) {
+                    ScopedGestureEdit.Side(opening.deviceAddress, opening.sessionId, left, which, companion)
+                } else {
+                    ScopedGestureEdit.Actions(
+                        opening.deviceAddress, opening.sessionId,
+                        left = if (left) which else HOLD_LISTENING,
+                        right = if (left) HOLD_LISTENING else which
+                    )
+                }
+                sendExplicitGesture(ctx, screen, c, edit)
             }
             .setNegativeButton(ModuleStrings.resolve(ctx, "inject_cancel"), null)
             .create()
+        if (companion == null) {
+            dialog.addListFooter(TextView(dialogCtx).apply {
+                text = ModuleStrings.resolve(ctx, "hold_single_default_peer_hint")
+                textSize = 14f
+                setTextColor(secondaryColor)
+                setPadding(dp(dialogCtx, 24), dp(dialogCtx, 8), dp(dialogCtx, 24), dp(dialogCtx, 8))
+            })
+        }
         host.showDialog(dialog)
         dialog.expandSingleChoiceLines()
         dialog.showListFromStart()
         dialog.fitPlatformShortChoiceList()
-    }
-
-    /** With no usable companion record, collect two independent choices once in the same dialog. */
-    private fun showInitialHoldActions(ctx: Context, screen: Any, c: IAirPodsControl,
-        values: NativeUiValues, canApply: () -> Boolean) {
-        val opening = values.snapshot
-        val builder = HpDialogBuilder.of(ctx)
-        val dialogCtx = builder.contentContext(ctx)
-        val isNight = NativeDialogFactory.systemNight(dialogCtx)
-        val primaryColor = themeColor(dialogCtx, android.R.attr.textColorPrimary, if (isNight) 0xFFFFFFFF.toInt() else 0xFF111111.toInt())
-        val secondaryColor = themeColor(dialogCtx, android.R.attr.textColorSecondary, if (isNight) 0x99FFFFFF.toInt() else 0x99000000.toInt())
-        val content = LinearLayout(dialogCtx).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(dialogCtx, 24), 0, dp(dialogCtx, 24), dp(dialogCtx, 8))
-        }
-        content.addView(TextView(dialogCtx).apply {
-            text = ModuleStrings.resolve(ctx, "hold_initial_choices")
-            textSize = 14f
-            setTextColor(secondaryColor)
-            setPadding(0, dp(dialogCtx, 8), 0, dp(dialogCtx, 4))
-        })
-        val groups = listOf(true, false).map { left ->
-            content.addView(TextView(dialogCtx).apply {
-                text = ModuleStrings.resolve(ctx, if (left) "app_battery_left" else "app_battery_right")
-                textSize = 15f
-                setTextColor(secondaryColor)
-                setPadding(0, dp(dialogCtx, 16), 0, dp(dialogCtx, 4))
-                isAccessibilityHeading = true
-            })
-            RadioGroup(dialogCtx).apply {
-                tag = if (left) "hold_left_choices" else "hold_right_choices"
-                orientation = RadioGroup.VERTICAL
-                for (action in HOLD_LISTENING..HOLD_ASSISTANT) {
-                    addView(RadioButton(dialogCtx).apply {
-                        id = View.generateViewId()
-                        tag = action
-                        text = holdActionLabel(ctx, action)
-                        textSize = 17f
-                        setTextColor(primaryColor)
-                        minHeight = dp(dialogCtx, 48)
-                    }, RadioGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-                }
-                HoldActionValue.from(opening, left)?.action?.let { check(getChildAt(it).id) }
-                content.addView(this, LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-            }
-        }
-        fun selected(group: RadioGroup): Int? =
-            group.findViewById<RadioButton>(group.checkedRadioButtonId)?.tag as? Int
-        val dialog = builder
-            .setTitle(ModuleStrings.resolve(ctx, "setting_hold_pair"))
-            .setView(ScrollView(dialogCtx).apply { addView(content) })
-            .setPositiveButton(ModuleStrings.resolve(ctx, "inject_apply")) { _, _ ->
-                val l = selected(groups[0]) ?: return@setPositiveButton
-                val r = selected(groups[1]) ?: return@setPositiveButton
-                if (canApply()) sendExplicitGesture(ctx, screen, c,
-                    ScopedGestureEdit.Actions(opening.deviceAddress, opening.sessionId, l, r))
-            }
-            .setNegativeButton(ModuleStrings.resolve(ctx, "inject_cancel"), null)
-            .create()
-        host.showDialog(dialog)
-        fun updateApply() = dialog.setPositiveEnabled(groups.all { selected(it) != null })
-        groups.forEach { it.setOnCheckedChangeListener { _, _ -> updateApply() } }
-        updateApply()
     }
 
     /** Both buds use the same listening-mode set. */
@@ -282,17 +233,22 @@ internal class NativeGestureEditors(private val host: NativeEditorHost) {
             showExplicitHoldModes(ctx, screen, c, canApply)
             return
         }
-        val opening = SharedListeningMaskSnapshot.from(host.settingValues()?.snapshot)
+        val snapshot = host.settingValues()?.snapshot
+        val opening = SharedListeningMaskSnapshot.from(snapshot)
+            ?: snapshot?.takeIf { it.connected && it.sessionId > 0 && it.deviceAddress.isNotBlank() }
+                ?.let { SharedListeningMaskSnapshot(it.deviceAddress, it.sessionId, mask) }
             ?: return
         // 实测：MIUIX 的多选行布局 miuix_appcompat_select_dialog_multichoice 是 singleLine=true
         // （res/ME.xml），塞 "标题\n说明" 会被压成一行 —— 所以多选这里只用单行模式名。
         val supported = supportedHoldMask(c)
+        val allowOff = offAllowedNow()
         val options = listOf(
+            ModuleStrings.resolve(ctx, "setting_option_off") to BIT_OFF,
             ModuleStrings.resolve(ctx, "inject_mode_transparency_full") to BIT_TRANS,
             ModuleStrings.resolve(ctx, "mode_adaptive") to BIT_ADAPTIVE,
             ModuleStrings.resolve(ctx, "mode_anc") to BIT_ANC
         )
-            .filter { supported and it.second != 0 }
+            .filter { supported and it.second != 0 && (it.second != BIT_OFF || allowOff) }
         if (options.isEmpty()) {
             Toast.makeText(ctx, ModuleStrings.resolve(ctx, "inject_hold_modes_unavailable"), Toast.LENGTH_SHORT).show()
             return
@@ -324,8 +280,13 @@ internal class NativeGestureEditors(private val host: NativeEditorHost) {
         dlg.showListFromStart()
         val wired = dlg.setPositiveAction {
             if (!canApply()) { dlg.dismiss(); return@setPositiveAction }
-            if (readLongPressMask(c) != mask ||
-                SharedListeningMaskSnapshot.from(host.settingValues()?.snapshot) != opening) {
+            val currentSnapshot = host.settingValues()?.snapshot
+            val currentMask = readLongPressMask(c)
+            val currentOpening = SharedListeningMaskSnapshot.from(currentSnapshot)
+                ?: currentSnapshot?.takeIf {
+                    it.connected && it.sessionId > 0 && it.deviceAddress.isNotBlank() && currentMask == mask
+                }?.let { SharedListeningMaskSnapshot(it.deviceAddress, it.sessionId, mask) }
+            if (currentMask != mask || currentOpening != opening) {
                 Toast.makeText(ctx, ModuleStrings.resolve(ctx, "setting_values_changed"), Toast.LENGTH_SHORT).show()
                 host.refresh(screen)
                 dlg.dismiss()
@@ -347,7 +308,7 @@ internal class NativeGestureEditors(private val host: NativeEditorHost) {
         canApply: () -> Boolean) {
         val opening = host.settingValues()?.snapshot ?: return
         val supported = supportedHoldMask(c)
-        val allowOff = me.hyperpods.bridge.protocol.SharedSettingPermission.enabled(opening.textValues, "allow_off")
+        val allowOff = offAllowedNow()
         val options = listOf(
             ModuleStrings.resolve(ctx, "setting_option_off") to BIT_OFF,
             ModuleStrings.resolve(ctx, "inject_mode_transparency_full") to BIT_TRANS,
@@ -409,12 +370,12 @@ internal class NativeGestureEditors(private val host: NativeEditorHost) {
     private fun applyListeningModes(ctx: Context, screen: Any, c: IAirPodsControl,
         modeMask: Int, opening: SharedListeningMaskSnapshot): Boolean {
         val previous = readLongPressMask(c)
-        val allowOff = host.settingValues()?.confirmedBoolean("allow_off")
-        if (previous == null || allowOff == null) {
+        if (previous == null) {
             Toast.makeText(ctx, ModuleStrings.resolve(ctx, "device_info_unread"), Toast.LENGTH_SHORT).show()
             return true
         }
-        val effective = LongPressMaskPolicy.gate(modeMask or (previous and BIT_OFF), allowOff, supportedHoldMask(c))
+        val allowOff = offAllowedNow()
+        val effective = LongPressMaskPolicy.gate(modeMask, allowOff, supportedHoldMask(c))
         if (!LongPressMaskPolicy.isUsable(effective)) {
             Toast.makeText(ctx, ModuleStrings.resolve(ctx, "inject_hold_need_two"), Toast.LENGTH_SHORT).show()
             return false
@@ -423,6 +384,13 @@ internal class NativeGestureEditors(private val host: NativeEditorHost) {
             .getOrDefault(AirPodsResult.ERR_PROTOCOL)
         finishGesture(ctx, screen, code)
         return true
+    }
+
+    /** Current-session permission only; NativeUiValues.booleanValue may contain a display default. */
+    private fun offAllowedNow(): Boolean {
+        val values = host.settingValues() ?: return false
+        return HoldCycleOffPolicy.allowed(values.snapshot.textValues["model_number"].orEmpty(),
+            values.snapshot.textValues)
     }
 
     private fun finishGesture(ctx: Context, screen: Any, code: Int) {

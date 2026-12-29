@@ -2,7 +2,9 @@
 <resources>
     <string name="head_title">头部动作</string>
     <string name="head_enable">使用头部动作</string>
-    <string name="head_enable_help">开启时准备通话权限与小爱连接。请完成下方权限与作用域设置；功能是否可用以各项状态为准。</string>
+    <string name="head_enable_off_hint">开启后，可用点头或摇头处理来电和通知。</string>
+    <string name="head_enable_help">使用前请先完成下方的权限和 LSPosed 设置，可用状态会显示在下方。</string>
+    <string name="head_tools">工具与状态</string>
     <string name="head_mapping">点头与摇头</string>
     <string name="head_mapping_default_short">点头确认，摇头取消</string>
     <string name="head_mapping_reversed_short">摇头确认，点头取消</string>

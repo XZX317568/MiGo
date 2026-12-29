@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="system_enhancements_title">系统增强</string>
+    <string name="system_enhancements_title">澎湃系统增强</string>
     <string name="system_enhancements_intro">@string/enhanced_access_intro</string>
 
     <string name="system_enhancements_app_free">App 与日常功能</string>
@@ -14,7 +14,7 @@
     <string name="system_enhancements_system_bluetooth_title">系统蓝牙详情页</string>
     <string name="system_enhancements_system_bluetooth_detail">电量与耳机控制，一页就够。</string>
     <string name="system_enhancements_system_securitycenter_title">官方「电池」小组件</string>
-    <string name="system_enhancements_system_securitycenter_detail">手机管家提供设备电量，接入系统官方原生 2×2 电池组件。</string>
+    <string name="system_enhancements_system_securitycenter_detail">把耳机电量显示在小米官方 2×2「电池」小组件里。</string>
     <string name="system_enhancements_system_hub_title">融合设备中心</string>
     <string name="system_enhancements_system_hub_detail">原生噪声控制，切换聆听模式。</string>
 

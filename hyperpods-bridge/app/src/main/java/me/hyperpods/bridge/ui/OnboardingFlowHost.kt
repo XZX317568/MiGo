@@ -49,7 +49,15 @@ internal class OnboardingFlowHost(private val context: Context) {
         }
         if (draft?.feature != OnboardingProgress.feature(step)) draft = null
         val observations = reconcile(address, granted)
-        if (step == OnboardingProgress.SUMMARY) { view.showSummary(flow); return }
+        if (step == OnboardingProgress.SUMMARY) {
+            val report = checks(snapshot, address, granted)
+            view.showSummary(
+                granted,
+                report[OnboardingSetupChecks.Item.NOTIFICATIONS].status,
+                report[OnboardingSetupChecks.Item.BLE_LOCATION].status
+            )
+            return
+        }
         val feature = OnboardingProgress.feature(step) ?: return
         // Opening/return and changed physical evidence refresh controls, not scroll, paint or replay.
         val targetMismatch = address != null && snapshot != null && !address.equals(snapshot.deviceAddress, true)

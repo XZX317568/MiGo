@@ -83,12 +83,11 @@ class LinkTruthTest {
     }
 
     @Test
-    fun `未知码一律回落 OFFLINE，不抛异常也不越界`() {
+    fun `未知码保留为 UNKNOWN，不抛异常也不伪报离线`() {
         for (unknown in listOf(-1, -100, 3, 4, 99, 1_000, Int.MIN_VALUE, Int.MAX_VALUE)) {
             assertEquals(
-                "未知码 $unknown 必须安全回落 OFFLINE：跨版本客户端通讯不能崩，" +
-                    "更不能把未知状态误报成'控制就绪'",
-                LinkState.OFFLINE,
+                "未知码 $unknown 不能伪装成断开或已连接",
+                null,
                 LinkState.fromCode(unknown)
             )
         }

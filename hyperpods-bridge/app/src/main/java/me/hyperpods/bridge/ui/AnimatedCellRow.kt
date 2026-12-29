@@ -23,6 +23,8 @@ internal class AnimatedCellRow @JvmOverloads constructor(
 
     /** 静态路径：宽度变了就让整棵树上下一帧重排（每次状态变化最多一次）。 */
     fun setCellWidths(widths: IntArray) {
+        val prev = cellWidths
+        if (isLaidOut && !isLayoutRequested && prev != null && prev.contentEquals(widths)) return
         cellWidths = widths
         requestLayout()
     }
@@ -59,7 +61,7 @@ internal class AnimatedCellRow @JvmOverloads constructor(
             if (child.visibility == View.GONE) continue
             val w = widths[index].coerceAtLeast(0)
             val lp = child.layoutParams
-            val heightSpec = if (lp.height == ViewGroup.LayoutParams.MATCH_PARENT || lp.height < 0)
+            val heightSpec = if (lp.height == ViewGroup.LayoutParams.MATCH_PARENT)
                 MeasureSpec.makeMeasureSpec(available.coerceAtLeast(0), MeasureSpec.EXACTLY)
             else MeasureSpec.makeMeasureSpec(available.coerceAtLeast(0), MeasureSpec.AT_MOST)
             child.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), heightSpec)
@@ -86,7 +88,7 @@ internal class AnimatedCellRow @JvmOverloads constructor(
             // MATCH_PARENT 的格子拿到确定的槽高；需要换行的标签按内容量高度。
             val heightSpec = when {
                 heightMode == MeasureSpec.UNSPECIFIED -> MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
-                lp.height == ViewGroup.LayoutParams.MATCH_PARENT || lp.height < 0 ->
+                lp.height == ViewGroup.LayoutParams.MATCH_PARENT ->
                     MeasureSpec.makeMeasureSpec(available, MeasureSpec.EXACTLY)
                 else -> MeasureSpec.makeMeasureSpec(available, MeasureSpec.AT_MOST)
             }

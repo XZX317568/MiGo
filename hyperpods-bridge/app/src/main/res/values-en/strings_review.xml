@@ -13,7 +13,7 @@
     <string name="review_ear_detail">Remove an earbud to pause. Put it back to resume only the player MiGo paused.</string>
     <string name="ear_playback_setup_title">Check connection and permissions</string>
     <string name="ear_playback_setup_action">Diagnostics and recovery</string>
-    <string name="ear_playback_setup_detail">Automatic ear playback is unavailable. Enable MiGo and its Bluetooth scope in LSPosed. After an update or scope change, finish calls and pause playback before restarting your phone.</string>
+    <string name="ear_playback_setup_detail">Automatic wear pause/resume isn\'t available yet. Enable MiGo in LSPosed, check the Bluetooth scope, and restart your phone.</string>
     <string name="ear_playback_platform_unsupported">This system does not support automatic ear playback. Your preference is saved; you can still control playback manually.</string>
     <string name="review_sleep_detail">Pause media automatically when you fall asleep.</string>
     <string name="review_hr_unsupported">The separate heart-rate sensor is available only on Powerbeats Pro 2.</string>

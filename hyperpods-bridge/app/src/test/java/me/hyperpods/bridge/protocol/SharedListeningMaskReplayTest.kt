@@ -26,14 +26,36 @@ class SharedListeningMaskReplayTest {
         assertEquals(6, f.state.longPressNoiseModes)
     }
 
-    @Test fun matchingReportPreservesUntouchedModesAndPendingCannotBecomeANewBaseline() {
+    @Test fun removingOffNeedsNoPermissionReadbackAndDoesNotChangePermission() {
+        val f = SessionSettingsControllerTest.Fixture()
+        f.report(0x1a, 15)
+        assertEquals("unknown", f.controller.settingStatusFields()["setting_allow_off_state"])
+
+        assertEquals(AirPodsResult.OK, f.controller.applySharedListeningMaskEdit(f.edit(15, 14)))
+
+        assertEquals(listOf(0x1a to listOf(14)), f.wire.commands)
+        assertEquals("unknown", f.controller.settingStatusFields()["setting_allow_off_state"])
+    }
+
+    @Test fun confirmedDisallowNeverSilentlyWritesASmallerMask() {
+        val f = fixture()
+        f.report(0x34, 2)
+        val before = f.prefs.saved.toMap()
+        assertEquals(AirPodsResult.ERR_NOT_READY, f.controller.applySharedListeningMaskEdit(f.edit(7, 15)))
+        assertTrue(f.wire.commands.isEmpty())
+        assertEquals(before, f.prefs.saved)
+        f.report(0x34, 1)
+        assertEquals(AirPodsResult.OK, f.controller.applySharedListeningMaskEdit(f.edit(7, 15)))
+        assertEquals(listOf(0x1a to listOf(15)), f.wire.commands)
+    }
+
+    @Test fun matchingReportPreservesUntouchedModesAndAcceptedWriteStaysEditable() {
         val f = fixture()
         assertEquals(AirPodsResult.OK, f.controller.applySharedListeningMaskEdit(f.edit()))
         assertEquals(listOf(0x1a to listOf(15)), f.wire.commands)
-        assertEquals(AirPodsResult.ERR_NOT_READY, f.controller.applySharedListeningMaskEdit(f.edit(15, 14)))
-        assertEquals(1, f.wire.commands.size)
-        f.report(0x1a, 15)
+        // Write-only firmware keeps the accepted mask editable so 3 or 4 modes can be toggled seamlessly.
         assertEquals(AirPodsResult.OK, f.controller.applySharedListeningMaskEdit(f.edit(15, 14)))
+        assertEquals(2, f.wire.commands.size)
         assertEquals(0x1a to listOf(14), f.wire.commands.last())
         assertEquals(0, f.state.pressHoldLeft)
         assertEquals(0, f.state.pressHoldRight)
@@ -53,10 +75,10 @@ class SharedListeningMaskReplayTest {
         assertEquals(AirPodsResult.ERR_INVALID_ARG,
             f.controller.applySharedListeningMaskEdit(edit.copy(target = 0)))
         f.sessionId++
-        assertEquals(AirPodsResult.ERR_NOT_READY, f.controller.applySharedListeningMaskEdit(f.edit()))
+        // A stale sessionId is rejected; current sessionId can keep editing from same-device history.
+        assertEquals(AirPodsResult.ERR_NOT_READY, f.controller.applySharedListeningMaskEdit(edit))
         assertTrue(f.wire.commands.isEmpty())
-        f.report(0x34, 1)
-        assertEquals(AirPodsResult.OK, f.controller.setLongPressNoiseModes(6))
+        assertEquals(AirPodsResult.OK, f.controller.applySharedListeningMaskEdit(f.edit(7, 6)))
         assertEquals(0x1a to listOf(6), f.wire.commands.single())
     }
 }

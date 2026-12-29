@@ -158,10 +158,14 @@ class NativeFeaturePageReplayTest {
 
     @Test fun aHundredRealPreferencePaintsNeverReadTheRemoteServiceOnMain() {
         startPage()
+        val navigator = requireNotNull(page.nativeNavigator)
+        // Conversation is a tone detail. Materialize the real row before measuring repaints.
+        navigator.open("tone"); idle(100)
+        assertTrue(row(KEY_CONVERSATION).isEnabled)
         api.mainReads.clear()
         val reads = api.snapshotReads
         repeat(100) {
-            page.renderer.syncPreferenceStates(fragment.preferenceScreen)
+            page.renderer.syncPreferenceStates(navigator.currentScreen)
             page.refreshListeningPresentation()
         }
         idle(1)
@@ -213,7 +217,8 @@ class NativeFeaturePageReplayTest {
         assertSame(conversation, row(KEY_CONVERSATION))
         assertEquals(widget, conversation.widgetLayoutResource)
         assertTrue(conversation.javaClass.getMethod("isChecked").invoke(conversation) as Boolean)
-        assertEquals(ModuleStrings.resolve(host, "row_conversation_sub"), conversation.summary)
+        assertEquals(ModuleStrings.resolve(host, "row_conversation_sub") + " · " +
+            ModuleStrings.resolve(host, "setting_value_recalled"), conversation.summary)
         assertFalse(conversation.isEnabled)
         assertFalse(oldGuard())
         assertFalse(conversation.callChangeListener(false))
@@ -315,6 +320,89 @@ class NativeFeaturePageReplayTest {
         idle(1_100)
         assertNotNull(page.nativeNavigator)
         assertEquals("resume refreshes the page, not the former editor request", 0, retries)
+    }
+
+    @Test fun preferenceTypeRemembersOnlySuccessfulMatchesForTheRequestingLoader() {
+        class Loader : ClassLoader(Preference::class.java.classLoader) {
+            var misses = 0
+            override fun loadClass(name: String): Class<*> {
+                if (name == "host.Absent") {
+                    misses++
+                    throw ClassNotFoundException(name)
+                }
+                return super.loadClass(name)
+            }
+        }
+        val first = Loader()
+        val next = Loader()
+        val type = NativePreferenceType("host.Absent", Preference::class.java.name)
+        repeat(4) { assertSame(Preference::class.java, type.resolve(first)) }
+        assertEquals(1, first.misses)
+        assertNull(type.cached(next))
+        assertSame(Preference::class.java, type.resolve(next))
+        assertEquals(1, next.misses)
+        val unavailable = NativePreferenceType("host.Absent")
+        repeat(2) { assertNull(unavailable.resolve(next)) }
+        assertEquals(3, next.misses)
+    }
+
+    @Test fun firstAttachmentBuildsTheDirectoryBeforeTheDelayedRetryAndOnlyOnce() {
+        val activity = activityController.get()
+        activity.setContentView(FrameLayout(activity))
+        page.onFragmentUi(fragment)
+        assertNull(page.nativeNavigator)
+        activity.setContentView(fragment.view)
+        assertNull("Do not build the preference tree in the host traversal", page.nativeNavigator)
+        idle(1)
+        val navigator = requireNotNull(page.nativeNavigator)
+        assertNotNull(navigator.find("hyperpods_page_entry_tone"))
+        assertNull(navigator.find(KEY_GRP_LISTEN))
+        assertNull(navigator.find(KEY_MIC))
+        services.deliver(api)
+        idle(1100)
+        assertSame(navigator, page.nativeNavigator)
+        assertEquals(1, services.binds)
+        assertTrue(api.writes.isEmpty())
+    }
+
+    @Test fun attachedNestedHostRowsRetainTheirOriginalStateOnRelease() {
+        val parent = PreferenceCategory(host).apply { key = "native_parent" }
+        fragment.preferenceScreen.addPreference(parent)
+        val leaf = Preference(host).apply { key = "native_name"; title = "重命名"; summary = "before" }
+        parent.addPreference(leaf)
+        assertEquals(1, NativePreferenceAccess.groupSize(parent))
+        assertNull(NativePreferenceAccess.groupSize(leaf))
+        startPage()
+        assertEquals("名称", leaf.title)
+        page.releasePage()
+        assertSame(parent, leaf.parent)
+        assertEquals("重命名", leaf.title)
+        assertEquals("before", leaf.summary)
+        assertTrue(api.writes.isEmpty())
+    }
+
+    @Test fun pauseCancelsQueuedDirectoryAfterAttach() {
+        val activity = activityController.get()
+        activity.setContentView(FrameLayout(activity))
+        page.onFragmentUi(fragment)
+        activity.setContentView(fragment.view)
+        page.pause()
+        idle(1100)
+        assertNull(page.nativeNavigator)
+        assertEquals(0, services.binds)
+        assertTrue(api.writes.isEmpty())
+    }
+
+    @Test fun pausedBeforeFirstAttachDoesNotBuildOrSubscribe() {
+        val activity = activityController.get()
+        activity.setContentView(FrameLayout(activity))
+        page.onFragmentUi(fragment)
+        page.pause()
+        activity.setContentView(fragment.view)
+        idle(1100)
+        assertNull(page.nativeNavigator)
+        assertEquals(0, services.binds)
+        assertTrue(api.writes.isEmpty())
     }
 
     @Test fun appleHierarchyKeepsCoreCareAndNamedExtensionsInSeparateNativeCards() {
@@ -866,7 +954,7 @@ class NativeFeaturePageReplayTest {
         assertTrue(api.writes.isEmpty())
     }
 
-    @Test fun unknownReadbacksRemoveTheSwitchWidgetAndRestoreItAfterReadback() {
+    @Test fun unknownReadbacksNeverPresentDefaultChoicesAsCurrentAndRestoreReports() {
         val manager = fragment.preferenceManager
         val screen = manager.createPreferenceScreen(host)
         val toggle = CheckBoxPreference(host).apply { key = "hyperpods_toggle_volume_swipe"; isChecked = true }
@@ -882,10 +970,12 @@ class NativeFeaturePageReplayTest {
             { root, key -> (root as PreferenceScreen).findPreference<Preference>(key) }, {}, { emptySet() })
         renderer.syncPreferenceStates(screen)
         assertTrue(toggle.isChecked)
-        assertEquals("an unknown value must not render an Off or On check", 0, toggle.widgetLayoutResource)
-        assertTrue("unknown can open an explicit choice without assuming Off", toggle.isEnabled)
+        assertEquals("defaults must restore the host switch widget", originalWidget, toggle.widgetLayoutResource)
+        assertTrue("defaulted toggle stays operable", toggle.isEnabled)
         val unread = ModuleStrings.resolve(host, "device_info_unread")
-        listOf(toggle, choice, tone, eq).forEach { assertEquals(it.key, unread, it.summary) }
+        listOf(toggle, choice, tone, eq).forEach {
+            assertEquals("no invented current value for " + it.key, unread, it.summary.toString())
+        }
         assertTrue(api.writes.isEmpty())
         val reported = me.hyperpods.bridge.backend.ControlUiSnapshot(SESSION, 1, ADDRESS, true, 0,
             mapOf("model_number" to "A3049", "setting_volume_swipe_state" to "confirmed",
@@ -907,8 +997,9 @@ class NativeFeaturePageReplayTest {
         startPage()
         val tone = row(KEY_IN_CASE_TONE)
         assertTrue(tone.isEnabled)
-        assertEquals(0, tone.widgetLayoutResource)
-        assertFalse("unknown must not toggle the hidden default", tone.callChangeListener(true))
+        assertFalse("default must replace unread summary: ${tone.summary}",
+            tone.summary.toString() == ModuleStrings.resolve(host, "device_info_unread"))
+        assertFalse("unknown must not toggle straight from the row", tone.callChangeListener(true))
         val dialog = requireNotNull(ShadowAlertDialog.getLatestAlertDialog())
         assertEquals(-1, dialog.listView.checkedItemPosition)
         assertTrue(api.writes.isEmpty())
@@ -918,15 +1009,17 @@ class NativeFeaturePageReplayTest {
         assertFalse(dialog.isShowing)
     }
 
-    @Test fun unreadChoiceCannotApplyAfterConnectionIsLost() {
+    @Test fun defaultedToggleShowsDefaultAndCannotApplyAfterConnectionIsLost() {
         api.snapshotOverride = me.hyperpods.bridge.backend.ControlUiSnapshot(
             SESSION, 1, ADDRESS, true, 0,
             textValues = mapOf("model_number" to "A3049", "setting_software_mute_state" to "unknown"))
         startPage()
-        assertFalse(row("hyperpods_toggle_software_mute").callChangeListener(true))
-        val dialog = requireNotNull(ShadowAlertDialog.getLatestAlertDialog())
+        val toggle = row("hyperpods_toggle_software_mute")
+        assertTrue(toggle.isEnabled)
+        assertFalse("default must replace unread summary: ${toggle.summary}",
+            toggle.summary.toString() == ModuleStrings.resolve(host, "device_info_unread"))
         api.push(false); idle(1)
-        dialog.listView.performItemClick(null, 0, 0)
+        assertFalse(toggle.callChangeListener(true))
         assertTrue(api.writes.isEmpty())
     }
 
@@ -941,11 +1034,13 @@ class NativeFeaturePageReplayTest {
             { root, key -> (root as PreferenceScreen).findPreference<Preference>(key) }, {}, { emptySet() })
         renderer.syncPreferenceStates(screen)
         assertTrue(toggle.isChecked)
-        assertEquals(ModuleStrings.resolve(host, "row_conversation_sub"), toggle.summary)
+        assertEquals(ModuleStrings.resolve(host, "row_conversation_sub") + " · " +
+            ModuleStrings.resolve(host, "setting_value_sent"), toggle.summary)
         state = state.copy(textValues = state.textValues + ("setting_conversation_state" to "failed"))
         renderer.syncPreferenceStates(screen)
         assertFalse(toggle.isChecked)
-        assertEquals(ModuleStrings.resolve(host, "row_conversation_sub"), toggle.summary)
+        assertEquals(ModuleStrings.resolve(host, "row_conversation_sub") + " · " +
+            ModuleStrings.resolve(host, "setting_value_failed"), toggle.summary)
         state = state.copy(textValues = (state.textValues - "setting_conversation_target") +
             ("setting_conversation_state" to "confirmed") + ("setting_conversation_confirmed" to "true"))
         renderer.syncPreferenceStates(screen)

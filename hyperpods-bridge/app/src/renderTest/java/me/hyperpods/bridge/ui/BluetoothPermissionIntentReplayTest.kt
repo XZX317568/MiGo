@@ -201,7 +201,7 @@ class BluetoothPermissionIntentReplayTest {
     private fun diagnostic(label: Int) {
         val view = activity.findViewById<DiagnosticsView>(R.id.diagnosticsView)
         // Use production popup row actions without depending on timing or starting a widget scan.
-        val offline = DiagnosticReader.connection(DiagnosticReader.Observation(connected = false))
+        val offline = DiagnosticReader.connection(DiagnosticReader.Observation(started = true, connected = false, linkState = 2))
         val bluetooth = DiagnosticReader.read(activity, DiagnosticReader.Observation())
             .single { it.kind == DiagnosticKind.BLUETOOTH }
         val model = MainActivity::class.java.getDeclaredMethod("getDiagnosticsModel")
@@ -375,33 +375,30 @@ class BluetoothPermissionIntentReplayTest {
         assertOneConnectionRequest()
     }
 
-    @Test fun partialDetailsReturnAfterRestoreEndsTheClickEvenIfAccessChangesLater() {
+    @Test fun settingsReturnWithOnlyConnectDispatchesTheRestoredClickOnce() {
         launch(guide = true, details = true)
         clickTag(CONNECT)
         details()
         shadowOf(app).grantPermissions(Manifest.permission.BLUETOOTH_CONNECT)
         restore(granted = false)
-        passive()
-        controller.pause()
-        grant()
-        controller.resume()
-        passive()
+        assertOneConnectionRequest()
     }
 
-    @Test fun aRuntimePromptSurvivesAnEarlyResumeButAPartialGrantDoesNot() {
+    @Test fun runtimeGrantOfOnlyConnectContinuesAfterAnEarlyResume() {
         launch(guide = true)
         clickTag(CONNECT)
         controller.pause().resume()
         assertTrue(flag("connectAfterPermission"))
         shadowOf(app).grantPermissions(Manifest.permission.BLUETOOTH_CONNECT)
-        // Even a success payload cannot replace a real SCAN grant.
-        reply(true)
-        passive()
-        activity.rationale = true
-        clickTag(GRANT)
-        grant()
-        reply(true, setOf(Manifest.permission.BLUETOOTH_SCAN))
-        controller.pause().resume()
+        reply(false) // Read the actual grant, not the return payload or the optional SCAN grant.
+        assertOneConnectionRequest()
+    }
+
+    @Test fun scanGrantAloneCannotAuthorizeThePendingConnect() {
+        launch(guide = true)
+        clickTag(CONNECT)
+        shadowOf(app).grantPermissions(Manifest.permission.BLUETOOTH_SCAN)
+        reply(true) // The result payload cannot replace actual CONNECT permission.
         passive()
     }
 

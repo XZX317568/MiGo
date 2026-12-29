@@ -142,3 +142,15 @@ enum class ChoiceFeature(
     }
 }
 
+/**
+ * Shared AACP settings that some firmware accepts writes for but never reports back.
+ * UI may show [BoolFeature.defaultOn] for the matching write-only toggles instead of a
+ * permanent "未读取" placeholder; readback-capable settings stay honest when unknown.
+ */
+internal val writeOnlySettings: Set<String> = setOf(
+    "mic_mode", "press_hold_left", "press_hold_right", "long_press_modes",
+    "auto_answer", "software_mute", "in_case_tone", "siri_multitone", "allow_off", "ppe",
+    "hrm", "system_siri_message", "in_case_tone_volume", "dynamic_end_of_charge", "hps_gain_swipe",
+    "eq_enabled", "eq_low", "eq_mid", "eq_high"
+)
+

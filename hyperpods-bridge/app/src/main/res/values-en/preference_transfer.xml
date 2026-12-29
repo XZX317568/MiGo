@@ -51,7 +51,7 @@
     <string name="transfer_section_failed">Save could not be confirmed</string>
     <string name="transfer_section_skipped">Skipped</string>
     <string name="transfer_partial_failure">Some settings could not be written to storage, but may already apply in this session. Check those settings before retrying.</string>
-    <string name="transfer_deferred">Automatic connection and multi-device compatibility choices apply on your next manual connection or normal service reload. The audio-return policy updates immediately; import does not start a connection.</string>
+    <string name="transfer_deferred">Auto-connect and multi-device options take effect the next time your earbuds connect. Auto-switch updates immediately.</string>
     <string name="transfer_value">%1$s: %2$s</string>
     <string name="transfer_on">On</string>
     <string name="transfer_off">Off</string>

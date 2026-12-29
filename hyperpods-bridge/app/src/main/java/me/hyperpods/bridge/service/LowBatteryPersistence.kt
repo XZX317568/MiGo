@@ -1,8 +1,7 @@
 package me.hyperpods.bridge.service
 
 /**
- * 低电量提醒去重的持久化（复核 L3）：以前 `lowBatteryShown` 只在内存里，服务进程重启后
- * 仍 ≤20% 的耳机还会再提醒一次，与「一条会话只提醒一次」的承诺不符。
+ * 低电量提醒去重的持久化：保留已提醒耳机与 20 / 10 / 5% 当前档位，兼容只有耳机集合的旧记录。
  *
  * 这里只管「值不值得恢复」与编解码；TTL 是安全网（进程死掉且没有收到断连回调时，
  * 旧记录不能无限期压掉新提醒）。
@@ -26,4 +25,24 @@ internal object LowBatteryPersistence {
         .mapNotNull { it.trim().toIntOrNull() }
         .filter { it >= 0 }
         .toSet()
+
+    /** Additive stage record; an older saved bud id still resumes at the original 20% tier. */
+    fun encodeThresholds(values: Map<Int, Int>): String = values.entries
+        .filter { (bud, threshold) -> bud in LowBatteryAlert.BUDS && isThreshold(threshold) }
+        .sortedBy { it.key }
+        .joinToString(",") { (bud, threshold) -> "$bud:$threshold" }
+
+    fun decodeThresholds(raw: String?, notified: Set<Int>): Map<Int, Int> {
+        val decoded = raw.orEmpty().split(',').mapNotNull { token ->
+            val fields = token.trim().split(':', limit = 2)
+            if (fields.size != 2) return@mapNotNull null
+            val bud = fields[0].toIntOrNull() ?: return@mapNotNull null
+            val threshold = fields[1].toIntOrNull() ?: return@mapNotNull null
+            if (bud !in LowBatteryAlert.BUDS || !isThreshold(threshold)) null else bud to threshold
+        }.toMap()
+        return notified.sorted().associateWith { decoded[it] ?: LowBatteryAlert.NOTIFY_AT_OR_BELOW }
+    }
+
+    private fun isThreshold(value: Int) = value == LowBatteryAlert.NOTIFY_AT_OR_BELOW ||
+        value == LowBatteryAlert.NEXT_NOTIFY_AT_OR_BELOW || value == LowBatteryAlert.FINAL_NOTIFY_AT_OR_BELOW
 }

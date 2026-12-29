@@ -34,9 +34,12 @@ class HookProcessFilterTest {
     }
 
     @Test
-    fun milinkHooksOnlyMainServiceProcess() {
+    fun milinkHooksMainAndUiServiceProcesses() {
         assertTrue(HookProcessFilter.shouldHookCirculate("com.milink.service"))
+        assertTrue(HookProcessFilter.shouldHookCirculate("com.milink.service:ui"))
         assertFalse(HookProcessFilter.shouldHookCirculate("com.milink.service:audio"))
+        assertFalse(HookProcessFilter.shouldHookCirculate("com.milink.service:core"))
+        assertFalse(HookProcessFilter.shouldHookCirculate("com.milink.service:subSystemHealth"))
     }
 
     @Test

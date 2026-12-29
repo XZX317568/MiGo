@@ -137,6 +137,25 @@ open class MainActivity : AppCompatActivity(), IosHost {
         ViewModelProvider(this)[ConnectionRecoveryModel::class.java].recovery
     }
     private var recoveryView: ConnectionRecoveryView? = null
+    private var homeHeroStage: View? = null
+    private var homeHeaderView: View? = null
+    private var homeScrollContent: View? = null
+    private var listeningModeHeader: View? = null
+    private var listeningModeCard: View? = null
+    private var volumeSectionHeader: View? = null
+    private var volumeCard: View? = null
+    private var standbyStartedAtMs: Long? = null
+    private var autoConnectStandbyAttempted = false
+    private var autoConnectStandbyPending = false
+    private val standbyAutoConnectRunnable = Runnable {
+        if (feedbackVisible && !isFinishing && !isDestroyed && !connectionRecovery.pending &&
+            lastRecoveryState == ConnectionRecovery.State.STANDBY && !isOnboardingVisible()) {
+            reconnect(null, autoStandby = true)
+        }
+    }
+    private val standbyRevealRunnable = Runnable {
+        if (!isFinishing && !isDestroyed) refreshHeader()
+    }
     private var lastRecoveryState = ConnectionRecovery.State.HIDDEN
     private var permissionNeedsSettings = false
     private var onboardingView: OnboardingView? = null
@@ -151,6 +170,9 @@ open class MainActivity : AppCompatActivity(), IosHost {
     private lateinit var btnBack: View
     private lateinit var navAction: TextView
     private lateinit var navHairline: View
+    private lateinit var navGlassBackdrop: NavBarGlassView
+    private var navOverlayHeight = 0
+    private val baseScrollTopPadding = java.util.WeakHashMap<View, Int>()
 
     private val pageStack = ArrayDeque<PageEntry>()
     private val sidebarPaths = linkedMapOf<String, List<PageEntry>>()
@@ -284,6 +306,7 @@ open class MainActivity : AppCompatActivity(), IosHost {
     private var homeBatteryTarget: BatteryTarget? = null
     private val blePermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         bleObservation?.recheckAccess()
+        refresh()
         // Permission approval is not a new scan request; the refresh button remains explicit.
     }
 
@@ -350,12 +373,6 @@ open class MainActivity : AppCompatActivity(), IosHost {
         uiHandler.postDelayed(stateRefresh, STATE_REFRESH_COALESCE_MS)
     }
 
-    /**
-     * 连接真值三态：0 = 控制在线，1 = 仅系统连接（控制待命），2 = 真未连接。
-     * 只由服务推送（[IAirPodsCallback.onLinkState]）与每次刷新时的 `getLinkState()` 更新。
-     */
-    @Volatile private var linkState = 0
-
     private var callback: IAirPodsCallback? = null
 
     private fun registerControlCallback(owner: IAirPodsControl) {
@@ -394,7 +411,7 @@ open class MainActivity : AppCompatActivity(), IosHost {
         override fun onLinkState(state: Int) {
             uiHandler.post {
                 if (isDestroyed || !feedbackVisible || callback !== this || control !== owner) return@post
-                linkState = state
+                // A callback is only a refresh hint; its target may have changed before it arrives.
                 scheduleStateRefresh()
             }
         }
@@ -409,9 +426,7 @@ open class MainActivity : AppCompatActivity(), IosHost {
             if (isOnboardingVisible()) { setupHost.invalidate(); refresh() }
             return@registerForActivityResult
         }
-        if (requiredPermissions().all {
-                ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED
-            }) {
+        if (hasBluetoothPermissions()) {
             resumeBluetoothAction()
         } else {
             cancelBluetoothAction()
@@ -562,6 +577,7 @@ open class MainActivity : AppCompatActivity(), IosHost {
         }
         // The old Activity removed its callbacks. Keep the request's original deadline.
         scheduleConnectionTimeout()
+        diagnosticsModel.useNoticeLocales(resources.configuration.locales)
         diagnosticsModel.state.observe(this) { report ->
             diagnosticsView?.render(report)
             syncDiagnosticIssuesSheet(report)
@@ -581,8 +597,13 @@ open class MainActivity : AppCompatActivity(), IosHost {
         btnBack = findViewById(R.id.btnBack)
         navAction = findViewById(R.id.btnNavAction)
         navHairline = findViewById(R.id.navHairline)
+        navGlassBackdrop = findViewById(R.id.navGlassBackdrop)
+        navGlassBackdrop.sourceView = pageContainer
         val navBar = findViewById<View>(R.id.navBar)
-        navLayoutListener = android.view.ViewTreeObserver.OnGlobalLayoutListener { fitNavTitle() }.also {
+        navLayoutListener = android.view.ViewTreeObserver.OnGlobalLayoutListener {
+            fitNavTitle()
+            syncNavGlassGeometry(navBar)
+        }.also {
             navBar.viewTreeObserver.addOnGlobalLayoutListener(it)
         }
         btnBack.setOnClickListener {
@@ -592,7 +613,9 @@ open class MainActivity : AppCompatActivity(), IosHost {
 
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.appRoot)) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            v.setPadding(bars.left, 0, bars.right, bars.bottom)
+            navBar.setPadding(navBar.paddingLeft, bars.top, navBar.paddingRight, navBar.paddingBottom)
+            navBar.post { syncNavGlassGeometry(navBar) }
             insets
         }
 
@@ -742,10 +765,16 @@ open class MainActivity : AppCompatActivity(), IosHost {
         setupHost.invalidate()
         persistSetupPosition()
         pageStack.last().position.capture(0)
-        onboardingView?.showStep(onboardingStep, reviewing = !onboardingAutomatic)
+        onboardingView?.let(::renderOnboardingStep)
         updateNavBar(pageStack.last(), animate = false)
         refresh()
     }
+
+    private fun renderOnboardingStep(view: OnboardingView) = view.showStep(
+        onboardingStep,
+        reviewing = !onboardingAutomatic,
+        returnsToHelp = pageStack.elementAtOrNull(pageStack.size - 2)?.key == "more"
+    )
 
     private fun persistSetupPosition() {
         if (!onboardingAutomatic) return
@@ -806,7 +835,10 @@ open class MainActivity : AppCompatActivity(), IosHost {
                         it.status == OnboardingSetupChecks.Status.VERIFIED
                 }
                 if (later) flow.skipOpen(report)
-                else if (!report.canContinue && !permissionVerified) return
+                else if (!report.canContinue && !permissionVerified) {
+                    resolveSetupCheck(OnboardingSetupChecks.Item.BLUETOOTH_PERMISSION)
+                    return
+                }
             }
             OnboardingProgress.SUMMARY -> { finishOnboarding(); return }
             else -> {
@@ -839,6 +871,7 @@ open class MainActivity : AppCompatActivity(), IosHost {
                     .onFailure { toast(getString(R.string.setup_hint_settings)) }
             OnboardingSetupChecks.Item.HEADPHONE_MODEL -> DiagnosticSupportActivity.open(this)
             OnboardingSetupChecks.Item.NOTIFICATIONS -> requestOnboardingNotifications()
+            OnboardingSetupChecks.Item.BLE_LOCATION -> requestOnboardingBleLocation()
         }
     }
 
@@ -882,6 +915,28 @@ open class MainActivity : AppCompatActivity(), IosHost {
             !prefs.getBoolean(KEY_NOTIFICATION_ASKED, false)) {
             maybeRequestNotificationPermission()
         } else openNotificationSettings()
+    }
+
+    private fun requestOnboardingBleLocation() {
+        val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+        val missing = me.hyperpods.bridge.protocol.AndroidBleObservation.requiredPermissions().filter {
+            ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
+        }
+        if (missing.isEmpty()) {
+            bleObservation?.recheckAccess()
+            refresh()
+            return
+        }
+        val askedBefore = prefs.getBoolean(KEY_BLE_LOCATION_ASKED, false)
+        val canPrompt = !askedBefore || missing.any {
+            ActivityCompat.shouldShowRequestPermissionRationale(this, it)
+        }
+        if (canPrompt) {
+            prefs.edit().putBoolean(KEY_BLE_LOCATION_ASKED, true).apply()
+            blePermissions.launch(missing.toTypedArray())
+        } else {
+            openApplicationSettings()
+        }
     }
 
     private fun serializePath(path: List<PageEntry>) = ArrayList(path.map { entry ->
@@ -1116,6 +1171,8 @@ open class MainActivity : AppCompatActivity(), IosHost {
         refreshScheduled = false
         // The retained request keeps its original deadline; onResume observes expiry.
         uiHandler.removeCallbacks(connectionTimeout)
+        uiHandler.removeCallbacks(standbyRevealRunnable)
+        uiHandler.removeCallbacks(standbyAutoConnectRunnable)
         UiSessionRegistry.onSurfaceHidden()
         HpControlBus.clearModeFeedback()
         finishPageTransition()
@@ -1149,6 +1206,8 @@ open class MainActivity : AppCompatActivity(), IosHost {
         bleObservation = null
         pairedLoadGeneration++
         connectionExecutor.shutdown()
+        uiHandler.removeCallbacks(standbyRevealRunnable)
+        uiHandler.removeCallbacks(standbyAutoConnectRunnable)
         pairedAirPodsView = null
         unregisterReceiver(chargingReceiver)
         uiHandler.removeCallbacksAndMessages(null)
@@ -1281,9 +1340,10 @@ open class MainActivity : AppCompatActivity(), IosHost {
          * 读取失败一律保守取「不支持」(supportsCapability / read 都自带 fallback)。
          */
         fun liveGateContext(): ListeningModeMask.GateContext {
-            // 三态：只有设备确认不允许(false)才把「关闭」位排除；读不到(null)按显示处理（OI-K174）。
-            // 读的是状态快照（observeNow 刷新），不在页面刷新/点击路径额外打 Binder。
-            val allowOff = offSegmentVisible(HpControlBus.allowOffOrNull())
+            // Pro 2/3 require a current permission value; unread is not permission. Other
+            // supported mode models always expose Off and do not use allow_off.
+            val requiresOffPermission = HpControlBus.supportsCapability(Capability.OFF_MODE_PERMISSION.name)
+            val allowOff = !requiresOffPermission || offSegmentEnabled(HpControlBus.allowOffOrNull())
             val listeningOk = HpControlBus.supportsCapability(Capability.LISTENING_MODE.name)
             val adaptiveOk = listeningOk && HpControlBus.supportsCapability(Capability.ADAPTIVE_AUDIO.name)
             val transparencyOk = HpControlBus.displayedTransparency()
@@ -1300,34 +1360,47 @@ open class MainActivity : AppCompatActivity(), IosHost {
         /** 服务端当前的**有效**掩码(读回来先过闸:隐藏的 Off / 不支持的自适应不进计数)。 */
         fun liveEffectiveMask(gate: ListeningModeMask.GateContext): Int? {
             if (!HpControlBus.isConnected || gate.supportedMask == 0) return null
-            val mask = HpControlBus.setting("long_press_modes").intValue()?.takeIf { it in 1..15 }
-                ?: (ListeningModeMask.ANC or ListeningModeMask.TRANSPARENCY or ListeningModeMask.ADAPTIVE)
-            val allowOff = HpControlBus.confirmedSettingBoolean("allow_off")
-                ?: HpControlBus.setting("allow_off").booleanValue()
-                ?: false
-            return ListeningModeMask.gate(mask, allowOff, gate.supportedMask)
+            val mask = HpControlBus.listeningMaskSnapshot()?.mask ?: return null
+            return ListeningModeMask.gate(mask, gate.allowOff, gate.supportedMask)
         }
 
+        var draftMask = 0
+        var draftScope: Pair<Long, String>? = null
+
         /**
-         * 把三格一次性刷成 [current]:勾选 + 显示/隐藏。单点成功后别格可能一起变,不能只刷被点的那格;
+         * 把四格一次性刷成 [current]:勾选 + 显示/隐藏。单点成功后别格可能一起变,不能只刷被点的那格;
          * 型号不支持的那格(如老机型上的自适应)也在这里收起 —— 与底槽分段同一口径。
          */
         fun bindAll(current: Int?, gate: ListeningModeMask.GateContext) {
+            val session = HpControlBus.sessionToken()
+            if (current != null || draftScope != session) {
+                draftMask = 0
+                draftScope = if (current == null) session else null
+            }
+            val displayed = current ?: ListeningModeMask.gate(draftMask, gate.allowOff, gate.supportedMask)
+            val failNote = IosRow.appStatusKey(HpControlBus.setting("long_press_modes").statusKey)
+                ?.takeIf { it == "setting_value_failed" }
+                ?.let { key ->
+                    val res = resources.getIdentifier(key, "string", packageName)
+                    if (res != 0) context.getString(res) else null
+                }
             PRESS_HOLD_MODES.forEachIndexed { i, m ->
                 val row = modeRows.getOrNull(i) ?: return@forEachIndexed
                 row.visibility = if (m.bit in gate.liveBits) View.VISIBLE else View.GONE
                 row.bind(
                     context.getString(m.titleRes),
-                    current != null && ListeningModeMask.has(current, m.bit),
-                    IosRow.appStatusKey(HpControlBus.setting("long_press_modes").statusKey)?.let { key ->
-                        val res = resources.getIdentifier(key, "string", packageName)
-                        if (res != 0) context.getString(res) else null
-                    } ?: if (current == null) getString(R.string.device_info_unread) else context.getString(m.subtitleRes),
+                    displayed != 0 && ListeningModeMask.has(displayed, m.bit),
+                    failNote ?: context.getString(m.subtitleRes),
                     m.iconRes
                 )
-                row.isEnabled = current != null && HpControlBus.isConnected
+                row.isEnabled = HpControlBus.isConnected && m.bit in gate.liveBits && gate.liveBits.size >= 2
                 row.alpha = if (row.isEnabled) 1f else 0.35f
             }
+            modeFooter.setText(
+                if (current == null && ListeningModeMask.countSupported(displayed, gate.supportedMask) == 1)
+                    R.string.footer_hold_pick_one_more
+                else R.string.footer_controls_gestures
+            )
         }
 
         /**
@@ -1373,7 +1446,40 @@ open class MainActivity : AppCompatActivity(), IosHost {
                     val gate = liveGateContext()
                     val session = HpControlBus.sessionToken()
                     val opening = HpControlBus.listeningMaskSnapshot()
-                    val current = liveEffectiveMask(gate) ?: return@onSelected false
+                    val current = liveEffectiveMask(gate) ?: run {
+                        if (mode.bit !in gate.liveBits) return@onSelected false
+                        if (draftScope != session) {
+                            draftScope = session
+                            draftMask = 0
+                        }
+                        val nextDraft = ListeningModeMask.gate(
+                            ListeningModeMask.with(draftMask, mode.bit, !ListeningModeMask.has(draftMask, mode.bit)),
+                            gate.allowOff,
+                            gate.supportedMask
+                        )
+                        if (!ListeningModeMask.isUsable(nextDraft, gate.supportedMask)) {
+                            // Inline toggle without a popup: mark the first choice right here and save on the second.
+                            draftMask = nextDraft
+                            bindAll(null, gate)
+                            return@onSelected true
+                        }
+                        val frame = HpControlBus.currentSnapshot()
+                        if (frame?.connected != true || frame.sessionId <= 0 || frame.deviceAddress.isBlank()) {
+                            return@onSelected false
+                        }
+                        val code = HpControlBus.applyScopedGesture(me.hyperpods.bridge.backend.ScopedGestureEdit.Modes(
+                            frame.deviceAddress, frame.sessionId, nextDraft))
+                        if (code == 0) {
+                            draftMask = 0
+                            draftScope = null
+                            accepted = true
+                        } else {
+                            toast(getString(if (code == me.hyperpods.bridge.AirPodsResult.ERR_UNSUPPORTED)
+                                R.string.scoped_control_service_unsupported else R.string.toast_set_failed, code))
+                        }
+                        applyState()
+                        return@onSelected accepted
+                    }
                     val enabling = !ListeningModeMask.has(current, mode.bit)
                     val next = ListeningModeMask.gate(
                         ListeningModeMask.with(current, mode.bit, enabling),
@@ -1391,22 +1497,11 @@ open class MainActivity : AppCompatActivity(), IosHost {
                         toast(getString(R.string.toast_need_two_modes))
                         bindAll(current, gate)
                     } else {
-                        // 单次点击**只写一次**掩码：有实时 0x1A 回读时走期望掩码校验，只写固件走作用域显式掩码。
-                        val code = if (HpControlBus.sessionToken() != session) {
+                        // Do not promote a missing or changed baseline to a full selection.
+                        val code = if (opening == null || HpControlBus.sessionToken() != session ||
+                            opening != HpControlBus.listeningMaskSnapshot()) {
                             me.hyperpods.bridge.AirPodsResult.ERR_NOT_READY
-                        } else if (opening != null) {
-                            HpControlBus.applyListeningMask(opening.edit(next))
-                        } else {
-                            val snapshot = HpControlBus.currentSnapshot()
-                            if (snapshot != null && snapshot.connected && snapshot.sessionId > 0 &&
-                                snapshot.deviceAddress.isNotBlank()) {
-                                HpControlBus.applyScopedGesture(
-                                    me.hyperpods.bridge.backend.ScopedGestureEdit.Modes(
-                                        snapshot.deviceAddress, snapshot.sessionId, next
-                                    )
-                                )
-                            } else me.hyperpods.bridge.AirPodsResult.ERR_NOT_READY
-                        }
+                        } else HpControlBus.applyListeningMask(opening.edit(next))
                         accepted = code == 0
                         if (code == 0) {
                             // 服务端会把 next 再 gate 一遍(allow_off / 型号),回读**生效值**再全量同步,
@@ -1825,7 +1920,9 @@ open class MainActivity : AppCompatActivity(), IosHost {
     private fun updateNavBar(entry: PageEntry, animate: Boolean) {
         val background = ContextCompat.getColor(this, pageBackground(entry.key))
         findViewById<View>(R.id.appRoot).setBackgroundColor(background)
-        findViewById<View>(R.id.navBar).setBackgroundColor(background)
+        // Keep navBar transparent so scrolled content shows through navGlassBackdrop.
+        findViewById<View>(R.id.navBar).background = null
+        navGlassBackdrop.baseTintColor = background
         navTitle.text = entry.title
         if (pageStack.size > 1) ViewCompat.setStateDescription(navTitle, null)
         btnBack.visibility = if (pageStack.size > 1) View.VISIBLE else View.GONE
@@ -1838,12 +1935,7 @@ open class MainActivity : AppCompatActivity(), IosHost {
             btnBack.visibility = if (onboardingStep > OnboardingProgress.WELCOME || !onboardingAutomatic)
                 View.VISIBLE else View.GONE
             navAction.visibility = View.VISIBLE
-            val compactSkip = resources.configuration.fontScale >= 1.5f || resources.configuration.screenWidthDp <= 360
-            navAction.setText(when {
-                !onboardingAutomatic -> R.string.onboarding_close
-                compactSkip -> R.string.setup_full_skip_compact
-                else -> R.string.setup_full_skip
-            })
+            navAction.setText(if (!onboardingAutomatic) R.string.onboarding_close else R.string.setup_full_skip_compact)
             navAction.contentDescription = if (onboardingAutomatic) getString(R.string.setup_full_skip) else null
             navAction.maxLines = 1
             navAction.setOnClickListener { finishOnboarding() }
@@ -1900,19 +1992,53 @@ open class MainActivity : AppCompatActivity(), IosHost {
         IosSubpageScaffold.expandBackTouchTarget(bar, btnBack)
     }
 
+    private fun syncNavGlassGeometry(navBar: View) {
+        val barHeight = navBar.height
+        if (barHeight <= 0) return
+        val fadeTail = (26f * resources.displayMetrics.density).toInt()
+        val desiredGlassHeight = barHeight + fadeTail
+        val lp = navGlassBackdrop.layoutParams
+        if (lp.height != desiredGlassHeight) {
+            lp.height = desiredGlassHeight
+            navGlassBackdrop.layoutParams = lp
+        }
+        if (navOverlayHeight != barHeight) {
+            navOverlayHeight = barHeight
+            for (i in 0 until pageContainer.childCount) {
+                applyNavOverlayInset(pageContainer.getChildAt(i))
+            }
+        }
+    }
+
+    private fun applyNavOverlayInset(view: View) {
+        val topInset = navOverlayHeight.takeIf { it > 0 }
+            ?: findViewById<View>(R.id.navBar).height.takeIf { it > 0 }
+            ?: return
+        val target = view.findViewById<NestedScrollView>(R.id.pageScroll) ?: view
+        val baseTop = baseScrollTopPadding.getOrPut(target) { target.paddingTop }
+        if (target is NestedScrollView && target.clipToPadding) {
+            target.clipToPadding = false
+        }
+        val wantTop = baseTop + topInset
+        if (target.paddingTop != wantTop) {
+            target.setPadding(target.paddingLeft, wantTop, target.paddingRight, target.paddingBottom)
+        }
+    }
+
     private fun attachScrollHairline(view: View) {
+        applyNavOverlayInset(view)
         navHairline.animate().cancel()
+        navHairline.alpha = 0f
         val scroll = view.findViewById<NestedScrollView>(R.id.pageScroll)
-        var hairlineShown = (scroll?.scrollY ?: 0) > 0
-        navHairline.alpha = if (hairlineShown) 1f else 0f
+        val thresholdPx = (28f * resources.displayMetrics.density).coerceAtLeast(1f)
+        val initialProgress = NavBarGlassView.fadeProgress(scroll?.scrollY ?: 0, thresholdPx)
+        navGlassBackdrop.scrollFraction = initialProgress
+        navGlassBackdrop.invalidate()
         if (scroll == null) return
         scroll.setOnScrollChangeListener { _, _, scrollY, _, _ ->
-            val wantShown = scrollY > 0
-            if (hairlineShown != wantShown) {
-                hairlineShown = wantShown
-                navHairline.animate().cancel()
-                navHairline.animate().alpha(if (wantShown) 1f else 0f).setDuration(HAIRLINE_FADE_MS).start()
-            }
+            val progress = NavBarGlassView.fadeProgress(scrollY, thresholdPx)
+            navGlassBackdrop.scrollFraction = progress
+            if (progress > 0f) navGlassBackdrop.invalidate()
         }
     }
 
@@ -2164,6 +2290,13 @@ open class MainActivity : AppCompatActivity(), IosHost {
             assistantRootTestDialog = null
         }
         rowName = null
+        homeHeroStage = null
+        homeHeaderView = null
+        homeScrollContent = null
+        listeningModeHeader = null
+        listeningModeCard = null
+        volumeSectionHeader = null
+        volumeCard = null
         recoveryView = view.findViewById<ConnectionRecoveryView>(R.id.connectionRecovery)?.apply {
             onConnect = { if (livePageView === view) requestBluetoothPermissionOrOpenSettings() }
             onBluetoothSettings = { if (livePageView === view) openSystemBluetoothSettings() }
@@ -2276,7 +2409,7 @@ open class MainActivity : AppCompatActivity(), IosHost {
                     onCompatibility = { DiagnosticSupportActivity.open(this@MainActivity) }
                     onProbeRoot = { probeRootAndRefresh() }
                     setupHost.invalidate()
-                    showStep(onboardingStep, reviewing = !onboardingAutomatic)
+                    renderOnboardingStep(this)
                     renderTierCard(probing = rootProbeInFlight)
                 }
             }
@@ -2301,6 +2434,22 @@ open class MainActivity : AppCompatActivity(), IosHost {
                 tvBatteryLeft = view.findViewById(R.id.tvBatteryLeft)
                 tvBatteryRight = view.findViewById(R.id.tvBatteryRight)
                 tvBatteryCase = view.findViewById(R.id.tvBatteryCase)
+                homeHeroStage = view.findViewById(R.id.homeHeroStage)
+                homeHeaderView = view.findViewById(R.id.homeHeader)
+                homeScrollContent = view.findViewById(R.id.homeScrollContent)
+                listeningModeHeader = view.findViewById(R.id.listeningModeHeader)
+                listeningModeCard = view.findViewById(R.id.listeningModeCard)
+                volumeSectionHeader = view.findViewById(R.id.volumeSectionHeader)
+                volumeCard = view.findViewById(R.id.volumeCard)
+                // Hide live-only controls on frame 0 before async Binder refresh arrives.
+                val initialDisconnected = !HpControlBus.isConnected
+                val initialControlsVis = if (initialDisconnected) View.GONE else View.VISIBLE
+                (listeningModeCard as? IosCard)?.setContentSuppressed(initialDisconnected)
+                (volumeCard as? IosCard)?.setContentSuppressed(initialDisconnected)
+                listeningModeHeader?.visibility = initialControlsVis
+                listeningModeCard?.visibility = initialControlsVis
+                volumeSectionHeader?.visibility = initialControlsVis
+                volumeCard?.visibility = initialControlsVis
             }
             "device" -> {
                 rowName = view.findViewById(R.id.rowName)
@@ -2454,7 +2603,9 @@ open class MainActivity : AppCompatActivity(), IosHost {
         // 以前这里先写一遍、扇出再按另一条路径重写一遍，「宿主: …」后缀几乎一出现就被盖掉。
         // 复核 K193（切换失败的 8 秒窗口要留字）与 OI-K176/L7（宿主 detail）都在 LabStatus 里。
         HpControlBus.takeModeFailure()?.let { failure ->
-            if (feedbackVisible) toast(getString(when (failure) {
+            val bannerVisible = livePageView?.findViewById<IosSegmented>(R.id.segNoise)
+                ?.let { it.isAttachedToWindow && it.isShown } == true
+            if (feedbackVisible && !bannerVisible) toast(getString(when (failure) {
                 ModeRequestFeedback.Failure.UNCONFIRMED -> R.string.mode_change_unconfirmed
                 ModeRequestFeedback.Failure.SEND_FAILED -> R.string.mode_change_send_failed
             }))
@@ -2500,6 +2651,11 @@ open class MainActivity : AppCompatActivity(), IosHost {
             }
             if (child is IosCard) {
                 bindCard()
+                if (child.id == R.id.listeningModeCard || child.id == R.id.volumeCard) {
+                    // Home listening/volume visibility is owned by applyHomeSchemeBChrome().
+                    pendingHeader = null
+                    continue
+                }
                 card = child
                 pendingHeader?.let { sectionText.add(it) }
                 pendingHeader = null
@@ -2519,15 +2675,14 @@ open class MainActivity : AppCompatActivity(), IosHost {
         // 主页标题就是设备名（iOS 26/27 的返回按钮是个圆，不再显示上一页标题）。
         // 正常连接时保持官方头图区块；缺权限/未连接/控制待命才显示恢复入口。
         // 断连时头图要显示**实时值**（「—」）而不是上一会话的旧电量：旧 APK 蓝牙关了还挂着 100/95。
-        val connected = shared?.connected ?: HpControlBus.isConnected
+        val connected = shared?.connected ?: (control != null && HpControlBus.isConnected)
         // 读屏仍区分系统蓝牙连接与控制通道就绪，首页不重复显示状态行。
         // 复核 M2：先问「桥接起没起」，再决定读不读 linkState ——
         // linkState 走 withBackend 会惰性初始化后端，App 永远看不到 NOT_STARTED。
         val bridgeStarted = runCatching { control?.isBridgeStarted }.getOrNull() ?: true
         val readState = if (bridgeStarted) shared?.linkState
             ?: runCatching { control?.linkState }.getOrNull() else null
-        val state = LinkStateReadPolicy.resolve(bridgeStarted, readState, control != null, linkState)
-        if (state != linkState) linkState = state
+        val state = LinkStateReadPolicy.resolve(bridgeStarted, readState)
         connectionRecovery.expire(SystemClock.elapsedRealtime())
         if (connectionModel.requestAddress != null && !hasBluetoothPermissions()) {
             // A later grant may refresh the list, never dispatch a previous selection.
@@ -2556,18 +2711,62 @@ open class MainActivity : AppCompatActivity(), IosHost {
                         R.string.paired_airpods_unsupported else R.string.paired_airpods_unconfirmed)
             }
         }
-        val requestConnected = if (connectionModel.selectionOwnsRecovery(pairedAirPodsView != null))
+        val selectionOwns = connectionModel.selectionOwnsRecovery(pairedAirPodsView != null)
+        if (autoConnectStandbyPending && state == 2 && !selectionOwns) {
+            autoConnectStandbyPending = false
+            connectionRecovery.clear()
+            uiHandler.removeCallbacks(connectionTimeout)
+        }
+        val requestConnected = if (selectionOwns)
             selectionReady else connected
         // A pending explicit selection cannot inherit another target's rejection.
         val identity = if (connectionModel.requestAddress != null && connectionRecovery.pending) selection else shared
-        val recovery = connectionRecovery.state(requestConnected, hasBluetoothPermissions(), control != null, state,
+        val recovery = connectionRecovery.state(requestConnected, hasBluetoothPermissions(), control != null && bridgeStarted, state,
             unsupportedDevice = identity?.intValues?.get("identity_result") == me.hyperpods.bridge.AirPodsResult.ERR_UNSUPPORTED)
         diagnosticsModel.updateConnectionRepair(recovery)
-        if (!connectionRecovery.pending) uiHandler.removeCallbacks(connectionTimeout)
+        if (!connectionRecovery.pending) {
+            autoConnectStandbyPending = false
+            uiHandler.removeCallbacks(connectionTimeout)
+        }
         lastRecoveryState = recovery
         permissionNeedsSettings = recovery == ConnectionRecovery.State.PERMISSION &&
             bluetoothPermissionDestination() == BluetoothPermissionRecovery.Destination.APPLICATION_SETTINGS
-        recoveryView?.showState(recovery, permissionNeedsSettings)
+        val nowMs = SystemClock.elapsedRealtime()
+        if (recovery == ConnectionRecovery.State.HIDDEN || recovery == ConnectionRecovery.State.DISCONNECTED) {
+            autoConnectStandbyAttempted = false
+            autoConnectStandbyPending = false
+            uiHandler.removeCallbacks(standbyAutoConnectRunnable)
+        }
+        val blockedByUser = shared?.booleanValues?.get("control_blocked_by_user") == true
+        if (recovery != ConnectionRecovery.State.STANDBY || blockedByUser) {
+            uiHandler.removeCallbacks(standbyAutoConnectRunnable)
+        }
+        val shouldAutoConnectStandby = recovery == ConnectionRecovery.State.STANDBY &&
+            !blockedByUser && !autoConnectStandbyAttempted && !connectionRecovery.pending &&
+            feedbackVisible && !isOnboardingVisible() && previewControl() == null
+        if (shouldAutoConnectStandby) {
+            autoConnectStandbyAttempted = true
+            uiHandler.removeCallbacks(standbyAutoConnectRunnable)
+            uiHandler.postDelayed(standbyAutoConnectRunnable, STANDBY_AUTO_CONNECT_DELAY_MS)
+        }
+        val standbyTransitional = if (recovery == ConnectionRecovery.State.STANDBY) {
+            val started = standbyStartedAtMs ?: nowMs.also { standbyStartedAtMs = it }
+            val elapsed = (nowMs - started).coerceAtLeast(0L)
+            val remaining = STANDBY_TRANSITION_MS - elapsed
+            uiHandler.removeCallbacks(standbyRevealRunnable)
+            if (remaining > 0L) {
+                uiHandler.postDelayed(standbyRevealRunnable, remaining)
+                true
+            } else {
+                false
+            }
+        } else {
+            standbyStartedAtMs = null
+            uiHandler.removeCallbacks(standbyRevealRunnable)
+            false
+        }
+        recoveryView?.showHomeState(recovery, name, permissionNeedsSettings, standbyTransitional)
+        applyHomeSchemeBChrome(recovery, standbyTransitional)
         onboardingView?.let { guide ->
             val granted = hasBluetoothPermissions()
             if (onboardingStep == OnboardingProgress.CONNECT) {
@@ -2648,6 +2847,58 @@ open class MainActivity : AppCompatActivity(), IosHost {
         // 布局里已经没有 visibility="gone"，这里也不必再动（`LayoutCustomViewTest` 钉住这一点）。
     }
 
+    private fun applyHomeSchemeBChrome(recovery: ConnectionRecovery.State, standbyTransitional: Boolean) {
+        val disconnected = recovery != ConnectionRecovery.State.HIDDEN
+        val pulsing = recovery == ConnectionRecovery.State.CONNECTING ||
+            (recovery == ConnectionRecovery.State.STANDBY && standbyTransitional)
+        val liveControlsVisibility = if (disconnected) View.GONE else View.VISIBLE
+        (listeningModeCard as? IosCard)?.setContentSuppressed(disconnected)
+        (volumeCard as? IosCard)?.setContentSuppressed(disconnected)
+        listeningModeHeader?.visibility = liveControlsVisibility
+        listeningModeCard?.visibility = liveControlsVisibility
+        volumeSectionHeader?.visibility = liveControlsVisibility
+        volumeCard?.visibility = liveControlsVisibility
+
+        homeScrollContent?.let { content ->
+            val baseBottom = resources.getDimensionPixelSize(R.dimen.hp_page_bottom_padding)
+            val extra = if (disconnected) resources.getDimensionPixelSize(R.dimen.hp_floating_bar_clearance) else 0
+            val targetBottom = baseBottom + extra
+            if (content.paddingBottom != targetBottom) {
+                content.setPadding(content.paddingLeft, content.paddingTop, content.paddingRight, targetBottom)
+            }
+        }
+
+        homeHeroStage?.let { stage ->
+            val tapToSettings = recovery == ConnectionRecovery.State.DISCONNECTED
+            val tapToConnect = disconnected && !pulsing && !tapToSettings
+            stage.isClickable = tapToSettings || tapToConnect
+            stage.setOnClickListener(when {
+                tapToSettings -> View.OnClickListener {
+                    stage.performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK)
+                    openSystemBluetoothSettings()
+                }
+                tapToConnect -> View.OnClickListener {
+                    stage.performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK)
+                    requestBluetoothPermissionOrOpenSettings()
+                }
+                else -> null
+            })
+        }
+        homeHeaderView?.let { header ->
+            val targetAlpha = if (disconnected && !pulsing) 0.78f else 1f
+            header.animate().cancel()
+            if (header.alpha != targetAlpha) {
+                if (android.animation.ValueAnimator.areAnimatorsEnabled()) {
+                    header.animate().alpha(targetAlpha).setDuration(220L).start()
+                } else {
+                    header.alpha = targetAlpha
+                }
+            }
+            header.scaleX = 1f
+            header.scaleY = 1f
+        }
+    }
+
     /** 头图上的百分比：读不到就是「—」（原来这两个 TextView 根本没人写过，一直显示 —）。 */
     private fun percentText(level: Int): String =
         if (level < 0) getString(R.string.app_battery_unknown) else "$level%"
@@ -2682,18 +2933,30 @@ open class MainActivity : AppCompatActivity(), IosHost {
         val snapshot = HpControlBus.eqSnapshot() ?: return EqUiSnapshot(known = false)
         val current = snapshot.value
         return EqUiSnapshot(custom = current.enabled, low = current.low, mid = current.mid, high = current.high,
-            known = snapshot.source != me.hyperpods.bridge.backend.SharedEqSnapshot.Source.DRAFT,
+            known = true,
             confirmed = snapshot.source == me.hyperpods.bridge.backend.SharedEqSnapshot.Source.REPORTED)
     }
 
     /** Reset uses one scoped packet for recommended mode and all three neutral bands. */
     private fun resetEq() {
-        val current = HpControlBus.eqSnapshot() ?: run {
-            toast(getString(R.string.device_info_unread))
+        val current = HpControlBus.eqSnapshot()
+        if (current != null) {
+            writeEq(current.edit(me.hyperpods.bridge.backend.SharedEqValue.RECOMMENDED))
             syncEqGraph()
             return
         }
-        writeEq(current.edit(me.hyperpods.bridge.backend.SharedEqValue.RECOMMENDED))
+        val frame = HpControlBus.currentSnapshot()
+        if (frame?.connected == true && frame.sessionId > 0 && frame.deviceAddress.isNotBlank() &&
+            HpControlBus.supportsFeature("eq_enabled")) {
+            writeEq(me.hyperpods.bridge.backend.SharedEqEdit(
+                frame.deviceAddress, frame.sessionId,
+                me.hyperpods.bridge.backend.SharedEqValue.RECOMMENDED,
+                me.hyperpods.bridge.backend.SharedEqValue.RECOMMENDED
+            ))
+            syncEqGraph()
+            return
+        }
+        toast(getString(R.string.eq_connect_to_adjust))
         syncEqGraph()
     }
 
@@ -2718,19 +2981,16 @@ open class MainActivity : AppCompatActivity(), IosHost {
 
     /** 听力辅助那一行的副标题是**状态**（Apple 官方截图：Hearing Aid is On）。 */
     private fun refreshHearingRow() {
-        // 先判空：这一行只在主页存在，其他页每次 refresh 都白读一次主线程 Binder。
+        // 先判空：这一行只在主页/实验页存在，其他页每次 refresh 都白读一次主线程 Binder。
         val row = rowHearingAid ?: return
-        // 读不到时别写「已关闭」：这一行是 NAV（DeviceConfigGate 不管 NAV），断连时仍全亮可点，
-        // 等于给出一句它并不知道的具体状态。未知一律显示「未读取」。
         val setting = HpControlBus.setting("hearing_aid")
         val on = setting.booleanValue()
-        val statusRes = IosRow.appStatusKey(setting.statusKey)
-            ?.let { resources.getIdentifier(it, "string", packageName) }
         row.setSubtitleText(
-            statusRes?.takeIf { it != 0 } ?: when (on) {
-                true -> R.string.row_hearing_aid_sub_on
-                false -> R.string.row_hearing_aid_sub_off
-                null -> R.string.device_info_unread
+            when {
+                setting.writeFailed -> R.string.setting_value_failed
+                on == true -> R.string.row_hearing_aid_sub_on
+                on == false -> R.string.row_hearing_aid_sub_off
+                else -> R.string.row_hearing_aid_switch_sub
             }
         )
     }
@@ -2751,7 +3011,7 @@ open class MainActivity : AppCompatActivity(), IosHost {
         val session = HpControlBus.sessionToken()
         graph.controlSession = session
         val connected = HpControlBus.isConnected
-        val available = connected && HpControlBus.supportsFeature("eq_enabled")
+        val available = connected && HpControlBus.supportsFeature("eq_enabled") && HpControlBus.eqSnapshot() != null
         for (option in listOfNotNull(eqOptRecommended, eqOptCustom)) {
             option.isEnabled = available
             option.alpha = if (available) 1f else 0.35f
@@ -2762,7 +3022,11 @@ open class MainActivity : AppCompatActivity(), IosHost {
         renderedEq = state
         renderedEqScope = scope
         if (!state.known) {
-            graph.showUnavailable(getString(if (connected) R.string.device_info_unread else R.string.eq_connect_to_adjust))
+            graph.showUnavailable(getString(when {
+                !connected -> R.string.eq_connect_to_adjust
+                HpControlBus.eqAwaitingReadback() -> R.string.setting_value_sent
+                else -> R.string.device_info_unread
+            }))
             eqOptRecommended?.bind(getString(R.string.eq_recommended), false)
             eqOptCustom?.bind(getString(R.string.eq_custom), false)
             return
@@ -2771,8 +3035,8 @@ open class MainActivity : AppCompatActivity(), IosHost {
         graph.graphEnabled = state.custom && available
         graph.setBands(state.low, state.mid, state.high)
         // 两行单选：选中项右边一个蓝勾（Apple 的写法），没选中的什么都不显示
-        eqOptRecommended?.bind(getString(R.string.eq_recommended), state.confirmed && !state.custom, null)
-        eqOptCustom?.bind(getString(R.string.eq_custom), state.confirmed && state.custom, null)
+        eqOptRecommended?.bind(getString(R.string.eq_recommended), !state.custom, null)
+        eqOptCustom?.bind(getString(R.string.eq_custom), state.custom, null)
     }
 
     private fun refreshFindRows() {
@@ -2919,7 +3183,7 @@ open class MainActivity : AppCompatActivity(), IosHost {
         reconnect(null)
     }
 
-    private fun reconnect(address: String?) {
+    private fun reconnect(address: String?, autoStandby: Boolean = false) {
         connectionRecovery.expire(SystemClock.elapsedRealtime())
         if (!hasBluetoothPermissions()) {
             // Permission loss invalidates a selection. Ask the user to choose again on return.
@@ -2929,8 +3193,13 @@ open class MainActivity : AppCompatActivity(), IosHost {
             return
         }
         passiveBluetoothPage = null
+        if (!autoStandby) {
+            autoConnectStandbyPending = false
+            uiHandler.removeCallbacks(standbyAutoConnectRunnable)
+        }
         if (connectionRecovery.pending) return
         if (!connectionModel.begin(address, SystemClock.elapsedRealtime())) return
+        autoConnectStandbyPending = autoStandby
         pairedSnapshot = null
         scheduleConnectionTimeout()
         runCatching {
@@ -3133,16 +3402,16 @@ open class MainActivity : AppCompatActivity(), IosHost {
         panel.showMessage(message)
     }
 
-    private fun hasBluetoothPermissions(): Boolean = requiredPermissions().all {
-        ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED
-    }
+    private fun hasBluetoothPermissions(): Boolean =
+        me.hyperpods.bridge.protocol.BluetoothConnectAccess.granted(this)
 
     protected open fun shouldShowBluetoothPermissionRationale(permission: String): Boolean =
         ActivityCompat.shouldShowRequestPermissionRationale(this, permission)
 
-    private fun missingBluetoothPermissions(): List<String> = requiredPermissions().filter {
-        ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
-    }
+    private fun missingBluetoothPermissions(): List<String> =
+        listOf(me.hyperpods.bridge.protocol.BluetoothConnectAccess.permission()).filter {
+            ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
+        }
 
     private fun bluetoothPermissionDestination(missing: List<String> = missingBluetoothPermissions()) =
         BluetoothPermissionRecovery.destination(
@@ -3157,7 +3426,12 @@ open class MainActivity : AppCompatActivity(), IosHost {
         requestBluetoothPermissionOrOpenSettings(BluetoothAction.CONNECT)
 
     private fun requestBluetoothPermissionOrOpenSettings(action: BluetoothAction) {
-        val missing = missingBluetoothPermissions()
+        val connectionMissing = missingBluetoothPermissions()
+        val scanMissing = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_SCAN) != PackageManager.PERMISSION_GRANTED
+        // Keep the existing Nearby devices request, but completing a connection needs only CONNECT.
+        val missing = if (scanMissing && (connectionMissing.isNotEmpty() || action == BluetoothAction.GRANT_ONLY))
+            connectionMissing + Manifest.permission.BLUETOOTH_SCAN else connectionMissing
         if (missing.isEmpty()) {
             // The visible row may predate an external grant. Honor only the current action.
             if (action == BluetoothAction.GRANT_ONLY && (pickerAfterPermission || connectAfterPermission)) {
@@ -3167,7 +3441,7 @@ open class MainActivity : AppCompatActivity(), IosHost {
             return
         }
         if (!prepareBluetoothAction(action)) return
-        when (bluetoothPermissionDestination(missing)) {
+        when (bluetoothPermissionDestination(connectionMissing.ifEmpty { missing })) {
             BluetoothPermissionRecovery.Destination.PERMISSION_PROMPT -> {
                 getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
                     .putBoolean(KEY_BLUETOOTH_PERMISSION_ASKED, true).apply()
@@ -3739,8 +4013,12 @@ open class MainActivity : AppCompatActivity(), IosHost {
 
     private fun handleDiagnosticAction(action: DiagnosticAction) {
         when (action) {
-            DiagnosticAction.BLUETOOTH -> if (hasBluetoothPermissions()) openSystemBluetoothSettings()
+            DiagnosticAction.BLUETOOTH -> {
+                val access = DiagnosticReader.bluetooth(this)
+                if (access.granted == true && (access.off || access.scanGranted != false))
+                    openSystemBluetoothSettings()
                 else requestBluetoothPermissionOrOpenSettings(BluetoothAction.GRANT_ONLY)
+            }
             DiagnosticAction.RECONNECT -> if (diagnosticsModel.beginConnectionRepair()) reconnect()
             DiagnosticAction.BACKGROUND -> openBatteryOptimizationSettings()
             DiagnosticAction.AUTOSTART -> openAutostartSettings()
@@ -3796,19 +4074,6 @@ open class MainActivity : AppCompatActivity(), IosHost {
         runCatching { notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
     }
 
-    private fun requiredPermissions(): List<String> {
-        val perms = mutableListOf<String>()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            perms.add(Manifest.permission.BLUETOOTH_CONNECT)
-            perms.add(Manifest.permission.BLUETOOTH_SCAN)
-        } else {
-            // Android 10/11 use location permission for the service's Bluetooth discovery.
-            perms.add(Manifest.permission.ACCESS_FINE_LOCATION)
-        }
-        // POST_NOTIFICATIONS is optional and requested only from its own explicit action.
-        return perms
-    }
-
     private fun startAndBind() {
         if (onboardingBlocksStartup() || passiveBluetoothPage != null) return
         val i = Intent(this, AirPodsControlService::class.java)
@@ -3859,6 +4124,8 @@ open class MainActivity : AppCompatActivity(), IosHost {
          */
         @Volatile private var liveInstances = 0
         private const val PAGE_HOME = "home"
+        private const val STANDBY_TRANSITION_MS = 6_500L
+        private const val STANDBY_AUTO_CONNECT_DELAY_MS = 350L
         private const val PAGE_ONBOARDING = "onboarding"
         /** 同一拍到达的状态回调/广播合并窗口（两帧左右）。 */
         private const val STATE_REFRESH_COALESCE_MS = 60L
@@ -3882,10 +4149,14 @@ open class MainActivity : AppCompatActivity(), IosHost {
         /** 页面布局里分区表头 TextView 的 tag（见 values/attrs.xml 旁注与各 page_*.xml）。 */
         private const val TAG_SECTION_HEADER = "hp_header"
 
-        /** 「聆听模式」多选表：顺序与图标照 Apple 官方截图（通透模式 / 自适应 / 降噪）。 */
+        /** 「聆听模式」多选表：与首页四段同序（关闭 / 通透模式 / 自适应 / 降噪）。 */
         private class PressHoldMode(val titleRes: Int, val subtitleRes: Int, val bit: Int, val iconRes: Int)
 
         private val PRESS_HOLD_MODES = listOf(
+            PressHoldMode(
+                R.string.mode_off_ios, R.string.mode_off_ios_sub,
+                ListeningModeMask.OFF, R.drawable.ic_mode_off
+            ),
             PressHoldMode(
                 R.string.mode_transparency_ios, R.string.mode_transparency_ios_sub,
                 ListeningModeMask.TRANSPARENCY, R.drawable.hp_ios_mode_transparency
@@ -3914,6 +4185,7 @@ open class MainActivity : AppCompatActivity(), IosHost {
         private const val KEY_NOTIFICATION_ASKED = "asked_notification_permission"
         private const val PREFS_NAME = "hyperpods_settings"
         private const val KEY_BLUETOOTH_PERMISSION_ASKED = "asked_bluetooth_permission"
+        private const val KEY_BLE_LOCATION_ASKED = "asked_ble_location_permission"
     private const val ACTION_PATCH_WIDGET = "patch_widget"
     private const val ACTION_CHOOSE_PAIRED_AIRPODS = "choose_paired_airpods"
     private const val PAGE_PAIRED_AIRPODS = "paired_airpods"

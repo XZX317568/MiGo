@@ -49,6 +49,9 @@ class ConnectionRecoveryRenderTest {
 
     @Test fun timeoutKeepsAnActionableRecoverySurface() = render("retry", ConnectionRecovery.State.RETRY)
 
+    @Test fun unknownLinkObservationShowsUnknownInsteadOfDisconnected() =
+        render("unknown", ConnectionRecovery.State.UNKNOWN)
+
     @Test fun healthyHomeHasNoExtraRecoveryCard() = render("connected", ConnectionRecovery.State.HIDDEN)
 
     private fun render(name: String, state: ConnectionRecovery.State, width: Int = 400, fontScale: Float = 1f) {
@@ -65,6 +68,9 @@ class ConnectionRecoveryRenderTest {
         val intent = Intent(RuntimeEnvironment.getApplication(), RenderActivity::class.java)
             .putExtra("connected", state == ConnectionRecovery.State.HIDDEN)
             .putExtra("standby", state == ConnectionRecovery.State.STANDBY)
+            .putExtra("linkState", if (state == ConnectionRecovery.State.UNKNOWN)
+                LinkStateReadPolicy.UNKNOWN else if (state == ConnectionRecovery.State.STANDBY) 1
+                else if (state == ConnectionRecovery.State.HIDDEN) 0 else 2)
         val controller = Robolectric.buildActivity(RenderActivity::class.java, intent).setup()
         val activity = controller.get()
         val shell = activity.findViewById<View>(R.id.appRoot)
@@ -231,7 +237,8 @@ class ConnectionRecoveryRenderTest {
             override fun isConnected() = intent.getBooleanExtra("connected", false)
             override fun isCaseConnected() = isConnected
             override fun isBridgeStarted() = true
-            override fun getLinkState() = if (isConnected) 0 else if (intent.getBooleanExtra("standby", false)) 1 else 2
+            override fun getLinkState() = intent.getIntExtra("linkState",
+                if (isConnected) 0 else if (intent.getBooleanExtra("standby", false)) 1 else 2)
             override fun getDeviceName() = "AirPods Pro"
             override fun getModelNumber() = "A3049"
             override fun getModelName() = "AirPods Pro 2"

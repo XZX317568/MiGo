@@ -27,16 +27,26 @@ class SharedEqEditTest {
         assertNull(SharedEqSnapshot.from(snapshot.copy(deviceAddress = "")))
     }
 
-    @Test fun pendingAndRememberedValuesStayUsableWhileFailedRetainsConfirmed() {
+    @Test fun sameDeviceSavedAndRecalledEqStayEditableWhileUnknownPendingFailClosed() {
         val snapshot = snapshot()
         val pending = snapshot.textValues + mapOf("setting_eq_low_state" to "requested", "setting_eq_low_target" to "75")
-        assertEquals(SharedEqValue(false, 75, 50, 50), SharedEqSnapshot.from(snapshot.copy(textValues = pending))?.value)
-        assertEquals(SharedEqValue.RECOMMENDED, SharedEqSnapshot.from(snapshot.copy(textValues =
-            pending + ("setting_eq_low_state" to "failed")))?.value)
+        assertNull(SharedEqSnapshot.from(snapshot.copy(textValues = pending)))
+        assertNull(SharedEqSnapshot.from(snapshot.copy(textValues = pending + mapOf("setting_eq_low_state" to "unconfirmed"))))
+        for (phase in listOf("remembered", "local")) {
+            val saved = pending + mapOf("setting_eq_low_state" to phase,
+                "setting_eq_low_recalled" to "a", "setting_eq_low_local" to "50")
+            assertEquals(
+                SharedEqSnapshot(edit.address, 17, SharedEqValue.RECOMMENDED, SharedEqSnapshot.Source.PREVIOUS),
+                SharedEqSnapshot.from(snapshot.copy(textValues = saved))
+            )
+        }
+        assertNull(SharedEqSnapshot.from(snapshot.copy(textValues =
+            pending + ("setting_eq_low_state" to "failed") + ("setting_eq_low_write_failed" to "true"))))
         assertNull(SharedEqSnapshot.from(snapshot.copy(textValues =
             snapshot.textValues + ("setting_eq_low_confirmed" to "101"))))
         val allUnknown = listOf("eq_enabled", "eq_low", "eq_mid", "eq_high")
             .associate { "setting_${it}_state" to "unknown" }
-        assertEquals(SharedEqValue.RECOMMENDED, SharedEqSnapshot.from(snapshot.copy(textValues = allUnknown))?.value)
+        assertNull(SharedEqSnapshot.from(snapshot.copy(textValues = allUnknown)))
+        assertNull(SharedEqSnapshot.from(snapshot.copy(textValues = allUnknown.mapValues { "failed" })))
     }
 }

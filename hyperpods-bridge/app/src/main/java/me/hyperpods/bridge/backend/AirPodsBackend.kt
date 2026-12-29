@@ -31,6 +31,10 @@ interface AirPodsBackend {
      */
     fun systemLinkUp(): Boolean = false
 
+    /** Null means this target has no valid system-link observation and control is not ready. */
+    fun observedLinkState(): Int? =
+        me.hyperpods.bridge.protocol.LinkTruth.of(isConnected(), systemLinkUp()).code()
+
     /** 最近一次控制链路掉线原因（[me.hyperpods.bridge.protocol.LinkDropReason] 的 ordinal）。 */
     fun linkDropReasonCode(): Int = 0
 
@@ -59,6 +63,9 @@ interface AirPodsBackend {
 
     /** Authenticated offline opening; not a control request or an admission token. */
     fun onOpeningProbe(address: String, openingAt: Long, cancel: Boolean) {}
+
+    /** Verified BLE proximity lid state from foreground observation; never grants control admission. */
+    fun onVerifiedLidState(address: String, lidOpen: Boolean, observedAtMs: Long) {}
 
     /** Trusted lid event only; never changes the selected device or authorizes audio takeover. */
     fun requestOpeningBattery(address: String, openingAt: Long, deadline: Long,

@@ -117,8 +117,8 @@ class FullDisplayAuditRegressionTest {
     }
 
     @Test
-    fun buildMarkUpdatedToOnboardClean2() {
-        assertEquals("20261223-slimopt1", FeatureUiInjector.BUILD_MARK)
+    fun buildMarkMatchesCurrentPreview() {
+        assertEquals("20261226-preview1", FeatureUiInjector.BUILD_MARK)
     }
 
     @Test
@@ -282,12 +282,10 @@ class FullDisplayAuditRegressionTest {
                 audio.contains("contentDescription = swLabel.text") &&
                 audio.contains("swRow.setOnClickListener { sw.performClick() }"))
 
-        // P2-7: IosRow 弹窗改用 androidx.appcompat.app.AlertDialog.Builder
+        // P2-7: IosRow 不再使用平台 android.app.AlertDialog.Builder（原单耳弹窗已移除）
         val iosRow = readSource("src/main/java/me/hyperpods/bridge/ui/IosRow.kt")
         assertFalse("P2-7: IosRow 不应再残留平台 android.app.AlertDialog.Builder",
             iosRow.contains("android.app.AlertDialog.Builder"))
-        assertTrue("P2-7: IosRow 应使用 AppCompat AlertDialog.Builder",
-            iosRow.contains("androidx.appcompat.app.AlertDialog.Builder(context)"))
 
         // P2-8: layout-w840dp 顶栏高度自适应 + HubTwoModeRow 走 ModuleStrings.resolve
         val wideLayout = readSource("src/main/res/layout-w840dp/activity_main.xml")

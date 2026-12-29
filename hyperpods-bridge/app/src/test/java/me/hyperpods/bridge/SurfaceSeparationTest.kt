@@ -47,7 +47,17 @@ class SurfaceSeparationTest {
             // 2026-10-16: Settings shares only interaction; its icons and labels come from the host.
             // The adapter must opt into the host appearance (guarded separately).
             if (file.name == "NativeAdaptiveStrength.kt") continue
-            val text = file.readText()
+            var text = file.readText()
+            // Narrow allow-list for shared vector icons & type-exclusion guard only;
+            // all iOS layout/style tokens remain forbidden in injected pages.
+            when (file.name) {
+                "NativeHeadGestureEditor.kt" ->
+                    text = text.replace("R.drawable.hp_ios_chevron", "")
+                "NativeHoldSidePage.kt" ->
+                    text = text.replace(Regex("R\\.drawable\\.hp_ios_mode_(transparency|adaptive|anc)"), "")
+                "NativePreferenceNavigator.kt" ->
+                    text = text.replace("view is me.hyperpods.bridge.ui.IosSegmented", "")
+            }
             for (marker in iosMarkers) {
                 if (text.contains(marker)) hits += file.name + ": " + marker
             }

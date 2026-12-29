@@ -3,6 +3,9 @@ package me.hyperpods.bridge.xposed
 import me.hyperpods.bridge.backend.ControlUiSnapshot
 import me.hyperpods.bridge.backend.SharedSettingUi
 import me.hyperpods.bridge.protocol.AirPodsModels
+import me.hyperpods.bridge.protocol.BoolFeature
+import me.hyperpods.bridge.protocol.ChoiceFeature
+import me.hyperpods.bridge.protocol.ToneVolumeChannels
 
 /** Read-only local projection for existing renderers. Missing fields throw into their existing
  * per-row unread handling; this type deliberately has no Binder or command interface.
@@ -11,9 +14,39 @@ internal class NativeUiValues(val snapshot: ControlUiSnapshot) {
     fun setting(id: String) = SharedSettingUi.from(snapshot, id, expectedAddress = snapshot.deviceAddress)
     fun confirmedInt(id: String) = setting(id).takeIf { it.settled }?.confirmedInt()
     fun confirmedBoolean(id: String) = setting(id).takeIf { it.settled }?.confirmedBoolean()
-    fun status(id: String) = setting(id).statusKey
-    private fun sharedBoolean(id: String) = setting(id).booleanValue() ?: throw NoSuchElementException("Unread $id")
-    private fun sharedInt(id: String) = setting(id).intValue() ?: -1
+    fun status(id: String): String? {
+        val value = setting(id)
+        // Only write-only switches show a labelled suggestion. A choice or slider needs a real value.
+        if (value.phase == SharedSettingUi.Phase.UNKNOWN && id != "eq_enabled" &&
+            id in me.hyperpods.bridge.protocol.writeOnlySettings && defaultValue(id) is Boolean)
+            return "setting_value_default"
+        return value.statusKey
+    }
+
+    /** Documented defaults used only when the headset has not supplied a value. */
+    private fun defaultValue(id: String): Any? = when (id) {
+        "ear_detection" -> true
+        "conversation", "adaptive_volume" -> false
+        "in_case_tone" -> true
+        "hearing_aid" -> false
+        "mic_mode" -> 0
+        "press_hold_left", "press_hold_right" -> 0
+        "long_press_modes" -> 0x0F
+        "in_case_tone_volume" -> ToneVolumeChannels.DEFAULT_CASE
+        "chime_volume" -> ToneVolumeChannels.DEFAULT_TONE
+        "adaptive_strength" -> 50
+        "eq_enabled" -> false
+        "eq_low", "eq_mid", "eq_high" -> 50
+        else -> BoolFeature.byId(id)?.defaultOn ?: ChoiceFeature.byId(id)?.defaultIndex
+    }
+
+    /** For display only. Editors must check the session and settled values separately. */
+    fun intValue(id: String): Int? = setting(id).intValue() ?: (defaultValue(id) as? Int)
+    fun booleanValue(id: String): Boolean? = setting(id).booleanValue() ?: (defaultValue(id) as? Boolean)
+
+    private fun sharedBoolean(id: String): Boolean =
+        booleanValue(id) ?: throw NoSuchElementException("Unread $id")
+    private fun sharedInt(id: String): Int = intValue(id) ?: -1
     val isConnected get() = snapshot.connected
     val deviceName get() = snapshot.textValues.getValue("device_name")
     val modelNumber get() = snapshot.textValues.getValue("model_number")

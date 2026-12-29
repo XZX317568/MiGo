@@ -82,19 +82,6 @@
                 app:hpIcon="@drawable/hp_ios_ic_repo"
                 app:hpFeature="action:open_github" />
         </me.hyperpods.bridge.ui.IosCard>
-        <me.hyperpods.bridge.ui.IosCard
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/hp_card_gap">
-            <me.hyperpods.bridge.ui.IosRow
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                app:hpTitle="@string/transfer_title"
-                app:hpSubtitle="@string/transfer_subtitle"
-                app:hpKind="nav"
-                app:hpIcon="@drawable/hp_ios_ic_backup"
-                app:hpFeature="action:preference_transfer" />
-        </me.hyperpods.bridge.ui.IosCard>
 
     </LinearLayout>
 </androidx.core.widget.NestedScrollView>

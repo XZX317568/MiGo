@@ -234,12 +234,13 @@ class ManualConnectionServiceReplayTest {
         override fun close() = gate.close()
     }
 
-    @Test fun basicConnectionAndSelectionRemainAvailableWithoutEnhancementOrWhilePaused() {
+    @Test fun pairedConnectionAndSelectionRequireNeitherScanningNorActiveEnhancements() {
         val service = Robolectric.buildService(AirPodsControlService::class.java).get()
         val app = RuntimeEnvironment.getApplication()
         val adapter = service.getSystemService(BluetoothManager::class.java).adapter
         val address = "AA:BB:CC:DD:EE:01"
-        shadowOf(app).grantPermissions(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN)
+        shadowOf(app).grantPermissions(Manifest.permission.BLUETOOTH_CONNECT)
+        shadowOf(app).denyPermissions(Manifest.permission.BLUETOOTH_SCAN)
         shadowOf(adapter).setEnabled(true)
         shadowOf(adapter).setBondedDevices(setOf(adapter.getRemoteDevice(address)))
         val requests = mutableListOf<String>()

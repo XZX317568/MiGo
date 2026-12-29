@@ -8,6 +8,12 @@ class OffModePermissionTest {
     @Test fun allowedDoesNotSendAnExtraCommand() {
         assertEquals(0, OffModePermission.ensure(true, { error("unexpected write") }, { true }))
     }
+    @Test fun unknownDefaultsToAllowedWithoutWritingThePermission() {
+        var writes = 0
+        assertEquals(AirPodsResult.OK,
+            OffModePermission.ensure(null, { writes++; 0 }, { true }))
+        assertEquals(0, writes)
+    }
     @Test fun legacyRestrictionIsEnabledOnce() {
         var writes = 0
         assertEquals(0, OffModePermission.ensure(false, { writes++; 0 }, { true }))

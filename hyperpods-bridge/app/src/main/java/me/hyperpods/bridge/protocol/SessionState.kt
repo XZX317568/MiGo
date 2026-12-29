@@ -43,6 +43,13 @@ internal class SessionState {
     var identityResult: Int? = null
     var sessionRename = ""
     @Volatile var controlSessionId: Long = 0L
+    @Volatile var controlSessionStartedAtMs: Long = 0L
+    @Volatile var pendingAclDisconnectSession: Long = -1L
+    @Volatile var pendingAclDisconnectAddress: String = ""
+    @Volatile var earlyLidClosedAddress: String = ""
+    @Volatile var earlyLidClosedUntilMs: Long = 0L
+    @Volatile var caseSleepHidden: Boolean = false
+    @Volatile var caseSleepHiddenAtMs: Long = 0L
     /** Called under pendingControls. Service recreation shares the support publisher's sequence. */
     fun advanceControlSession() {
         controlSessionId = controlSessions.updateAndGet { maxOf(it, controlSessionId) + 1L }
@@ -76,7 +83,7 @@ internal class SessionState {
     var connectInProgress = false
     @Volatile var deviceName: String = ""
     @Volatile var connected: Boolean = false
-    @Volatile var systemLinkUp: Boolean = false
+    @Volatile var systemLinkObservation: Boolean? = null
     @Volatile var externalUiVisible = false
     @Volatile var noiseMode: Int = NoiseMode.OFF
     @Volatile var batteryLeft: Int = -1

@@ -58,9 +58,26 @@ public class UiServiceBindingLifecycleTest {
     private Object field(String name) throws Exception {
         Field f=MainActivity.class.getDeclaredField(name); f.setAccessible(true); return f.get(activity);
     }
+    private ConnectionRecovery.State recoveryState() throws Exception {
+        ConnectionRecoveryView view=(ConnectionRecoveryView)field("recoveryView");
+        Field f=ConnectionRecoveryView.class.getDeclaredField("displayedState"); f.setAccessible(true);
+        return (ConnectionRecovery.State)f.get(view);
+    }
     private ServiceConnection connection() throws Exception {return (ServiceConnection)field("conn");}
     private void call(String name) throws Exception {Method m=MainActivity.class.getDeclaredMethod(name);m.setAccessible(true);m.invoke(activity);}
     private void idle(long millis) {Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(millis));}
+    private void idleAndDrainStateReader(long millis) {
+        idle(millis);
+        try {
+            Field readerField=HpControlBus.class.getDeclaredField("stateReader"); readerField.setAccessible(true);
+            java.util.concurrent.ExecutorService reader=(java.util.concurrent.ExecutorService)readerField.get(HpControlBus.INSTANCE);
+            // The first main-thread delivery may enqueue one coalesced follow-up capture.
+            for (int round = 0; round < 2; round++) {
+                reader.submit(() -> {}).get(5, java.util.concurrent.TimeUnit.SECONDS);
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+            }
+        } catch (Exception e) { throw new AssertionError("state reader did not drain", e); }
+    }
     @Test public void coldCreateAndResumeOwnExactlyOnePendingRegistration() throws Exception {
         assertEquals(1, activity.bindRequests);
         assertEquals(1, activity.registered.size());
@@ -292,15 +309,24 @@ public class UiServiceBindingLifecycleTest {
         IAirPodsCallback previous = same.callback;
         connection().onServiceConnected(SERVICE, same);
         assertNotSame(previous, same.callback);
-        // Establish the new registration's link state before testing the retired callback.
-        ConnectionRecoveryActivityTestKt.awaitLiveSnapshot();
-        Object accepted = field("linkState");
+        // Callbacks are refresh hints; only a fresh Binder read owns the painted state.
+        same.linkState=2;
+        same.callback.onLinkState(2);
+        idleAndDrainStateReader(100);
+        assertEquals(ConnectionRecovery.State.DISCONNECTED, recoveryState());
+        same.linkState=1;
         previous.onLinkState(1);
-        idle(1);
-        assertEquals(accepted, field("linkState"));
-        same.callback.onLinkState(1);
-        idle(1);
-        assertEquals(1, field("linkState"));
+        idleAndDrainStateReader(100);
+        assertEquals("retired callback cannot refresh the new registration",
+            ConnectionRecovery.State.DISCONNECTED, recoveryState());
+        same.callback.onLinkState(0);
+        idleAndDrainStateReader(100);
+        assertEquals("callback payload is ignored; refreshed service value wins",
+            ConnectionRecovery.State.STANDBY,recoveryState());
+        same.linkState=0; // isConnected is still false: the sample is contradictory.
+        same.callback.onLinkState(2);
+        idleAndDrainStateReader(100);
+        assertEquals(ConnectionRecovery.State.UNKNOWN, recoveryState());
     }
     public static class AuditActivity extends MainActivity {
         int bindRequests, unbindRequests, startRequests;
@@ -326,6 +352,7 @@ public class UiServiceBindingLifecycleTest {
     }
     public static class LocalControl extends android.os.Binder {
         IAirPodsCallback callback;
+        int linkState=2;
         LocalControl() {attachInterface(new IAirPodsControl.Default() {
             @Override public void registerCallback(IAirPodsCallback value) {callback=value;}
             @Override public void unregisterCallback(IAirPodsCallback value) {if (callback==value) callback=null;}
@@ -336,7 +363,8 @@ public class UiServiceBindingLifecycleTest {
             @Override public String getSerialNumber() {return "";}
             @Override public String getConnectedDeviceAddress() {return "";}
             @Override public String getStatusMessage() {return "";}
-            @Override public int getLinkState() {return 2;}
+            @Override public boolean isBridgeStarted() {return true;}
+            @Override public int getLinkState() {return LocalControl.this.linkState;}
         }, "me.hyperpods.bridge.IAirPodsControl");}
     }
 }

@@ -20,7 +20,7 @@ class ProtocolAirPodsBackend(
 
     override fun isReady(): Boolean = true
 
-    override fun isConnected(): Boolean = session.confirmedControlReady
+    override fun isConnected(): Boolean = session.uiConnected
 
     override fun uiSnapshot(): ControlUiSnapshot = session.uiSnapshot()
 
@@ -31,6 +31,7 @@ class ProtocolAirPodsBackend(
     override fun headTrackingState() = session.headTrackingState()
 
     override fun systemLinkUp(): Boolean = session.systemLinkUp
+    override fun observedLinkState(): Int? = session.observedLinkState()
 
     override fun linkDropReasonCode(): Int = session.linkDropReason.ordinal
 
@@ -45,6 +46,8 @@ class ProtocolAirPodsBackend(
     override fun requestBatteryProbe(address: String?): Boolean = session.requestBatteryProbe(address)
     override fun onOpeningProbe(address: String, openingAt: Long, cancel: Boolean) =
         session.onOpeningProbe(address, openingAt, cancel)
+    override fun onVerifiedLidState(address: String, lidOpen: Boolean, observedAtMs: Long) =
+        session.onVerifiedLidState(address, lidOpen, observedAtMs)
     override fun requestOpeningBattery(address: String, openingAt: Long, deadline: Long,
         support: me.hyperpods.bridge.protocol.DeviceSupportChannel.Token?): Boolean =
         session.requestOpeningBattery(address, openingAt, deadline, support)

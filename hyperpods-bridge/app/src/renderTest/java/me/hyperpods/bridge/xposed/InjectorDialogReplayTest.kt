@@ -115,6 +115,7 @@ class InjectorDialogReplayTest {
         setControl(api)
         val dialog = openMicrophone()
         assertEquals(-1, dialog.listView.checkedItemPosition)
+        assertTrue(dialogHasText(dialog, ModuleStrings.resolve(host, "dlg_mic_title")))
         assertTrue(api.micWrites.isEmpty())
     }
 
@@ -127,8 +128,8 @@ class InjectorDialogReplayTest {
         val dialog = openMicrophone()
 
         assertEquals(2, dialog.listView.checkedItemPosition)
-        assertTrue(dialogHasText(dialog, ModuleStrings.resolve(host, "dlg_mic_title")))
-        assertFalse(dialogHasText(dialog, ModuleStrings.resolve(host, "setting_value_recalled")))
+        assertTrue(dialogHasText(dialog, ModuleStrings.resolve(host, "dlg_mic_title") +
+            " · " + ModuleStrings.resolve(host, "setting_value_recalled")))
     }
 
     @Test fun localGenericChoiceValueIsCheckedAndLabelled() {
@@ -139,8 +140,8 @@ class InjectorDialogReplayTest {
         val dialog = openGenericChoice("double_click_interval")
 
         assertEquals(1, dialog.listView.checkedItemPosition)
-        assertTrue(dialogHasText(dialog, ModuleStrings.resolve(host, "row_double_click_interval")))
-        assertFalse(dialogHasText(dialog, ModuleStrings.resolve(host, "setting_value_local")))
+        assertTrue(dialogHasText(dialog, ModuleStrings.resolve(host, "row_double_click_interval") +
+            " · " + ModuleStrings.resolve(host, "setting_value_local")))
     }
 
     @Test fun genericChoiceLeavesAnUnreadValueUnselected() {
@@ -148,6 +149,8 @@ class InjectorDialogReplayTest {
         setControl(api)
         val dialog = openGenericChoice("double_click_interval")
         assertEquals(-1, dialog.listView.checkedItemPosition)
+        assertTrue(dialogHasText(dialog, ModuleStrings.resolve(host, "row_double_click_interval")))
+        assertTrue(api.choiceWrites.isEmpty())
     }
 
     @Test fun outOfRangeHistoryIsNotCheckedButStillLabelled() {
@@ -159,8 +162,8 @@ class InjectorDialogReplayTest {
         val dialog = openGenericChoice("double_click_interval")
 
         assertEquals(-1, dialog.listView.checkedItemPosition)
-        assertTrue(dialogHasText(dialog, ModuleStrings.resolve(host, "row_double_click_interval")))
-        assertFalse(dialogHasText(dialog, ModuleStrings.resolve(host, "setting_value_recalled")))
+        assertTrue(dialogHasText(dialog, ModuleStrings.resolve(host, "row_double_click_interval") +
+            " · " + ModuleStrings.resolve(host, "setting_value_recalled")))
     }
 
     @Test fun volumeSwipeIntervalStillRequiresAConfirmedParent() {
@@ -174,12 +177,24 @@ class InjectorDialogReplayTest {
         val dialog = openGenericChoice("volume_swipe_interval")
 
         assertEquals(1, dialog.listView.checkedItemPosition)
-        assertTrue(dialogHasText(dialog, ModuleStrings.resolve(host, "row_volume_swipe_interval")))
-        assertFalse(dialogHasText(dialog, ModuleStrings.resolve(host, "setting_value_local")))
+        assertTrue(dialogHasText(dialog, ModuleStrings.resolve(host, "row_volume_swipe_interval") +
+            " · " + ModuleStrings.resolve(host, "setting_value_local")))
         shadowOf(dialog).clickOnItem(2)
 
-        assertTrue("父开关只有历史值，不能放宽 writeAvailable", api.choiceWrites.isEmpty())
+        assertTrue("An old swipe setting cannot authorize a dependent write", api.choiceWrites.isEmpty())
         assertEquals(UiCopy.failure(host, AirPodsResult.ERR_NOT_READY), ShadowToast.getTextOfLatestToast())
+    }
+
+    @Test fun anUnreadSwipeParentRejectsUntilTheHeadsetReportsEnabled() {
+        for (phase in listOf("unknown", "local", "requested", "confirmed")) {
+            api.settingFields = mapOf("setting_volume_swipe_state" to phase,
+                "setting_volume_swipe_local" to "true", "setting_volume_swipe_confirmed" to "true")
+            setControl(api)
+            val dialog = openGenericChoice("volume_swipe_interval")
+            shadowOf(dialog).clickOnItem(2)
+            if (phase == "confirmed") assertEquals(listOf("volume_swipe_interval" to 2), api.choiceWrites)
+            else assertTrue(phase, api.choiceWrites.isEmpty())
+        }
     }
 
     @Test fun aLateServiceBindingStillOpensTheRequestedDialogOnce() {
@@ -722,14 +737,30 @@ class InjectorDialogReplayTest {
         assertEquals(0, ShadowToast.shownToastCount())
     }
 
-    @Test fun nativeEqualizerResetSendsAnUnreadDraftEvenWhenTheValuesMatch() {
+    @Test fun nativeEqualizerCannotApplyOrResetAnUnreadDraft() {
         api.unreadEq = true
         setControl(api)
+        val previous = ShadowAlertDialog.getLatestAlertDialog()
         page.audioEditors.showEqualizerDialog(host, Any())
-        requireNotNull(ShadowAlertDialog.getLatestAlertDialog())
-            .getButton(AlertDialog.BUTTON_NEUTRAL).performClick(); idle(1)
-        assertEquals(listOf(SharedEqEdit(api.address, 7, SharedEqValue.RECOMMENDED,
-            SharedEqValue.RECOMMENDED)), api.eqEdits)
+        assertSame("no apply or reset affordance without a baseline", previous, ShadowAlertDialog.getLatestAlertDialog())
+        assertEquals(ModuleStrings.resolve(host, "device_info_unread"), ShadowToast.getTextOfLatestToast())
+        assertTrue(api.eqEdits.isEmpty()); assertTrue(api.eqModeWrites.isEmpty()); assertTrue(api.eqBandWrites.isEmpty())
+    }
+
+    @Test fun unreadOrUnchangedEarbudChimeCannotSubmitTheDefault() {
+        api.settingFields = mapOf("setting_chime_volume_state" to "unknown")
+        setControl(api)
+        val previous = ShadowAlertDialog.getLatestAlertDialog()
+        page.audioEditors.showChimeVolumeDialog(host, Any())
+        assertSame(previous, ShadowAlertDialog.getLatestAlertDialog())
+        assertEquals(ModuleStrings.resolve(host, "device_info_unread"), ShadowToast.getTextOfLatestToast())
+        assertTrue(api.toneWrites.isEmpty())
+        api.settingFields = emptyMap()
+        setControl(api)
+        page.audioEditors.showChimeVolumeDialog(host, Any())
+        requireNotNull(ShadowAlertDialog.getLatestAlertDialog()).getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        idle(1)
+        assertTrue(api.toneWrites.isEmpty())
     }
 
     @Test fun nativeEqualizerResetUsesOneCompleteScopedRequest() {

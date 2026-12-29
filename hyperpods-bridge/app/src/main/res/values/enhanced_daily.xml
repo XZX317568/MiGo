@@ -17,9 +17,9 @@
     <string name="peer_audio_failed">尚未切回这台手机</string>
     <string name="peer_audio_failed_detail">请重试，或到蓝牙设置中检查连接。</string>
     <string name="peer_audio_wait_detail">暂时无法切回，请检查耳机的蓝牙连接。</string>
-    <string name="peer_audio_setup">查看系统增强</string>
+    <string name="peer_audio_setup">查看澎湃系统增强</string>
     <string name="peer_audio_access_detail">完成本机增强配置后，可在这里切回。</string>
-    <string name="peer_audio_paused_detail">系统增强已暂停。恢复后即可切回。</string>
+    <string name="peer_audio_paused_detail">澎湃系统增强已暂停。恢复后即可切回。</string>
     <string name="peer_audio_stale">耳机状态已变化，请查看当前状态后再操作。</string>
     <string name="peer_audio_access_required">请先检查本机增强配置。</string>
     <string name="sound_settings_pending">“—”表示开关状态未知</string>
@@ -28,8 +28,8 @@
     <string name="audio_return_manual_detail">在其他设备上听时，点“切回这台手机”即可。</string>
     <string name="audio_return_automatic">播放时自动切回</string>
     <string name="audio_return_automatic_detail">这台手机开始播放时会尝试切回，通话中暂停。</string>
-    <string name="audio_return_policy_detail">通话期间暂停切回；关闭自动策略后仍可手动切回。</string>
-    <string name="audio_return_access_detail">多设备切回需要系统增强处于开启状态，可先检查本机环境。</string>
+    <string name="audio_return_policy_detail">通话时不会自动切回；关闭自动切回后仍可手动切换。</string>
+    <string name="audio_return_access_detail">需要先开启澎湃系统增强，才能在多台设备间切回。</string>
     <string name="audio_return_unread">暂时无法读取切回设置，请稍后再试。</string>
     <string name="multi_device_daily_title">跨设备共用</string>
     <string name="multi_device_daily_detail">与 iPad 等设备共用 AirPods；下面可选择切回方式。</string>
@@ -37,8 +37,8 @@
     <string name="battery_age_minutes">约 %1$d 分钟前</string>
     <string name="battery_age_hours">约 %1$d 小时前</string>
     <string name="battery_age_days">约 %1$d 天前</string>
-    <string name="battery_age_broadcast">广播估值 · %1$s</string>
-    <string name="battery_age_report">耳机报告 · %1$s</string>
+    <string name="battery_age_broadcast">附近信号估算 · %1$s</string>
+    <string name="battery_age_report">实时电量 · %1$s</string>
     <string name="paired_device_current">当前连接</string>
     <string name="paired_device_verified">曾确认型号</string>
     <string name="paired_device_unverified">型号待确认</string>
@@ -46,7 +46,7 @@
     <string name="notification_controls_hint">通知栏只显示 MiGo 的运行状态。</string>
     <string name="notification_controls_hint_dismiss">知道了</string>
     <string name="experimental_health_title">耳机健康设置</string>
-    <string name="experimental_health_detail">这些入口只控制耳机的已有设置，效果需按型号验证；App 暂不提供健康读数或检测服务。</string>
-    <string name="experimental_hrm_title">耳机心率传感器开关</string>
-    <string name="experimental_hrm_detail">实验设置；App 暂不显示心率读数。</string>
+    <string name="experimental_health_detail">只控制耳机自带的开关，实际效果因型号而异，暂不提供健康监测数据。</string>
+    <string name="experimental_hrm_title">心率传感器（实验）</string>
+    <string name="experimental_hrm_detail">仅开关耳机传感器，暂不显示心率数据</string>
 </resources>

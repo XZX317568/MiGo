@@ -50,21 +50,20 @@ class ScopedGestureEditTest {
         assertFalse(f.wire.stem.last().last())
     }
 
-    @Test fun expectedMaskWithoutOffWorksBeforePermissionButNotDuringItsWrite() {
+    @Test fun expectedMaskAllowsOffUnlessExplicitlyDisabledOrPermissionWriteInFlight() {
         val f = SessionSettingsControllerTest.Fixture()
         f.report(0x1a, 6)
         fun edit(expected: Int, target: Int) = f.controller.applySharedListeningMaskEdit(
             me.hyperpods.bridge.backend.SharedListeningMaskEdit(f.deviceAddress, f.sessionId, expected, target))
         assertEquals(AirPodsResult.ERR_NOT_READY, edit(10, 14))
-        assertEquals(AirPodsResult.ERR_NOT_READY, edit(6, 7))
-        assertEquals(AirPodsResult.ERR_NOT_READY, f.controller.setLongPressNoiseModes(14))
-        assertTrue(f.wire.commands.isEmpty())
-        assertEquals(AirPodsResult.OK, edit(6, 14))
-        assertEquals(listOf(0x1a to listOf(14)), f.wire.commands)
+        assertEquals(AirPodsResult.OK, edit(6, 7))
+        f.report(0x34, 2)
+        assertEquals(AirPodsResult.ERR_NOT_READY, edit(7, 15))
+        assertEquals(AirPodsResult.OK, edit(7, 14))
         f.report(0x1a, 14)
         assertEquals(AirPodsResult.OK, f.controller.setBoolFeature("allow_off", true))
         assertEquals(AirPodsResult.ERR_NOT_READY, edit(14, 6))
-        assertEquals(2, f.wire.commands.size)
+        assertEquals(listOf(0x1a to listOf(7), 0x1a to listOf(14), 0x34 to listOf(1)), f.wire.commands)
     }
 
     @Test fun explicitAssistantPairEnablesHoldEventsButReconnectDoesNotGuessFromPhoneHistory() {
@@ -293,17 +292,17 @@ class ScopedGestureEditTest {
         assertEquals("remembered", f.controller.settingStatusFields()["setting_long_press_modes_state"])
     }
 
-    @Test fun offCannotBeEnabledByHistoricalPermissionOrAnUnsupportedBit() {
+    @Test fun offDefaultsAllowedWhenUnreadAndRejectsExplicitDisallowOrUnsupportedBit() {
         val f = SessionSettingsControllerTest.Fixture()
         fun edit(mask: Int) = ScopedGestureEdit.Modes(f.deviceAddress, f.sessionId, mask)
-        assertEquals(AirPodsResult.ERR_NOT_READY, f.controller.applyScopedGestureEdit(edit(7)))
         assertEquals(AirPodsResult.ERR_INVALID_ARG, f.controller.applyScopedGestureEdit(edit(2)))
         assertEquals(AirPodsResult.ERR_INVALID_ARG, f.controller.applyScopedGestureEdit(edit(16)))
         assertTrue(f.wire.commands.isEmpty())
+        assertEquals(AirPodsResult.OK, f.controller.applyScopedGestureEdit(edit(7)))
+        f.report(0x34, 2)
+        assertEquals(AirPodsResult.ERR_NOT_READY, f.controller.applyScopedGestureEdit(edit(7)))
         assertEquals(AirPodsResult.OK, f.controller.setBoolFeature("allow_off", true))
         assertEquals(AirPodsResult.OK, f.controller.applyScopedGestureEdit(edit(7)))
-        f.sessionId++
-        assertEquals(AirPodsResult.ERR_NOT_READY, f.controller.applyScopedGestureEdit(edit(7)))
-        assertEquals(2, f.wire.commands.size)
+        assertEquals(3, f.wire.commands.size)
     }
 }

@@ -53,7 +53,10 @@ internal enum class NotificationPhase {
      * 而通知按 `connected=false` 写「未连接 · 点此打开 HyperPods」—— 耳机其实连得好好的。
      * 这是本项目最忌讳的假信息，所以单列一态如实说"桥接没起来"，而不是说"没连上"。
      */
-    NOT_STARTED
+    NOT_STARTED,
+
+    /** The bridge has started, but the current target's system link is unreadable. */
+    LINK_UNREAD
 }
 
 internal data class NotificationFacts(
@@ -81,11 +84,13 @@ internal object NotificationPresentation {
         nowMs: Long,
         connectingUntilMs: Long,
         modeFailureUntilMs: Long,
-        pendingMode: Int?
+        pendingMode: Int?,
+        systemLinkObserved: Boolean = true
     ): NotificationPhase = when {
         // 「系统连着、控制待命」优先于任何"未连接/正在连"的措辞：它是事实，而且不是故障。
         systemOnlyLink && nowMs >= connectingUntilMs -> NotificationPhase.SYSTEM_ONLY
         !connected && nowMs < connectingUntilMs -> NotificationPhase.CONNECTING
+        !connected && !systemLinkObserved -> NotificationPhase.LINK_UNREAD
         !connected -> NotificationPhase.IDLE
         nowMs < modeFailureUntilMs -> NotificationPhase.MODE_FAILED
         pendingMode != null -> NotificationPhase.MODE_PENDING
@@ -102,6 +107,8 @@ internal object NotificationPresentation {
                     NotificationLine(R.string.notification_text_system_only)
                 facts.phase == NotificationPhase.CONNECTING ->
                     NotificationLine(R.string.notification_text_connecting)
+                facts.phase == NotificationPhase.LINK_UNREAD ->
+                    NotificationLine(R.string.app_status_unknown)
                 else ->
                     NotificationLine(R.string.notification_text_disconnected)
             }

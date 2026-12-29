@@ -51,7 +51,7 @@
     <string name="transfer_section_failed">未能确认保存</string>
     <string name="transfer_section_skipped">未导入</string>
     <string name="transfer_partial_failure">部分设置未能写入存储，但本次运行可能已经采用这些值。请检查对应设置后重试。</string>
-    <string name="transfer_deferred">自动连接与多设备兼容选项将在下次主动连接或服务重新载入时生效。自动切回策略立即更新；导入不会发起连接。</string>
+    <string name="transfer_deferred">自动连接和多设备选项将在下次连接耳机时生效，自动切回设置会立即更新。</string>
     <string name="transfer_value">%1$s：%2$s</string>
     <string name="transfer_on">开启</string>
     <string name="transfer_off">关闭</string>

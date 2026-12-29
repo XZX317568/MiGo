@@ -12,8 +12,19 @@ import me.hyperpods.bridge.R
 internal class NativeModeDrawables(private val host: Context, private val module: Context,
     private val nightModeOverride: Boolean? = null) {
     private val reportedMissing = mutableSetOf<String>()
+    private val cache = HashMap<Triple<Int, Boolean, Boolean>, Drawable>()
 
     fun icon(mode: Int, selected: Boolean): Drawable? {
+        val night = nightModeOverride ?: NightMode.isNight(host)
+        val key = Triple(mode, selected, night)
+        // A rebuilt segment may still own the previous drawable callback.
+        cache[key]?.takeIf { it.callback == null }?.let { return it }
+        val loaded = resolveIcon(mode, selected, night) ?: return null
+        cache[key] = loaded
+        return loaded
+    }
+
+    private fun resolveIcon(mode: Int, selected: Boolean, night: Boolean): Drawable? {
         if (mode == NoiseMode.ADAPTIVE) return module.getDrawable(
             if (selected) R.drawable.ic_mode_adaptive_on else R.drawable.ic_mode_adaptive_off)
         val stem = when (mode) {
@@ -22,7 +33,6 @@ internal class NativeModeDrawables(private val host: Context, private val module
             NoiseMode.TRANSPARENCY -> "transparent"
             else -> return null
         }
-        val night = nightModeOverride ?: NightMode.isNight(host)
         if (night && !selected && mode == NoiseMode.TRANSPARENCY)
             return module.getDrawable(R.drawable.ic_native_transparent_off_night)
         val name = stem + if (selected) "_on" else "_off"

@@ -33,4 +33,15 @@ class LowBatteryPersistenceTest {
         assertTrue(LowBatteryPersistence.decode(null).isEmpty())
         assertTrue(LowBatteryPersistence.decode("x,,").isEmpty())
     }
+
+    @Test fun thresholdsRoundTripAndLegacyMemoryStartsAtTwentyPercent() {
+        val notified = setOf(LowBatteryAlert.LEFT, LowBatteryAlert.RIGHT)
+        val thresholds = mapOf(LowBatteryAlert.LEFT to 10, LowBatteryAlert.RIGHT to 5)
+        assertEquals(thresholds, LowBatteryPersistence.decodeThresholds(
+            LowBatteryPersistence.encodeThresholds(thresholds), notified))
+        assertEquals(mapOf(LowBatteryAlert.LEFT to 20),
+            LowBatteryPersistence.decodeThresholds(null, setOf(LowBatteryAlert.LEFT)))
+        assertEquals(mapOf(LowBatteryAlert.LEFT to 20, LowBatteryAlert.RIGHT to 5),
+            LowBatteryPersistence.decodeThresholds("0:99,1:5,bad", notified))
+    }
 }

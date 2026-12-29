@@ -19,7 +19,7 @@
     <string name="ble_observation_stop">停止</string>
     <string name="ble_observation_grant">允许扫描</string>
     <string name="ble_observation_settings">前往设置</string>
-    <string name="ble_battery_approximate">广播估值 · %1$d 秒前</string>
+    <string name="ble_battery_approximate">附近信号估算 · %1$d 秒前</string>
     <string name="ble_battery_percent">约 %1$d%%</string>
-    <string name="battery_reading_age">耳机报告 · %1$d 秒前</string>
+    <string name="battery_reading_age">实时电量 · %1$d 秒前</string>
 </resources>

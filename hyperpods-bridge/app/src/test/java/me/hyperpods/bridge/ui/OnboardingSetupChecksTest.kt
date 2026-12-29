@@ -145,4 +145,15 @@ class OnboardingSetupChecksTest {
         assertEquals(Status.UNKNOWN, unknown[Item.NOTIFICATIONS].status)
         assertNull(unknown.firstBlocking)
     }
+
+    @Test fun optionalBleLocationAccessDoesNotBlockAndReportsGrantedState() {
+        assertFalse(Item.BLE_LOCATION.required)
+        assertFalse(Item.BLE_LOCATION.shownInGuide)
+        val denied = report(ready.copy(bleLocationGranted = false))
+        assertEquals(Status.NEEDS_SETUP, denied[Item.BLE_LOCATION].status)
+        assertTrue(denied.canContinue)
+        assertNull(denied.firstBlocking)
+        val granted = report(ready.copy(bleLocationGranted = true))
+        assertEquals(Status.VERIFIED, granted[Item.BLE_LOCATION].status)
+    }
 }

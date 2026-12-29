@@ -52,7 +52,7 @@ class OpeningBatteryProbeReplayTest {
         transport.admit(socket)
         state.running.set(true); state.connected = true; state.controlReady = true
         state.identityHandshakeComplete = true; state.advanceControlSession(); state.modelNumber = "A3049"
-        state.selectedAddress = address; state.systemLinkUp = true
+        state.selectedAddress = address; state.systemLinkObservation = true
         DeviceSupportChannel.publish(context, address, "A3049", state.controlSessionId, true)
         support = DeviceSupportChannel.token(address)!!
         opened = SystemClock.elapsedRealtime()

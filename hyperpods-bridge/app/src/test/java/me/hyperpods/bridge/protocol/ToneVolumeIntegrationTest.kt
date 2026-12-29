@@ -19,7 +19,7 @@ class ToneVolumeIntegrationTest {
         val app = source("java/me/hyperpods/bridge/ui/IosRow.kt")
         val lines = app.lines().filter { it.trimStart().startsWith("\"chime_volume\" ->") }
         assertEquals(2, lines.size)
-        assertTrue(lines.any { it.contains("HpControlBus.setting(\"chime_volume\").intValue() ?: UNREAD_SLIDER") })
+        assertTrue(lines.any { it.contains("HpControlBus.toneEdit()?.target ?: UNREAD_SLIDER") })
         assertTrue(lines.any { it.contains("\"chime_volume\" -> toneEdit?.let") })
         assertTrue(app.contains("HpControlBus.applyToneEdit(it.copy(target = value))"))
         assertFalse(app.contains("it.setToneVolume(value)"))

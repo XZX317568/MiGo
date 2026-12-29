@@ -220,15 +220,19 @@ class SessionSettingsControllerTest {
         assertEquals(0, f.state.pressHoldLeft); assertTrue(f.state.automaticConnectionEnabled)
     }
 
-    @Test fun partialEqEditsRemainUsableWithoutWaitingForHeadsetEcho() {
+    @Test fun partialEqEditsWaitForTheCurrentCompanionReport() {
         val f = Fixture(); f.prepareCompositeReadbacks(); val c = f.controller
         assertEquals(AirPodsResult.OK, c.setCustomEq(20, 40, 80))
         assertEquals(listOf(20, 40, 80), listOf(f.state.customEqLow, f.state.customEqMid, f.state.customEqHigh))
         assertEquals(1, f.prefs.commits)
         assertEquals(1, f.wire.eq.single().state)
+        assertEquals(AirPodsResult.ERR_NOT_READY, c.setCustomEqEnabled(true))
+        assertEquals(1, f.wire.eq.size)
+        c.applyCustomEqFromHeadset(CustomEq(1, 20, 40, 80))
         assertEquals(AirPodsResult.OK, c.setCustomEqEnabled(true))
         assertEquals(2, f.wire.eq.last().state)
         assertEquals(listOf(20, 40, 80), listOf(f.wire.eq.last().low, f.wire.eq.last().mid, f.wire.eq.last().high))
+        c.applyCustomEqFromHeadset(CustomEq(2, 20, 40, 80))
         f.wire.accepted = false
         val commits = f.prefs.commits
         assertEquals(AirPodsResult.ERR_PROTOCOL, c.setCustomEq(90, 90, 90))
@@ -254,7 +258,7 @@ class SessionSettingsControllerTest {
     private fun Fixture.eqEdit(target: SharedEqValue, expected: SharedEqValue = SharedEqValue.RECOMMENDED) =
         SharedEqEdit(deviceAddress, sessionId, expected, target)
 
-    @Test fun atomicEqApplySendsOnePacketAndStaysEditableWithoutHeadsetEcho() {
+    @Test fun atomicEqApplyAllowsContinuingEditsFromCurrentSessionAcceptedWrite() {
         val f = Fixture(); f.prepareCompositeReadbacks()
         val target = SharedEqValue(true, 20, 40, 80)
         assertEquals(AirPodsResult.OK, f.controller.applySharedEqEdit(f.eqEdit(target)))
@@ -263,11 +267,12 @@ class SessionSettingsControllerTest {
         val fields = f.controller.settingStatusFields()
         for (id in listOf("eq_enabled", "eq_low", "eq_mid", "eq_high")) {
             assertEquals("remembered", fields["setting_${id}_state"])
+            assertEquals("true", fields["setting_${id}_accepted_current"])
             assertFalse(f.controller.isSettingReported(id))
         }
         assertEquals("true", fields["setting_eq_enabled_confirmed"])
         assertEquals("20", fields["setting_eq_low_confirmed"])
-        // A stale edit expecting the old baseline is still rejected, while a follow-up edit from the new value works.
+        // A stale baseline is rejected, while editing forward from this session's accepted write succeeds.
         assertEquals(AirPodsResult.ERR_NOT_READY, f.controller.applySharedEqEdit(f.eqEdit(target)))
         assertEquals(1, f.wire.eq.size)
         val next = SharedEqValue(true, 30, 40, 80)
@@ -278,35 +283,51 @@ class SessionSettingsControllerTest {
         assertEquals("30", f.controller.settingStatusFields()["setting_eq_low_confirmed"])
     }
 
-    private fun Fixture.eqOpening() = requireNotNull(me.hyperpods.bridge.backend.SharedEqSnapshot.from(
-        me.hyperpods.bridge.backend.ControlUiSnapshot(sessionId, 0, deviceAddress, connected, 0,
-            controller.settingStatusFields())))
-
-    @Test fun unreadResetSendsARealPacketUntilReported() {
+    @Test fun unknownAndLocalEqAllowCompleteResetButBlockPartialWrites() {
         val f = Fixture()
         val reset = SharedEqValue.RECOMMENDED
-        assertEquals(me.hyperpods.bridge.backend.SharedEqSnapshot.Source.DRAFT, f.eqOpening().source)
-        assertEquals(AirPodsResult.OK, f.controller.applySharedEqEdit(f.eqOpening().edit(reset)))
+        assertEquals(AirPodsResult.ERR_NOT_READY, f.controller.setCustomEqEnabled(true))
+        assertEquals(AirPodsResult.ERR_NOT_READY, f.controller.setCustomEq(40, 50, 60))
+        assertTrue(f.wire.eq.isEmpty())
+        assertEquals(0, f.prefs.commits)
+        // Complete reset works even with no prior readback or saved profile.
+        assertEquals(AirPodsResult.OK, f.controller.applySharedEqEdit(f.eqEdit(reset)))
         assertEquals(listOf(CustomEq(1, 50, 50, 50)), f.wire.eq)
-        assertEquals(me.hyperpods.bridge.backend.SharedEqSnapshot.Source.PREVIOUS, f.eqOpening().source)
-        f.controller.applyCustomEqFromHeadset(CustomEq(1, 50, 50, 50))
-        assertEquals(AirPodsResult.OK, f.controller.applySharedEqEdit(f.eqOpening().edit(reset)))
+        assertEquals(1, f.prefs.commits)
+        f.prefs.saved.putAll(mapOf("custom_eq_enabled" to false, "custom_eq_low" to 50,
+            "custom_eq_mid" to 50, "custom_eq_high" to 50))
+        assertEquals(AirPodsResult.ERR_NOT_READY, f.controller.setCustomEqEnabled(true))
+        assertEquals(AirPodsResult.ERR_NOT_READY, f.controller.setCustomEq(40, 50, 60))
         assertEquals(1, f.wire.eq.size)
     }
 
-    @Test fun failedFirstEqWriteCanRetryFromTheUnreadDraft() {
+    @Test fun sameAddressReconnectKeepsSavedEqEditableAndPrefersHeadsetReport() {
+        val f = Fixture(); f.prepareCompositeReadbacks()
+        f.sessionId++
+        val changed = SharedEqValue(true, 10, 20, 30)
+        // Fresh headset report always wins over remembered/local values.
+        f.controller.applyCustomEqFromHeadset(CustomEq(2, 70, 50, 35))
+        assertEquals(AirPodsResult.ERR_NOT_READY, f.controller.applySharedEqEdit(f.eqEdit(changed)))
+        assertTrue(f.wire.eq.isEmpty())
+        assertEquals(AirPodsResult.OK, f.controller.applySharedEqEdit(f.eqEdit(changed, SharedEqValue(true, 70, 50, 35))))
+        assertEquals(listOf(CustomEq(2, 10, 20, 30)), f.wire.eq)
+    }
+
+    @Test fun swipeIntervalNeedsThisSessionsConfirmedEnabledParent() {
         val f = Fixture()
-        val initial = f.eqOpening()
-        f.wire.accepted = false
-        assertEquals(AirPodsResult.ERR_PROTOCOL, f.controller.applySharedEqEdit(
-            initial.edit(SharedEqValue(true, 10, 20, 30))))
-        assertEquals("failed", f.controller.settingStatusFields()["setting_eq_low_state"])
-        assertEquals(initial, f.eqOpening())
-        assertTrue(f.prefs.saved.isEmpty())
-        f.wire.accepted = true
-        assertEquals(AirPodsResult.OK, f.controller.applySharedEqEdit(
-            f.eqOpening().edit(SharedEqValue(true, 40, 50, 60))))
-        assertEquals(listOf(CustomEq(2, 10, 20, 30), CustomEq(2, 40, 50, 60)), f.wire.eq)
+        val parent = BoolFeature.VOLUME_SWIPE.cmd.value.toInt()
+        fun select() = f.controller.setChoiceFeature("volume_swipe_interval", 1)
+        assertEquals(AirPodsResult.ERR_NOT_READY, select())
+        f.prefs.saved["volume_swipe"] = true
+        assertEquals(AirPodsResult.ERR_NOT_READY, select())
+        f.report(parent, 2)
+        assertEquals(AirPodsResult.ERR_NOT_READY, select())
+        f.report(parent, 1); f.sessionId++
+        assertEquals(AirPodsResult.ERR_NOT_READY, select())
+        assertTrue(f.wire.commands.isEmpty())
+        f.report(parent, 1)
+        assertEquals(AirPodsResult.OK, select())
+        assertEquals(1, f.wire.commands.size)
     }
 
     @Test fun atomicResetAndNoOpNeverSplitOrDuplicateTheWrite() {

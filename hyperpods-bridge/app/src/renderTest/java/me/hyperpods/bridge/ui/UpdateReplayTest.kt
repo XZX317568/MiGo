@@ -92,11 +92,14 @@ class UpdateReplayTest {
         }
     }
 
-    private fun client() = UpdateClient { uri ->
+    private fun connect(uri: URI): Fake {
         calls += uri.toString()
-        Fake(uri, answers.removeFirst())
+        return Fake(uri, answers.removeFirst())
     }
-    private fun session() = UpdateSession(app, Executor { pending.addLast(it) }, ::client) { _, file, release ->
+    private fun client() = UpdateClient(::connect)
+    private fun session() = UpdateSession(Executor { pending.addLast(it) }, ::client)
+    private fun transferClient() = TransferClient(::connect)
+    private fun transfer() = TransferSession(app, Executor { pending.addLast(it) }, ::transferClient) { _, file, release ->
         checked++
         assertEquals(artifact, release.asset)
         if (file.readText() != "ABCD") throw UpdateFailure(UpdateIssue.SIGNATURE)
@@ -113,18 +116,20 @@ class UpdateReplayTest {
         assertEquals(reason, assertThrows(UpdateFailure::class.java, call).issue)
     }
 
-    @Test fun sheetClicksAreSeparateAndDismissDoesNotOwnTheTransfer() {
+    @Test fun sheetCanCheckMetadataButCannotDownloadOrInstallAnAvailableRelease() {
         val field = UpdateSession::class.java.getDeclaredField("instance").apply { isAccessible = true }
         val before = field.get(null)
         val update = session()
         field.set(null, update)
         val controller = Robolectric.buildActivity(UpdateCardRenderTest.Host::class.java).setup()
         val activity = controller.get()
-        val pm = shadowOf(activity.packageManager)
-        pm.setCanRequestPackageInstalls(false)
         fun show(): UpdateCard {
             AboutActions(activity).updates()
             return activity.supportFragmentManager.fragments.filterIsInstance<UpdateSheet>().single().requireView() as UpdateCard
+        }
+        fun visibleTexts(view: View): List<String> = buildList {
+            if (view is TextView) add(view.text.toString())
+            if (view is ViewGroup) for (i in 0 until view.childCount) addAll(visibleTexts(view.getChildAt(i)))
         }
         try {
             val card = show()
@@ -135,54 +140,83 @@ class UpdateReplayTest {
             drain()
             assertEquals(UpdatePhase.AVAILABLE, update.current.phase)
             assertEquals(1, calls.size)
-            answers += Response(200, "ABCD")
+            assertEquals(activity.getString(me.hyperpods.bridge.R.string.update_again), card.action.text.toString())
+            assertTrue(activity.getString(me.hyperpods.bridge.R.string.update_download_deferred) in visibleTexts(card))
+            answers += Response(200, json(file()))
             card.action.performClick()
-            assertEquals(UpdatePhase.DOWNLOADING, update.current.phase)
+            assertEquals(UpdatePhase.CHECKING, update.current.phase)
             card.close.performClick()
             activity.supportFragmentManager.executePendingTransactions()
             drain()
-            assertEquals(UpdatePhase.READY, update.current.phase)
+            assertEquals(UpdatePhase.AVAILABLE, update.current.phase)
             val reopened = show()
-            assertEquals(activity.getString(me.hyperpods.bridge.R.string.update_grant), reopened.action.text.toString())
-            controller.pause()
-            pm.setCanRequestPackageInstalls(true)
-            controller.resume()
-            assertEquals(activity.getString(me.hyperpods.bridge.R.string.update_install), reopened.action.text.toString())
+            assertEquals(activity.getString(me.hyperpods.bridge.R.string.update_again), reopened.action.text.toString())
             assertNull(shadowOf(activity).nextStartedActivity)
             assertEquals(2, calls.size)
         } finally {
-            pm.setCanRequestPackageInstalls(false)
             controller.close()
             field.set(null, before)
         }
     }
 
-    @Test fun noRequestUntilTapAndNoDownloadWithoutSecondTap() {
+    @Test fun openingTheUpdateSheetDoesNotRestoreOrVerifyAnInstallerPackage() {
+        val field = UpdateSession::class.java.getDeclaredField("instance").apply { isAccessible = true }
+        val before = field.get(null)
+        field.set(null, null)
+        try {
+            saved()
+            partial.writeText("AB")
+            assertEquals(UpdatePhase.IDLE, UpdateSession.get().current.phase)
+            drain()
+            assertEquals(UpdatePhase.IDLE, UpdateSession.get().current.phase)
+            assertEquals("AB", partial.readText())
+            assertEquals(version, record.getString("tag", null))
+        } finally {
+            field.set(null, before)
+        }
+    }
+
+    @Test fun metadataCheckIsSingleFlightAndRejectsRedirectsAndUnboundedBodies() {
         val update = session()
+        answers += Response(302, redirect = cdn)
+        update.check(); update.check(); drain()
+        assertEquals(UpdateIssue.NETWORK, update.current.issue)
+        assertEquals(listOf("$api/latest"), calls)
+        answers += Response(200, "x".repeat(UpdateReleases.MAX_JSON.toInt() + 1))
+        update.check(); drain()
+        assertEquals(UpdateIssue.SIZE, update.current.issue)
+        assertEquals(listOf("$api/latest", "$api/latest"), calls)
+        assertFalse(restored.exists())
+        assertFalse(partial.exists())
+    }
+
+    // The following transfer cases exercise the renderTest-only fixture, not shipping capabilities.
+    @Test fun noRequestUntilTapAndNoDownloadWithoutSecondTap() {
+        val update = transfer()
         update.restore(); drain()
         update.download(); drain()
         assertTrue(calls.isEmpty())
         answers += Response(200, json(file()))
         update.check(); update.check()
-        assertEquals(UpdatePhase.CHECKING, update.current.phase)
+        assertEquals(TransferPhase.CHECKING, update.current.phase)
         drain()
-        assertEquals(UpdatePhase.AVAILABLE, update.current.phase)
+        assertEquals(TransferPhase.AVAILABLE, update.current.phase)
         assertEquals("Real notes", update.current.release?.notes)
         assertEquals(listOf("$api/latest"), calls)
         answers += Response(302, redirect = cdn)
         answers += Response(200, "ABCD")
-        val states = mutableListOf<UpdateState>()
+        val states = mutableListOf<TransferState>()
         update.state.observeForever { states += it }
         update.download(); update.download()
-        assertEquals(UpdatePhase.DOWNLOADING, update.current.phase)
+        assertEquals(TransferPhase.DOWNLOADING, update.current.phase)
         drain()
         assertTrue(states.any { it.percent == 100 })
-        assertEquals(UpdatePhase.READY, update.current.phase)
+        assertEquals(TransferPhase.READY, update.current.phase)
         assertEquals(listOf("$api/latest", base + artifact, cdn), calls)
         assertEquals(1, checked)
-        val again = session()
+        val again = transfer()
         again.restore(); drain()
-        assertEquals(UpdatePhase.READY, again.current.phase)
+        assertEquals(TransferPhase.READY, again.current.phase)
         assertEquals(2, checked)
         var launches = 0
         again.prepareInstall { launches++ }; drain()
@@ -195,56 +229,31 @@ class UpdateReplayTest {
         assertEquals(3, calls.size)
     }
 
-    @Test fun backgroundFailureResumesWithOneTapAndInstallCallbackCannotLaunchFromStoppedSheet() {
+    @Test fun aDismissedMetadataCheckNeverOffersInstallerActions() {
         val field = UpdateSession::class.java.getDeclaredField("instance").apply { isAccessible = true }
         val before = field.get(null)
         val update = session()
         field.set(null, update)
         val controller = Robolectric.buildActivity(UpdateCardRenderTest.Host::class.java).setup()
         val activity = controller.get()
-        val pm = shadowOf(activity.packageManager)
-        pm.setCanRequestPackageInstalls(false)
         try {
             AboutActions(activity).updates()
-            val sheet = activity.supportFragmentManager.fragments.filterIsInstance<UpdateSheet>().single()
-            val card = sheet.requireView() as UpdateCard
+            val card = activity.supportFragmentManager.fragments.filterIsInstance<UpdateSheet>().single()
+                .requireView() as UpdateCard
             answers += Response(200, json(file()))
             card.action.performClick(); drain()
-            answers += Response(200, "AB", disconnectAfterBody = true)
+            assertEquals(UpdatePhase.AVAILABLE, update.current.phase)
+            answers += Response(200, json(file()))
             card.action.performClick()
             controller.pause().stop()
             drain()
-            assertEquals(UpdatePhase.FAILED, update.current.phase)
             controller.restart().start().resume(); drain()
-            assertEquals(activity.getString(me.hyperpods.bridge.R.string.update_resume), card.action.text.toString())
-            assertEquals(2, calls.size)
-            answers += Response(200, "ABCD")
-            card.action.performClick()
-            controller.pause().stop(); drain()
-            assertEquals(UpdatePhase.READY, update.current.phase)
-            controller.restart().start().resume(); drain()
-            assertEquals(activity.getString(me.hyperpods.bridge.R.string.update_grant), card.action.text.toString())
-            assertEquals(listOf("$api/latest", base + artifact, base + artifact), calls)
-            card.action.performClick()
-            controller.pause().stop(); drain()
-            controller.restart().start().resume(); drain()
-            assertEquals(UpdatePhase.READY, update.current.phase)
-            assertEquals(2, checked)
+            val reopened = activity.supportFragmentManager.fragments.filterIsInstance<UpdateSheet>().single()
+                .requireView() as UpdateCard
+            assertEquals(UpdatePhase.AVAILABLE, update.current.phase)
+            assertEquals(activity.getString(me.hyperpods.bridge.R.string.update_again), reopened.action.text.toString())
+            assertEquals(listOf("$api/latest", "$api/latest"), calls)
             assertNull(shadowOf(activity).nextStartedActivity)
-            // Even if the same view has resumed by the time the package check returns,
-            // a tap from the previous foreground visit must not pop system settings.
-            val settings = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                Uri.fromParts("package", activity.packageName, null))
-            pm.addResolveInfoForIntent(settings, resolver(true))
-            card.action.performClick()
-            controller.pause().stop().restart().start().resume()
-            drain()
-            assertEquals(3, checked)
-            assertNull(shadowOf(activity).nextStartedActivity)
-            card.action.performClick(); drain()
-            assertEquals(settings.action, shadowOf(activity).nextStartedActivity.action)
-            assertEquals(4, checked)
-            assertEquals(3, calls.size)
         } finally {
             controller.close()
             field.set(null, before)
@@ -252,12 +261,12 @@ class UpdateReplayTest {
     }
 
     @Test fun cancelBeforeIoThenImmediateRetryCannotReviveOldWorkOrDownloadTwice() {
-        val update = session()
+        val update = transfer()
         answers += Response(200, json(file()))
         update.check(); drain()
         answers += Response(200, "ABCD")
         update.download(); update.cancel(); update.download(); update.download(); drain()
-        assertEquals(UpdatePhase.READY, update.current.phase)
+        assertEquals(TransferPhase.READY, update.current.phase)
         assertEquals(listOf("$api/latest", base + artifact), calls)
         assertEquals(1, checked)
         assertFalse(partial.exists())
@@ -265,25 +274,25 @@ class UpdateReplayTest {
     }
 
     @Test fun cancelRejectsEvenCompletionAlreadyQueuedAndRetryIsExplicit() {
-        val update = session()
+        val update = transfer()
         answers += Response(200, json(file()))
         answers += Response(200, "ABCD")
         update.check(); drain()
         update.download(); pending.removeFirst().run()
         update.cancel(); drain()
-        assertEquals(UpdatePhase.CANCELLED, update.current.phase)
+        assertEquals(TransferPhase.CANCELLED, update.current.phase)
         assertFalse(restored.exists())
         assertEquals(2, calls.size)
         answers += Response(200, "ABCD")
         update.download(); drain()
-        assertEquals(UpdatePhase.READY, update.current.phase)
+        assertEquals(TransferPhase.READY, update.current.phase)
         assertEquals(3, calls.size)
     }
 
     @Test fun interruptedRecordOffersRestartButNeverSchedulesIt() {
         app.getSharedPreferences("migo_update", 0).edit().putString("tag", version)
             .putString("asset", artifact).putLong("bytes", 4).commit()
-        val update = session()
+        val update = transfer()
         update.restore(); drain()
         assertEquals(UpdateIssue.INTERRUPTED, update.current.issue)
         assertTrue(calls.isEmpty())
@@ -294,22 +303,22 @@ class UpdateReplayTest {
     }
 
     @Test fun lostConnectionRetainsOneTapRetryAcrossColdStart() {
-        val first = session()
+        val first = transfer()
         answers += Response(200, json(file()))
         answers += Response(200, "AB", disconnectAfterBody = true)
         first.check(); drain()
         first.download(); drain()
-        assertEquals(UpdatePhase.FAILED, first.current.phase)
+        assertEquals(TransferPhase.FAILED, first.current.phase)
         assertFalse(partial.exists())
         assertFalse(restored.exists())
-        val next = session()
+        val next = transfer()
         next.restore(); drain()
         assertEquals(UpdateIssue.INTERRUPTED, next.current.issue)
         assertEquals(2, calls.size)
         assertEquals(0, checked)
         answers += Response(200, "ABCD")
         next.download(); next.download(); drain()
-        assertEquals(UpdatePhase.READY, next.current.phase)
+        assertEquals(TransferPhase.READY, next.current.phase)
         assertEquals(listOf("$api/latest", base + artifact, base + artifact), calls)
         assertEquals(1, checked)
     }
@@ -317,25 +326,25 @@ class UpdateReplayTest {
     @Test fun interruptedPartialNeverAppendsAndCancelErasesTheRecoveryTarget() {
         saved()
         partial.writeText("AB")
-        val update = session()
+        val update = transfer()
         update.restore(); drain()
         assertTrue(update.current.retryDownload)
         assertFalse(partial.exists())
         assertTrue(calls.isEmpty())
         update.download(); update.cancel(); drain()
-        assertEquals(UpdatePhase.CANCELLED, update.current.phase)
+        assertEquals(TransferPhase.CANCELLED, update.current.phase)
         assertFalse(restored.exists() || partial.exists())
         assertTrue(record.all.isEmpty())
-        val next = session()
+        val next = transfer()
         next.restore(); drain()
-        assertEquals(UpdatePhase.IDLE, next.current.phase)
+        assertEquals(TransferPhase.IDLE, next.current.phase)
         assertTrue(calls.isEmpty())
     }
 
     @Test fun expiredTargetAndWithdrawnAssetRequireAnotherCheckWithoutReusingTheUrl() {
         saved()
         record.edit().putLong("started", System.currentTimeMillis() - 8L * 86_400_000L).commit()
-        val update = session()
+        val update = transfer()
         update.restore(); drain()
         assertEquals(UpdateIssue.EXPIRED, update.current.issue)
         update.download(); drain()
@@ -354,9 +363,9 @@ class UpdateReplayTest {
     @Test fun completePrivateStagingFileIsRevalidatedAfterProcessLossWithoutFetchingItAgain() {
         saved()
         partial.writeText("ABCD")
-        val update = session()
+        val update = transfer()
         update.restore(); drain()
-        assertEquals(UpdatePhase.READY, update.current.phase)
+        assertEquals(TransferPhase.READY, update.current.phase)
         assertEquals(1, checked)
         assertEquals("ABCD", restored.readText())
         assertFalse(partial.exists())
@@ -368,7 +377,7 @@ class UpdateReplayTest {
     @Test fun sameSizeButInvalidStagingFileIsNeverPromoted() {
         saved()
         partial.writeText("ABCE")
-        val update = session()
+        val update = transfer()
         update.restore(); drain()
         assertEquals(UpdateIssue.SIGNATURE, update.current.issue)
         assertEquals(1, checked)
@@ -381,15 +390,15 @@ class UpdateReplayTest {
         saved()
         restored.parentFile!!.mkdirs()
         restored.writeText("AB")
-        val update = session()
+        val update = transfer()
         update.restore(); drain()
-        assertEquals(UpdatePhase.FAILED, update.current.phase)
+        assertEquals(TransferPhase.FAILED, update.current.phase)
         assertFalse(restored.exists())
         assertEquals(0, checked)
         assertTrue(calls.isEmpty())
         answers += Response(200, "ABCD")
         update.download(); drain()
-        assertEquals(UpdatePhase.READY, update.current.phase)
+        assertEquals(TransferPhase.READY, update.current.phase)
         assertEquals(listOf(base + artifact), calls)
     }
 
@@ -399,9 +408,9 @@ class UpdateReplayTest {
             if (tag != null) saved(tag)
             restored.writeText("ABCD")
             partial.writeText("A")
-            val update = session()
+            val update = transfer()
             update.restore(); drain()
-            assertEquals(UpdatePhase.IDLE, update.current.phase)
+            assertEquals(TransferPhase.IDLE, update.current.phase)
             assertFalse(restored.exists() || partial.exists())
             assertFalse(record.contains("tag"))
         }
@@ -413,12 +422,12 @@ class UpdateReplayTest {
         saved()
         restored.parentFile!!.mkdirs()
         restored.writeText("ABCD")
-        val update = session()
+        val update = transfer()
         update.restore(); drain()
-        assertEquals(UpdatePhase.READY, update.current.phase)
+        assertEquals(TransferPhase.READY, update.current.phase)
         assertTrue(restored.setLastModified(System.currentTimeMillis() - 8L * 86_400_000L))
         update.prepareInstall { fail("expired file was handed off") }; drain()
-        assertEquals(UpdatePhase.FAILED, update.current.phase)
+        assertEquals(TransferPhase.FAILED, update.current.phase)
         assertFalse(restored.exists())
         assertTrue(calls.isEmpty())
     }
@@ -428,7 +437,7 @@ class UpdateReplayTest {
             saved()
             partial.writeText("ABCD")
             assertTrue(partial.setLastModified(System.currentTimeMillis() + offset))
-            val update = session()
+            val update = transfer()
             update.restore(); drain()
             assertEquals(UpdateIssue.EXPIRED, update.current.issue)
             assertFalse(update.current.retryDownload)
@@ -443,16 +452,16 @@ class UpdateReplayTest {
         saved()
         restored.parentFile!!.mkdirs()
         restored.writeText("ABCD")
-        val update = session()
+        val update = transfer()
         update.restore(); drain()
-        assertEquals(UpdatePhase.READY, update.current.phase)
+        assertEquals(TransferPhase.READY, update.current.phase)
         restored.writeText("")
         update.prepareInstall { fail("truncated package was handed off") }; drain()
         assertTrue(update.current.retryDownload)
         assertTrue(calls.isEmpty())
         answers += Response(200, "ABCD")
         update.download(); drain()
-        assertEquals(UpdatePhase.READY, update.current.phase)
+        assertEquals(TransferPhase.READY, update.current.phase)
         assertEquals(2, checked)
         assertEquals(listOf(base + artifact), calls)
     }
@@ -462,13 +471,13 @@ class UpdateReplayTest {
         record.edit().putString("bytes", "broken").commit()
         restored.parentFile!!.mkdirs()
         restored.writeText("ABCD")
-        val update = session()
+        val update = transfer()
         update.restore(); drain()
-        assertEquals(UpdatePhase.FAILED, update.current.phase)
+        assertEquals(TransferPhase.FAILED, update.current.phase)
         assertFalse(restored.exists())
         assertTrue(record.all.isEmpty())
         update.restore(); drain()
-        assertEquals(UpdatePhase.IDLE, update.current.phase)
+        assertEquals(TransferPhase.IDLE, update.current.phase)
         assertTrue(calls.isEmpty())
     }
 
@@ -520,15 +529,15 @@ class UpdateReplayTest {
         }
         val release = UpdateReleases.parse(json(file()))
         repeat(4) { answers += Response(302, redirect = cdn) }
-        rejected(UpdateIssue.SOURCE) { client().download(release, ByteArrayOutputStream()) {} }
+        rejected(UpdateIssue.SOURCE) { transferClient().download(release, ByteArrayOutputStream()) {} }
         assertEquals(4, calls.size)
         answers += Response(200, "ABCDE")
         val out = ByteArrayOutputStream()
-        rejected(UpdateIssue.SIZE) { client().download(release, out) {} }
+        rejected(UpdateIssue.SIZE) { transferClient().download(release, out) {} }
         assertTrue(out.size() <= 4)
         answers += Response(302, redirect = cdn)
         rejected(UpdateIssue.NETWORK) { client().latest() }
-        val cancelled = client()
+        val cancelled = transferClient()
         cancelled.cancel()
         assertThrows(java.util.concurrent.CancellationException::class.java) { cancelled.download(release, out) {} }
     }
@@ -583,7 +592,7 @@ class UpdateReplayTest {
             pm.setCanRequestPackageInstalls(false)
             val auth = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.fromParts("package", host.packageName, null))
             pm.addResolveInfoForIntent(auth, resolver(true))
-            UpdatePackage.request(host, restored, installTapped = false)
+            DeferredInstaller.request(host, restored, installTapped = false)
             val settings = shadowOf(host).nextStartedActivity
             assertEquals(auth.action, settings.action)
             assertEquals(auth.data, settings.data)
@@ -598,9 +607,9 @@ class UpdateReplayTest {
             assertEquals("/verified/release.apk", uri.path)
             val install = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
             pm.addResolveInfoForIntent(install, resolver(false))
-            rejected(UpdateIssue.INSTALLER) { UpdatePackage.request(host, androidFile, installTapped = true) }
+            rejected(UpdateIssue.INSTALLER) { DeferredInstaller.request(host, androidFile, installTapped = true) }
             pm.addResolveInfoForIntent(install, resolver(true))
-            UpdatePackage.request(host, androidFile, installTapped = true)
+            DeferredInstaller.request(host, androidFile, installTapped = true)
             val intent = shadowOf(host).nextStartedActivity
             assertEquals("android", intent.component?.packageName)
             assertEquals("content", intent.data?.scheme)
@@ -632,7 +641,7 @@ class UpdateReplayTest {
         answers += Response(302, redirect = objectsWithHex)
         answers += Response(200, "ABCD")
         val out = ByteArrayOutputStream()
-        client().download(release, out) {}
+        transferClient().download(release, out) {}
         assertEquals("ABCD", out.toString())
         assertEquals(listOf(base + artifact, objectsWithHex), calls)
     }
@@ -645,23 +654,23 @@ class UpdateReplayTest {
             .putLong("bytes", 4L)
             .putLong("started", stale)
             .commit()
-        val update = session()
+        val update = transfer()
         answers += Response(200, json(file()))
         answers += Response(200, "ABCD")
         update.check(); drain()
-        assertEquals(UpdatePhase.AVAILABLE, update.current.phase)
+        assertEquals(TransferPhase.AVAILABLE, update.current.phase)
         update.download(); drain()
-        assertEquals(UpdatePhase.READY, update.current.phase)
+        assertEquals(TransferPhase.READY, update.current.phase)
         assertTrue(record.getLong("started", 0L) > stale + 86_400_000L)
 
-        val sameTargetUpdate = session()
+        val sameTargetUpdate = transfer()
         record.edit().putLong("started", stale).commit()
         answers += Response(200, json(file()))
         sameTargetUpdate.check(); drain()
-        assertEquals(UpdatePhase.AVAILABLE, sameTargetUpdate.current.phase)
+        assertEquals(TransferPhase.AVAILABLE, sameTargetUpdate.current.phase)
         val callsBefore = calls.size
         sameTargetUpdate.download(); drain()
-        assertEquals(UpdatePhase.FAILED, sameTargetUpdate.current.phase)
+        assertEquals(TransferPhase.FAILED, sameTargetUpdate.current.phase)
         assertEquals(UpdateIssue.EXPIRED, sameTargetUpdate.current.issue)
         assertEquals(callsBefore, calls.size)
         assertTrue(record.all.isEmpty())
@@ -719,13 +728,14 @@ class UpdateReplayTest {
             assertTrue(row.isAttachedToWindow)
             assertTrue(update.state.hasActiveObservers())
 
+            answers += Response(429)
+            update.check()
+            assertTrue(texts(row).contains(activity.getString(R.string.update_checking)))
+            drain()
+            assertTrue(texts(row).contains(activity.getString(R.string.update_row_failed)))
             answers += Response(200, json(file()))
             update.check(); drain()
-            answers += Response(200, "ABCD")
-            update.download()
-            assertTrue(texts(row).contains(activity.getString(R.string.update_row_download)))
-            drain()
-            assertTrue(texts(row).contains(activity.getString(R.string.update_row_ready)))
+            assertTrue(texts(row).contains(activity.getString(R.string.about_version_status)))
 
             (page.parent as ViewGroup).removeView(page)
             assertFalse(row.isAttachedToWindow)

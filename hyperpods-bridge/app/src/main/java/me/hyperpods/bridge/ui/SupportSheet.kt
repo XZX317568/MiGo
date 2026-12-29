@@ -34,7 +34,6 @@ import androidx.fragment.app.FragmentActivity
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
-import me.hyperpods.bridge.BuildConfig
 import me.hyperpods.bridge.R
 import java.util.WeakHashMap
 
@@ -98,11 +97,9 @@ internal class SupportSheet : BottomSheetDialogFragment() {
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         val home = arguments?.getString("home")
         val issues = arguments?.getString("issues")
-        val channels = if (BuildConfig.DEBUG && !BuildConfig.PUBLIC_ARTWORK) {
-            val assets = runCatching { requireContext().assets.list("support").orEmpty() }.getOrDefault(emptyArray())
-            listOf("wechat.img" to R.string.about_wechat, "alipay.img" to R.string.about_alipay)
-                .filter { it.first in assets }
-        } else emptyList()
+        val assets = runCatching { requireContext().assets.list("support").orEmpty() }.getOrDefault(emptyArray())
+        val channels = listOf("wechat.img" to R.string.about_wechat, "alipay.img" to R.string.about_alipay)
+            .filter { it.first in assets }
 
         val content = SupportCard(requireActivity(), channels, hasHome = !home.isNullOrBlank(), hasIssues = !issues.isNullOrBlank())
         card = content
@@ -381,17 +378,23 @@ internal class SupportCard(
             }
             body.addView(track, LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(16) })
 
-            // White rounded container ensures QR codes stay scannable in dark mode too.
+            // Borderless in light mode (blends directly into the white sheet);
+            // pure white rounded quiet-zone card in dark mode with zero harsh stroke.
+            val isNight = (resources.configuration.uiMode and
+                android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+                android.content.res.Configuration.UI_MODE_NIGHT_YES
             val qrFrame = FrameLayout(context).apply {
-                setPadding(dp(12), dp(12), dp(12), dp(12))
-                background = GradientDrawable().apply {
-                    setColor(Color.WHITE)
-                    cornerRadius = dpf(18f)
-                    setStroke(dpf(0.5f).toInt().coerceAtLeast(1), color(R.color.hp_separator))
+                val pad = if (isNight) dp(12) else dp(4)
+                setPadding(pad, pad, pad, pad)
+                if (isNight) {
+                    background = GradientDrawable().apply {
+                        setColor(Color.WHITE)
+                        cornerRadius = dpf(20f)
+                    }
                 }
-                addView(qrImage, FrameLayout.LayoutParams(dp(220), dp(220), Gravity.CENTER))
+                addView(qrImage, FrameLayout.LayoutParams(dp(224), dp(224), Gravity.CENTER))
             }
-            body.addView(qrFrame, LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = dp(14) })
+            body.addView(qrFrame, LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = dp(12) })
             selectChannel(0)
         } else {
             val tipCard = LinearLayout(context).apply {
@@ -439,5 +442,16 @@ internal class SupportCard(
         }.getOrNull()
         qrImage.setImageDrawable(art)
         qrImage.contentDescription = text(labelRes)
+        if (qrImage.isLaidOut && android.animation.ValueAnimator.areAnimatorsEnabled()) {
+            qrImage.animate().cancel()
+            qrImage.alpha = 0.25f
+            qrImage.scaleX = 0.96f
+            qrImage.scaleY = 0.96f
+            qrImage.animate()
+                .alpha(1f).scaleX(1f).scaleY(1f)
+                .setDuration(150L)
+                .setInterpolator(DecelerateInterpolator())
+                .start()
+        }
     }
 }

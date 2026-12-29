@@ -10,7 +10,7 @@ object ControlUiSnapshotCodec {
         putLong("capturedAtElapsedMs", value.capturedAtElapsedMs)
         putString("deviceAddress", value.deviceAddress)
         putBoolean("connected", value.connected)
-        putInt("linkState", value.linkState)
+        if (value.linkState != ControlUiSnapshot.UNREAD_LINK_STATE) putInt("linkState", value.linkState)
         value.version?.let {
             putString("captureOwner", it.owner)
             putLong("captureSequence", it.sequence)
@@ -46,7 +46,8 @@ object ControlUiSnapshotCodec {
         return ControlUiSnapshot(required("sessionId", Long::class.javaObjectType),
             required("capturedAtElapsedMs", Long::class.javaObjectType),
             required("deviceAddress", String::class.java), required("connected", Boolean::class.javaObjectType),
-            required("linkState", Int::class.javaObjectType), values("textValues", String::class.java),
+            if (bundle.containsKey("linkState")) required("linkState", Int::class.javaObjectType)
+            else ControlUiSnapshot.UNREAD_LINK_STATE, values("textValues", String::class.java),
             values("booleanValues", Boolean::class.javaObjectType), values("intValues", Int::class.javaObjectType),
             values("toggles", Boolean::class.javaObjectType), values("choices", Int::class.javaObjectType),
             if (!bundle.containsKey("captureOwner") && !bundle.containsKey("captureSequence")) null

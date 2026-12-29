@@ -13,49 +13,36 @@ data class SharedEqSnapshot(
     val address: String, val sessionId: Long, val value: SharedEqValue,
     val source: Source = Source.REPORTED,
 ) {
-    enum class Source { REPORTED, PREVIOUS, DRAFT }
+    enum class Source { REPORTED, PREVIOUS }
     fun edit(target: SharedEqValue) = SharedEqEdit(address, sessionId, value, target)
 
     companion object {
         fun from(snapshot: ControlUiSnapshot?): SharedEqSnapshot? {
             snapshot ?: return null
             if (!snapshot.connected || snapshot.sessionId <= 0 || snapshot.deviceAddress.isBlank()) return null
-            val ids = listOf("eq_enabled", "eq_low", "eq_mid", "eq_high")
-            if (ids.any { !snapshot.textValues.containsKey("setting_${it}_state") }) return null
-            fun resolvedBool(id: String): Boolean? {
-                val s = SharedSettingUi.from(snapshot, id)
-                return when (s.phase) {
-                    SharedSettingUi.Phase.CONFIRMED, SharedSettingUi.Phase.FAILED -> s.confirmedBoolean()
-                    SharedSettingUi.Phase.REQUESTED, SharedSettingUi.Phase.RECALLED,
-                    SharedSettingUi.Phase.LOCAL -> s.booleanValue()
-                    SharedSettingUi.Phase.UNKNOWN -> null
+            // A failed edit may retain its last actual report. For write-only firmware (e.g. A3049),
+            // same-device recalled/saved values keep the curve and mode editable across restarts
+            // instead of reverting to "Unread". Unrelated devices or disconnected snapshots stay null.
+            fun usable(id: String): SharedSettingUi? {
+                val setting = SharedSettingUi.from(snapshot, id)
+                if (setting.writeFailed || snapshot.textValues["setting_${id}_write_failed"] == "true") return null
+                return when (setting.phase) {
+                    SharedSettingUi.Phase.CONFIRMED,
+                    SharedSettingUi.Phase.FAILED,
+                    SharedSettingUi.Phase.RECALLED,
+                    SharedSettingUi.Phase.LOCAL -> setting
+                    else -> null
                 }
             }
-            fun resolvedInt(id: String): Int? {
-                val s = SharedSettingUi.from(snapshot, id)
-                return when (s.phase) {
-                    SharedSettingUi.Phase.CONFIRMED, SharedSettingUi.Phase.FAILED -> s.confirmedInt()
-                    SharedSettingUi.Phase.REQUESTED, SharedSettingUi.Phase.RECALLED,
-                    SharedSettingUi.Phase.LOCAL -> s.intValue()
-                    SharedSettingUi.Phase.UNKNOWN -> null
-                }
-            }
-            val enabled = resolvedBool("eq_enabled")
-            val low = resolvedInt("eq_low")
-            val mid = resolvedInt("eq_mid")
-            val high = resolvedInt("eq_high")
-            val value = if (enabled != null && low != null && mid != null && high != null) {
-                SharedEqValue(enabled, low, mid, high)
-            } else if (ids.all { id ->
-                    val phase = snapshot.textValues["setting_${id}_state"]
-                    (phase == "unknown" || phase == "failed") && "setting_${id}_confirmed" !in snapshot.textValues
-                }) {
-                return SharedEqSnapshot(snapshot.deviceAddress, snapshot.sessionId, SharedEqValue.RECOMMENDED, Source.DRAFT)
-            } else {
-                return null
-            }
+            val enabled = usable("eq_enabled") ?: return null
+            val low = usable("eq_low") ?: return null
+            val mid = usable("eq_mid") ?: return null
+            val high = usable("eq_high") ?: return null
+            val value = SharedEqValue(enabled.booleanValue() ?: return null,
+                low.intValue() ?: return null, mid.intValue() ?: return null,
+                high.intValue() ?: return null)
             if (!value.valid) return null
-            val reported = ids.all { SharedSettingUi.from(snapshot, it).phase == SharedSettingUi.Phase.CONFIRMED }
+            val reported = listOf(enabled, low, mid, high).all { it.phase == SharedSettingUi.Phase.CONFIRMED }
             return SharedEqSnapshot(snapshot.deviceAddress, snapshot.sessionId, value,
                 if (reported) Source.REPORTED else Source.PREVIOUS)
         }

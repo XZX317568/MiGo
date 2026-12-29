@@ -2,6 +2,8 @@ package me.hyperpods.bridge.xposed
 
 import android.content.Context
 import android.provider.Settings
+import java.lang.ref.WeakReference
+import java.util.concurrent.Executor
 import de.robv.android.xposed.XposedHelpers
 
 import me.hyperpods.bridge.xposed.NativeDialogFactory.uiCtx
@@ -11,6 +13,29 @@ import me.hyperpods.bridge.xposed.NativePreferenceAccess.childCount
 import me.hyperpods.bridge.xposed.NativePreferenceAccess.orderOf
 import me.hyperpods.bridge.xposed.NativePreferenceAccess.findContext
 
+/** Keep the successful host choice, not a Fragment, Context or failed lookup.
+ * An OEM plugin can be reloaded under a different loader in the same process. */
+internal class NativePreferenceType(private vararg val names: String) {
+    private class Hit(loader: ClassLoader, type: Class<*>) {
+        val owner = WeakReference(loader)
+        val value = WeakReference(type)
+    }
+    @Volatile private var hit: Hit? = null
+
+    fun cached(loader: ClassLoader): Class<*>? =
+        hit?.takeIf { it.owner.get() === loader }?.value?.get()
+
+    fun resolve(loader: ClassLoader): Class<*>? {
+        cached(loader)?.let { return it }
+        for (name in names) {
+            val type = runCatching { Class.forName(name, false, loader) }.getOrNull() ?: continue
+            hit = Hit(loader, type)
+            return type
+        }
+        return null
+    }
+}
+
 /** Builds and places the original host Preferences; does not own a page or Binder. */
 internal class NativeFeaturePreferences(
     private val readControl: () -> NativeUiValues?,
@@ -18,9 +43,28 @@ internal class NativeFeaturePreferences(
     private val onAction: (String, Context, Any) -> Unit,
     private val applyFeature: (Context, Feature, Boolean) -> Boolean,
     private val applyBoolToggle: (Context, Any, String, Boolean) -> Boolean,
-    private val installNavigation: (Any, Context, Any, Class<*>, Class<*>?, Map<String, Any?>, Int) -> Unit,
+    private val installNavigation: (Any, Context, Any, Class<*>, Class<*>?, Map<String, Any?>, Int, NativeDetailContent) -> Unit,
     private val onAdoptedRename: (AdoptedRename) -> Unit = {}
 ) {
+    private val plain = NativePreferenceType("miuix.preference.Preference", "androidx.preference.Preference")
+    private val toggle = NativePreferenceType(
+        "miuix.preference.SwitchPreferenceCompat", "miuix.preference.SwitchPreference",
+        "miuix.preference.CheckBoxPreference", "androidx.preference.SwitchPreferenceCompat",
+        "androidx.preference.SwitchPreference", "androidx.preference.CheckBoxPreference"
+    )
+    private val categoryType = NativePreferenceType(
+        "miuix.preference.PreferenceCategory", "androidx.preference.PreferenceCategory"
+    )
+
+    // Metadata only: no class initialization, view access, or waiting on the UI thread.
+    fun prepareTypes(loader: ClassLoader, worker: Executor) {
+        if (plain.cached(loader) != null && toggle.cached(loader) != null) return
+        worker.execute {
+            plain.resolve(loader)
+            toggle.resolve(loader)
+        }
+    }
+
     /** Return the host's click handler only while our replacement is still installed. */
     internal class AdoptedRename(row: Any, private val originalClick: Any?, bridgeClick: Any) {
         val row = java.lang.ref.WeakReference(row)
@@ -53,20 +97,20 @@ internal class NativeFeaturePreferences(
      */
     private fun adoptNativeRename(ctx: Context, screen: Any, wire: (Any) -> Any?): Boolean {
         return try {
-            val groups = ArrayList<Any>()
-            collectPrefGroups(screen, groups, 0)
-            for (g in groups) {
-                val n = try {
-                    XposedHelpers.callMethod(g, "getPreferenceCount")
-                } catch (_: Throwable) {
-                    null
-                } as? Int ?: continue
+            val groups = ArrayDeque<Pair<Any, Int>>()
+            groups.addLast(screen to 0)
+            var visited = 0
+            while (groups.isNotEmpty() && visited < 200) {
+                val (g, depth) = groups.removeFirst()
+                val n = childCount(g)
                 for (i in 0 until n) {
                     val p = try {
                         XposedHelpers.callMethod(g, "getPreference", i)
                     } catch (_: Throwable) {
                         null
                     } ?: continue
+                    if (++visited > 200) break
+                    if (depth < 6 && NativePreferenceAccess.isGroup(p)) groups.addLast(p to (depth + 1))
                     val title = try {
                         XposedHelpers.callMethod(p, "getTitle")?.toString()
                     } catch (_: Throwable) {
@@ -110,25 +154,6 @@ internal class NativeFeaturePreferences(
         }
     }
 
-    /** 深度优先收集 PreferenceGroup（含 root）。带深度/数量上限，纯防御。 */
-    private fun collectPrefGroups(node: Any, out: MutableList<Any>, depth: Int) {
-        if (depth > 6 || out.size > 200) return
-        out.add(node)
-        val n = try {
-            XposedHelpers.callMethod(node, "getPreferenceCount")
-        } catch (_: Throwable) {
-            null
-        } as? Int ?: return
-        for (i in 0 until n) {
-            val p = try {
-                XposedHelpers.callMethod(node, "getPreference", i)
-            } catch (_: Throwable) {
-                null
-            } ?: continue
-            collectPrefGroups(p, out, depth + 1)
-        }
-    }
-
     /**
      * Inject into 功能设置 (switchConfig) — Apple 式分区：
      *  名称 · 噪声控制 · 音频与路径 · 控制与手势 · 无障碍 · 听力健康 · 电池 · 查找 · 关于
@@ -157,19 +182,8 @@ internal class NativeFeaturePreferences(
 
         fun hasKey(key: String): Boolean = findAny(screen, key) != null
 
-        val needMulti = !hasKey(KEY_MULTI_DEVICE)
-        val needAuto = !hasKey(KEY_AUTO_CONNECT)
-        val needTake = !hasKey(KEY_TAKEOVER)
-        val needConv = !hasKey(KEY_CONVERSATION)
-        val needAdaptive = !hasKey(KEY_ADAPTIVE_VOLUME)
         val needRename = !hasKey(KEY_RENAME)
-        val needFind = !hasKey(KEY_FIND)
         val needFindCase = false // No validated case-finding path is exposed in this release.
-        val needMic = !hasKey(KEY_MIC)
-        val needEarDetection = !hasKey(KEY_EAR_DETECTION)
-        val needInCaseTone = !hasKey(KEY_IN_CASE_TONE)
-        val needChimeVolume = !hasKey(KEY_CHIME_VOLUME)
-        val needEqualizer = !hasKey(KEY_EQUALIZER)
 
         val category = try {
             XposedHelpers.callMethod(screen, "findPreference", KEY_SWITCH_CONFIG)
@@ -177,21 +191,15 @@ internal class NativeFeaturePreferences(
             null
         }
         val switchParent = category ?: screen
-        log(
-            "adding prefs under ${if (category != null) "switchConfig" else "root"} " +
-                "need multi=$needMulti auto=$needAuto take=$needTake " +
-                "rename=$needRename find=$needFind findCase=$needFindCase " +
-                "mic=$needMic inCase=$needInCaseTone"
-        )
-
-        // Plain prefs first — find/rename must work even if CheckBoxPreference class fails
-        val plainPrefClass = findPrefClass(fragment, false)
-            ?: findPrefClass(fragment, true)
+        val loader = fragment.javaClass.classLoader ?: return
+        val switchType by lazy(LazyThreadSafetyMode.NONE) { toggle.resolve(loader) }
+        val plainPrefClass = plain.resolve(loader)
+            ?: switchType
             ?: run {
                 log("no Preference class — cannot inject")
                 return
             }
-        val checkBoxClass = findPrefClass(fragment, true) ?: plainPrefClass
+        val checkBoxClass by lazy(LazyThreadSafetyMode.NONE) { switchType ?: plainPrefClass }
 
         // Apple 式分区：设备(名称) / 噪声控制 / 音频与路径 / 控制与手势 / 无障碍 / 听力健康 / 电池 / 查找 /
         // 关于，然后是折叠入口 + 自有段（顺序见 [GROUP_TITLES]）。
@@ -210,19 +218,46 @@ internal class NativeFeaturePreferences(
         val grpBase = (scOrder ?: 9990) + 1
         // 2026-10-11：「关于」不再单独抢"最后一个 order"。官方段（含「关于」）整段排在折叠入口之前，
         // 自有段收在入口下面 —— 顺序完全由 GROUP_TITLES 决定，所以这里不再给任何一段开小灶。
-        log("groups at root: base=$grpBase (功能设置 order=$scOrder)")
 
         // 分类页面继续使用宿主 PreferenceCategory、适配器与主题。
         //
         // Host screens have no automatic back stack. NativePreferenceNavigator owns it
         // while retaining the host's preference adapter, rows, theme and scroll state.
+        val categoryClass = categoryType.resolve(loader)
+        val details = NativeDetailContent()
         val groups = LinkedHashMap<String, Any?>()
+        val existing = ROW_LAYOUT.keys.filterTo(hashSetOf(), ::hasKey)
+        val retained = existing.mapTo(hashSetOf(), ::sectionOf)
         GROUP_TITLES.entries.forEachIndexed { i, (section, title) ->
-            val g = ensureGroup(
-                screen, screen, ctx, fragment, groupKeyOf(section),
-                title?.let { ModuleStrings.resolve(ctx, it) }, grpBase + i
+            val page = NativeDetailContent.pageFor(section)
+            val groupKey = groupKeyOf(section)
+            // A stock header already owns the selector. Retain existing inline rows
+            // for hosts that supply them, but never create a vacant card on home.
+            if (section == SEC_LISTEN && section !in retained && !hasKey(groupKey)) return@forEachIndexed
+            fun createGroup(target: Any, label: String?) = ensureGroup(
+                target, target, ctx, categoryClass, groupKey,
+                label?.let { ModuleStrings.resolve(ctx, it) }, grpBase + i
             )
-            groups[section] = g
+            if (categoryClass != null && page != null && !NativeDetailContent.needsHostGroup(section) &&
+                section !in retained && !hasKey(groupKey)) {
+                details.defer(page, groupKey) { target ->
+                    val omitHeading = target !== screen && PAGE_CONTENTS.getValue(page).first() == section &&
+                        title == NAV_TITLE[page]
+                    groups[section] = createGroup(target, if (omitHeading) null else title) ?: target
+                }
+            } else {
+                groups[section] = createGroup(screen, title)
+            }
+        }
+        fun detail(key: String, create: () -> Unit) {
+            if (key in existing) return
+            val section = sectionOf(key)
+            val page = NativeDetailContent.pageFor(section)
+            if (page == null || (groups[section] == null && !details.isPending(groupKeyOf(section)))) {
+                create()
+            } else {
+                details.defer(page, key) { create() }
+            }
         }
         fun parentFor(section: String): Any = groups[section] ?: switchParent
 
@@ -298,7 +333,6 @@ internal class NativeFeaturePreferences(
             }
             XposedHelpers.callMethod(pref, "setOnPreferenceChangeListener", listener)
             addTo(parent, pref)
-            log("added toggle $key")
         }
 
         /**
@@ -344,7 +378,6 @@ internal class NativeFeaturePreferences(
                 }
                 XposedHelpers.callMethod(pref, "setOnPreferenceChangeListener", listener)
                 addTo(parent, pref)
-                log("added toggle ${item.id}")
             } catch (t: Throwable) {
                 log("toggle pref ${item.id}: ${t.javaClass.simpleName} ${t.message}")
             }
@@ -398,7 +431,6 @@ internal class NativeFeaturePreferences(
                 }
                 wireClick(pref) { onAction("choice:${item.id}", uiCtx(ctx), screen) }
                 addTo(parent, pref)
-                log("added choice ${item.id}")
             } catch (t: Throwable) {
                 log("choice pref ${item.id}: $t")
             }
@@ -422,12 +454,11 @@ internal class NativeFeaturePreferences(
                 }
                 wireClick(pref) { onAction(KEY_RENAME, uiCtx(ctx), screen) }
                 addTo(parentOfRow(KEY_RENAME), pref)
-                log("added 名称")
             } catch (t: Throwable) {
                 log("rename pref: $t")
             }
         }
-        if (needFind) {
+        detail(KEY_FIND) {
             try {
                 val pref = newPreference(plainPrefClass, ctx)
                 XposedHelpers.callMethod(pref, "setKey", KEY_FIND)
@@ -445,7 +476,6 @@ internal class NativeFeaturePreferences(
                 }
                 wireClick(pref) { onAction(KEY_FIND, uiCtx(ctx), screen) }
                 addTo(parentOfRow(KEY_FIND), pref)
-                log("added 查找")
             } catch (t: Throwable) {
                 log("find pref: $t")
             }
@@ -467,7 +497,6 @@ internal class NativeFeaturePreferences(
                 }
                 wireClick(pref) { onAction(KEY_FIND_CASE, uiCtx(ctx), screen) }
                 addTo(parentOfRow(KEY_FIND_CASE), pref)
-                log("added 查找充电盒")
             } catch (t: Throwable) {
                 log("find case pref: $t")
             }
@@ -477,7 +506,7 @@ internal class NativeFeaturePreferences(
         // isEarDetectionEnabled / setEarDetectionEnabled 早就在（原生「佩戴检测」那条 hook 一直在用它），
         // 只是注入页从来没建过这一行 —— 2026-10-11 补上。
         // 副标题逐字抄官方截图 ipad-03：「将 AirPods 放入耳中时，自动从连接的设备传输音频路径。」
-        if (needEarDetection) {
+        detail(KEY_EAR_DETECTION) {
             addToggle(
                 parentOfRow(KEY_EAR_DETECTION),
                 KEY_EAR_DETECTION,
@@ -488,7 +517,7 @@ internal class NativeFeaturePreferences(
             )
         }
 
-        if (needMic) {
+        detail(KEY_MIC) {
             try {
                 val pref = newPreference(plainPrefClass, ctx)
                 XposedHelpers.callMethod(pref, "setKey", KEY_MIC)
@@ -501,12 +530,11 @@ internal class NativeFeaturePreferences(
                 }
                 wireClick(pref) { onAction(KEY_MIC, uiCtx(ctx), screen) }
                 addTo(parentOfRow(KEY_MIC), pref)
-                log("added 麦克风")
             } catch (t: Throwable) {
                 log("mic pref: $t")
             }
         }
-        if (needInCaseTone) {
+        detail(KEY_IN_CASE_TONE) {
             addToggle(
                 parentOfRow(KEY_IN_CASE_TONE),
                 KEY_IN_CASE_TONE,
@@ -518,7 +546,7 @@ internal class NativeFeaturePreferences(
         }
         // The chime loudness used to be hard-coded to 0x50; give it the same slider treatment
         // Apple has, next to the switch that gates it.
-        if (needChimeVolume) {
+        detail(KEY_CHIME_VOLUME) {
             try {
                 val pref = newPreference(plainPrefClass, ctx)
                 XposedHelpers.callMethod(pref, "setKey", KEY_CHIME_VOLUME)
@@ -532,7 +560,6 @@ internal class NativeFeaturePreferences(
                 }
                 wireClick(pref) { onAction(KEY_CHIME_VOLUME, uiCtx(ctx), screen) }
                 addTo(parentOfRow(KEY_CHIME_VOLUME), pref)
-                log("added 提示声音量")
             } catch (t: Throwable) {
                 log("chime volume pref: $t")
             }
@@ -543,24 +570,30 @@ internal class NativeFeaturePreferences(
         // Build once, then hide reversibly. INFORMATION can arrive after all injection retries.
         BOOL_TOGGLE_UI.forEach { item ->
             val key = toggleKey(item.id)
-            addBoolToggle(parentOfRow(key), item, orderOfRow(key))
+            detail(key) { addBoolToggle(parentOfRow(key), item, orderOfRow(key)) }
         }
         // Local phone preference: no AACP capability requirement and no connection request.
-        addBoolToggle(parentOfRow(KEY_CASE_ALERT),
-            BoolToggleUi(LOCAL_CASE_ALERT_ID, "row_case_low_battery_alert", "row_case_low_battery_alert_sub"),
-            orderOfRow(KEY_CASE_ALERT))
-        addBoolToggle(parentOfRow(KEY_LID_POPUP),
-            BoolToggleUi(LOCAL_LID_POPUP_ID, "row_lid_popup", "row_lid_popup_sub"),
-            orderOfRow(KEY_LID_POPUP))
-        addBoolToggle(parentOfRow(KEY_LID_ISLAND),
-            BoolToggleUi(LOCAL_LID_ISLAND_ID, "row_lid_island", "row_lid_island_sub"),
-            orderOfRow(KEY_LID_ISLAND))
+        detail(KEY_CASE_ALERT) {
+            addBoolToggle(parentOfRow(KEY_CASE_ALERT),
+                BoolToggleUi(LOCAL_CASE_ALERT_ID, "row_case_low_battery_alert", "row_case_low_battery_alert_sub"),
+                orderOfRow(KEY_CASE_ALERT))
+        }
+        detail(KEY_LID_POPUP) {
+            addBoolToggle(parentOfRow(KEY_LID_POPUP),
+                BoolToggleUi(LOCAL_LID_POPUP_ID, "row_lid_popup", "row_lid_popup_sub"),
+                orderOfRow(KEY_LID_POPUP))
+        }
+        detail(KEY_LID_ISLAND) {
+            addBoolToggle(parentOfRow(KEY_LID_ISLAND),
+                BoolToggleUi(LOCAL_LID_ISLAND_ID, "row_lid_island", "row_lid_island_sub"),
+                orderOfRow(KEY_LID_ISLAND))
+        }
         CHOICE_UI.forEach { item ->
             val key = choiceKey(item.id)
-            addChoiceRow(parentOfRow(key), item, orderOfRow(key))
+            detail(key) { addChoiceRow(parentOfRow(key), item, orderOfRow(key)) }
         }
         // Hearing Aid is a two-byte command, so it does not fit the on/off table.
-        if (!hasKey(KEY_HEARING_AID_UI)) {
+        detail(KEY_HEARING_AID_UI) {
             addToggle(
                 parentOfRow(KEY_HEARING_AID_UI),
                 KEY_HEARING_AID_UI,
@@ -571,7 +604,7 @@ internal class NativeFeaturePreferences(
             )
         }
 
-        if (needConv) {
+        detail(KEY_CONVERSATION) {
             addToggle(
                 parentOfRow(KEY_CONVERSATION),
                 KEY_CONVERSATION,
@@ -581,7 +614,7 @@ internal class NativeFeaturePreferences(
                 orderOfRow(KEY_CONVERSATION)
             )
         }
-        if (needAdaptive) {
+        detail(KEY_ADAPTIVE_VOLUME) {
             addToggle(
                 parentOfRow(KEY_ADAPTIVE_VOLUME),
                 KEY_ADAPTIVE_VOLUME,
@@ -591,7 +624,7 @@ internal class NativeFeaturePreferences(
                 orderOfRow(KEY_ADAPTIVE_VOLUME)
             )
         }
-        if (needEqualizer) {
+        detail(KEY_EQUALIZER) {
             try {
                 val pref = newPreference(plainPrefClass, ctx)
                 XposedHelpers.callMethod(pref, "setKey", KEY_EQUALIZER)
@@ -608,7 +641,6 @@ internal class NativeFeaturePreferences(
                 }
                 wireClick(pref) { onAction(KEY_EQUALIZER, uiCtx(ctx), screen) }
                 addTo(parentOfRow(KEY_EQUALIZER), pref)
-                log("added 均衡器")
             } catch (t: Throwable) {
                 log("equalizer pref: $t")
             }
@@ -617,27 +649,27 @@ internal class NativeFeaturePreferences(
         for ((key, title) in listOf(
             KEY_CONTROLS_GESTURES to "row_side_left",
             KEY_HOLD_RIGHT to "row_side_right",
-            KEY_HOLD_MODES to "hold_cycle_modes",
             KEY_STEM_ACTIONS to "sec_press_actions"
         )) {
-            if (hasKey(key)) continue
-            try {
-                val pref = newPreference(plainPrefClass, ctx)
-                XposedHelpers.callMethod(pref, "setKey", key)
-                XposedHelpers.callMethod(pref, "setTitle", ModuleStrings.resolve(ctx, title) as CharSequence)
-                if (key == KEY_STEM_ACTIONS) {
-                    XposedHelpers.callMethod(pref, "setSummary", ModuleStrings.resolve(ctx, "row_stem_actions_sub") as CharSequence)
+            detail(key) {
+                try {
+                    val pref = newPreference(plainPrefClass, ctx)
+                    XposedHelpers.callMethod(pref, "setKey", key)
+                    XposedHelpers.callMethod(pref, "setTitle", ModuleStrings.resolve(ctx, title) as CharSequence)
+                    if (key == KEY_STEM_ACTIONS) {
+                        XposedHelpers.callMethod(pref, "setSummary", ModuleStrings.resolve(ctx, "row_stem_actions_sub") as CharSequence)
+                    }
+                    XposedHelpers.callMethod(pref, "setPersistent", false)
+                    XposedHelpers.callMethod(pref, "setOrder", orderOfRow(key))
+                    wireClick(pref) { onAction(key, uiCtx(ctx), screen) }
+                    addTo(parentOfRow(key), pref)
+                } catch (t: Throwable) {
+                    log("gesture pref $key: $t")
                 }
-                XposedHelpers.callMethod(pref, "setPersistent", false)
-                XposedHelpers.callMethod(pref, "setOrder", orderOfRow(key))
-                wireClick(pref) { onAction(key, uiCtx(ctx), screen) }
-                addTo(parentOfRow(key), pref)
-            } catch (t: Throwable) {
-                log("gesture pref $key: $t")
             }
         }
 
-        if (!hasKey(KEY_HEAD_GESTURES)) {
+        detail(KEY_HEAD_GESTURES) {
             try {
                 val pref = newPreference(plainPrefClass, ctx)
                 XposedHelpers.callMethod(pref, "setKey", KEY_HEAD_GESTURES)
@@ -653,33 +685,40 @@ internal class NativeFeaturePreferences(
         }
 
         // 双设备（手机 + iPad）— always attempt if missing
-        addToggle(
-            parentOfRow(KEY_MULTI_DEVICE),
-            KEY_MULTI_DEVICE,
-            ModuleStrings.resolve(ctx, "row_multi_device"),
-            ModuleStrings.resolve(ctx, "inject_dual_device_sub"),
-            Feature.MULTI_DEVICE,
-            orderOfRow(KEY_MULTI_DEVICE)
-        )
-        addToggle(
-            parentOfRow(KEY_AUTO_CONNECT),
-            KEY_AUTO_CONNECT,
-            ModuleStrings.resolve(ctx, "row_auto_connect"),
-            ModuleStrings.resolve(ctx, "inject_auto_connect_sub"),
-            Feature.AUTO_CONNECT,
-            orderOfRow(KEY_AUTO_CONNECT)
-        )
-        // 用户明确要求：不需要「抢占到此手机」，保持官方原生条目
-        findAny(screen, KEY_TAKEOVER)?.let { p ->
-            try {
-                val parent = XposedHelpers.callMethod(p, "getParent")
-                if (parent != null) {
-                    XposedHelpers.callMethod(parent, "removePreference", p)
-                } else {
-                    XposedHelpers.callMethod(screen, "removePreference", p)
+        detail(KEY_MULTI_DEVICE) {
+            addToggle(
+                parentOfRow(KEY_MULTI_DEVICE),
+                KEY_MULTI_DEVICE,
+                ModuleStrings.resolve(ctx, "row_multi_device"),
+                ModuleStrings.resolve(ctx, "inject_dual_device_sub"),
+                Feature.MULTI_DEVICE,
+                orderOfRow(KEY_MULTI_DEVICE)
+            )
+        }
+        detail(KEY_AUTO_CONNECT) {
+            addToggle(
+                parentOfRow(KEY_AUTO_CONNECT),
+                KEY_AUTO_CONNECT,
+                ModuleStrings.resolve(ctx, "row_auto_connect"),
+                ModuleStrings.resolve(ctx, "inject_auto_connect_sub"),
+                Feature.AUTO_CONNECT,
+                orderOfRow(KEY_AUTO_CONNECT)
+            )
+        }
+        // 用户明确要求：不需要「抢占到此手机」，保持官方原生条目；
+        // 「切换的聆听模式」已内联在左/右子页中，移除重复独立入口。
+        for (legacyKey in listOf(KEY_TAKEOVER, KEY_HOLD_MODES)) {
+            findAny(screen, legacyKey)?.let { p ->
+                try {
+                    val parent = XposedHelpers.callMethod(p, "getParent")
+                    if (parent != null) {
+                        XposedHelpers.callMethod(parent, "removePreference", p)
+                    } else {
+                        XposedHelpers.callMethod(screen, "removePreference", p)
+                    }
+                    log("removed $legacyKey per user request")
+                } catch (_: Throwable) {
                 }
-                log("removed KEY_TAKEOVER per user request")
-            } catch (_: Throwable) {
             }
         }
 
@@ -688,7 +727,7 @@ internal class NativeFeaturePreferences(
         for ((section, group) in groups) {
             if (group == null) continue
             ROW_LAYOUT.entries
-                .filter { it.value.first == section }
+                .filter { it.value.first == section && it.key in existing }
                 .sortedBy { it.value.second }
                 .forEach { (key, spec) -> adoptInto(screen, group, listOf(key), spec.second) }
         }
@@ -714,25 +753,25 @@ internal class NativeFeaturePreferences(
                 } catch (_: Throwable) {
                 }
                 addTo(parentOfRow(key), pref)
-                log("added info $key")
             } catch (t: Throwable) {
                 log("info pref $key: ${t.javaClass.simpleName} ${t.message}")
             }
         }
         // Disconnected or unread fields are not evidence about the current device.
-        fun readInfo(block: () -> String): String = try {
-            if (control?.isConnected == true) block().trim() else ""
+        val initialInfo = readControl()
+        fun readInfo(block: (NativeUiValues) -> String): String = try {
+            if (initialInfo?.isConnected == true) block(initialInfo).trim() else ""
         } catch (_: Throwable) {
             ""
         }
         // 顺序照官方 ipad-02：型号名称 → 型号 → 序列号 → 版本（版本在最后一行）。
-        addInfoRow(KEY_ABOUT_NAME, ModuleStrings.resolve(ctx, "row_about_name"), readInfo { control?.modelName.orEmpty() })
-        addInfoRow(KEY_ABOUT_MODEL, ModuleStrings.resolve(ctx, "row_about_model"), readInfo { control?.modelNumber.orEmpty() })
-        addInfoRow(KEY_ABOUT_SERIAL, ModuleStrings.resolve(ctx, "row_about_serial"), readInfo { control?.serialNumber.orEmpty() })
+        addInfoRow(KEY_ABOUT_NAME, ModuleStrings.resolve(ctx, "row_about_name"), readInfo { it.modelName.orEmpty() })
+        addInfoRow(KEY_ABOUT_MODEL, ModuleStrings.resolve(ctx, "row_about_model"), readInfo { it.modelNumber.orEmpty() })
+        addInfoRow(KEY_ABOUT_SERIAL, ModuleStrings.resolve(ctx, "row_about_serial"), readInfo { it.serialNumber.orEmpty() })
         // 2026-10-11：官方那一行叫「版本」（此前我们写「固件版本」）
-        addInfoRow(KEY_ABOUT_FIRMWARE, ModuleStrings.resolve(ctx, "row_about_firmware"), readInfo { control?.firmwareVersion.orEmpty() })
+        addInfoRow(KEY_ABOUT_FIRMWARE, ModuleStrings.resolve(ctx, "row_about_firmware"), readInfo { it.firmwareVersion.orEmpty() })
 
-        installNavigation(fragment, ctx, screen, plainPrefClass, findPrefCategoryClass(fragment), groups, grpBase)
+        installNavigation(fragment, ctx, screen, plainPrefClass, categoryClass, groups, grpBase, details)
         syncPreferenceStates(screen)
         log(
             "prefs ready in 功能设置 (sections: ${GROUP_TITLES.keys.joinToString("/")}) " +
@@ -748,12 +787,12 @@ internal class NativeFeaturePreferences(
         screen: Any,
         switchParent: Any,
         ctx: Context,
-        fragment: Any,
+        categoryClass: Class<*>?,
         key: String,
         title: String?,
         order: Int
     ): Any? {
-        val cls = findPrefCategoryClass(fragment) ?: run {
+        val cls = categoryClass ?: run {
             log("no PreferenceCategory class — keep flat layout")
             return null
         }
@@ -778,7 +817,6 @@ internal class NativeFeaturePreferences(
             } catch (_: Throwable) {
             }
             XposedHelpers.callMethod(switchParent, "addPreference", g)
-            log("added group ${title ?: "(device)"}")
             g
         } catch (t: Throwable) {
             log("group $title fail: $t")
@@ -827,7 +865,6 @@ internal class NativeFeaturePreferences(
                         } catch (_: Throwable) {
                         }
                     }
-                    log("moved $k → group")
                 } catch (t: Throwable) {
                     log("move $k into group fail: $t")
                     try {
@@ -863,7 +900,6 @@ internal class NativeFeaturePreferences(
         val sc = orderOf(category) ?: return
         try {
             val n = XposedHelpers.callMethod(screen, "getPreferenceCount") as Int
-            val moved = StringBuilder()
             for (i in 0 until n) {
                 val p = try {
                     XposedHelpers.callMethod(screen, "getPreference", i)
@@ -884,29 +920,9 @@ internal class NativeFeaturePreferences(
                 if (o > sc && o <= Int.MAX_VALUE - ROOM_SHIFT) {
                     try {
                         XposedHelpers.callMethod(p, "setOrder", o + ROOM_SHIFT)
-                        moved.append(" ").append(k).append(":").append(o).append("->").append(o + ROOM_SHIFT)
                     } catch (_: Throwable) {
                     }
                 }
-            }
-            log("makeRoomAfter sc=$sc moved:$moved")
-            // 把 root 上每一张卡的 key + order 记下来（一次页面加载一条）：这张表是"我们这十几张卡
-            // 到底插在哪两张原生卡之间"的唯一证据 —— 想再挪位置（比如把「关于」挪到页面真正的最底部）
-            // 就得先看这张表，不能靠猜。
-            try {
-                val tree = StringBuilder()
-                for (i in 0 until n) {
-                    val p = XposedHelpers.callMethod(screen, "getPreference", i) ?: continue
-                    val k = try {
-                        XposedHelpers.callMethod(p, "getKey") as? String
-                    } catch (_: Throwable) {
-                        null
-                    }
-                    tree.append(" ").append(k ?: "?").append("=")
-                        .append(orderOf(p) ?: -1)
-                }
-                log("root cards:$tree")
-            } catch (_: Throwable) {
             }
         } catch (_: Throwable) {
         }
@@ -923,41 +939,6 @@ internal class NativeFeaturePreferences(
             // Let the host wrap titles at large text sizes instead of losing the setting name.
             runCatching { XposedHelpers.callMethod(preference, "setSingleLineTitle", false) }
         }
-    private fun findPrefCategoryClass(fragment: Any): Class<*>? {        for (n in listOf(
-            "miuix.preference.PreferenceCategory",
-            "androidx.preference.PreferenceCategory"
-        )) {
-            try {
-                return XposedHelpers.findClass(n, fragment.javaClass.classLoader)
-            } catch (_: Throwable) {
-            }
-        }
-        return null
-    }
-
-    private fun findPrefClass(fragment: Any, checkBox: Boolean): Class<*>? {
-        val names = if (checkBox) {
-            listOf(
-                "miuix.preference.SwitchPreferenceCompat",
-                "miuix.preference.SwitchPreference",
-                "miuix.preference.CheckBoxPreference",
-                "androidx.preference.SwitchPreferenceCompat",
-                "androidx.preference.SwitchPreference",
-                "androidx.preference.CheckBoxPreference"
-            )
-        } else {
-            listOf("miuix.preference.Preference", "androidx.preference.Preference")
-        }
-        for (n in names) {
-            try {
-                return XposedHelpers.findClass(n, fragment.javaClass.classLoader)
-            } catch (_: Throwable) {
-            }
-        }
-        if (checkBox) log("CheckBoxPreference class not found")
-        return null
-    }
-
     /**
      * 摘掉一张**已废弃的旧分区卡**（升级用户页面上还留着的那种）。
      *
@@ -1029,9 +1010,12 @@ internal object NativePreferenceAccess {
 
     /** Compare the actual host state, not capture timestamps or a second remembered UI model. */
     fun setIfChanged(preference: Any, property: String, value: Any?) {
-        val getter = if (property == "Summary") "getSummary" else "is$property"
+        val getter = when (property) {
+            "Summary", "Title" -> "get$property"
+            else -> "is$property"
+        }
         val before = runCatching { XposedHelpers.callMethod(preference, getter) }
-        if (before.isSuccess && if (property == "Summary") before.getOrNull()?.toString() == value?.toString()
+        if (before.isSuccess && if (property == "Summary" || property == "Title") before.getOrNull()?.toString() == value?.toString()
             else before.getOrNull() == value) return
         XposedHelpers.callMethod(preference, "set$property", value)
     }
@@ -1050,11 +1034,25 @@ internal object NativePreferenceAccess {
     }
 
     /** 一张卡里有多少行（拿不到返回 0；只用于日志与折叠统计）。 */
-    fun childCount(group: Any): Int = try {
-        XposedHelpers.callMethod(group, "getPreferenceCount") as? Int ?: 0
-    } catch (_: Throwable) {
-        0
+    fun childCount(group: Any): Int = groupSize(group) ?: 0
+
+    // Use the host class hierarchy, not an app-side AndroidX cast. Avoid an exception
+    // for every leaf during the initial snapshot, native rename search and restore.
+    fun isGroup(node: Any): Boolean {
+        var type: Class<*>? = node.javaClass
+        while (type != null) {
+            when (type.name) {
+                "androidx.preference.PreferenceGroup", "android.preference.PreferenceGroup" -> return true
+                "androidx.preference.Preference", "android.preference.Preference" -> return false
+            }
+            type = type.superclass
+        }
+        return runCatching { node.javaClass.getMethod("getPreferenceCount") }.isSuccess
     }
+
+    fun groupSize(node: Any): Int? = if (!isGroup(node)) null else runCatching {
+        XposedHelpers.callMethod(node, "getPreferenceCount") as? Int
+    }.getOrNull()
 
     fun findContext(obj: Any?): Context? {
         // thisObject 来自 Xposed 的 param，是 Java 平台类型：static 方法 hook 进来时为 null。
@@ -1063,9 +1061,7 @@ internal object NativePreferenceAccess {
         if (obj is Context) return obj
         for (f in listOf("mContext", "mActivity", "context", "activity")) {
             try {
-                val field = obj.javaClass.getDeclaredField(f)
-                field.isAccessible = true
-                when (val v = field.get(obj)) {
+                when (val v = HostViewQuery.getFieldAny(obj, f)) {
                     is Context -> return v
                     is java.lang.ref.WeakReference<*> -> (v.get() as? Context)?.let { return it }
                 }

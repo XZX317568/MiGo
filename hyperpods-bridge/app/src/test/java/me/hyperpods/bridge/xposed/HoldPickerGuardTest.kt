@@ -14,13 +14,13 @@ class HoldPickerGuardTest {
         }
         error("source missing")
     }
-    @Test fun readMaskRequiresConfirmedPermissionAndModesWithNoInventedSelection() {
+    @Test fun readMaskRequiresCurrentFactsAndRechecksOpening() {
         val text = source()
         val read = text.substringAfter("private fun readLongPressMask(")
             .substringBefore("private fun supportedHoldMask(")
         assertTrue(read.contains("host.settingValues() ?: return null"))
-        assertTrue(read.contains("values.confirmedInt(\"long_press_modes\") ?: return null"))
-        assertTrue(read.contains("values.confirmedBoolean(\"allow_off\") ?: return null"))
+        assertTrue(read.contains("SharedListeningMaskSnapshot.from(values.snapshot)?.mask ?: return null"))
+        assertTrue(read.contains("HoldCycleOffPolicy.allowed("))
         assertTrue(read.contains("LongPressMaskPolicy.gate"))
         assertFalse("默认关闭不能冒充本次耳机确认", read.contains("c.getToggle("))
         assertFalse("未知掩码不能冒充已读取的零", read.contains("return 0") || read.contains("getOrDefault(0)"))
@@ -37,14 +37,27 @@ class HoldPickerGuardTest {
         assertTrue("未读取时转入完整选择流程，不能制造默认勾选", unreadGuard >= 0 && checkboxes > unreadGuard)
         assertTrue(picker.substring(unreadGuard, checkboxes).contains("showExplicitHoldModes"))
         assertTrue(picker.substring(unreadGuard, checkboxes).contains("return"))
-        assertTrue("确认前重新检查其他设备有没有改过", picker.contains("if (readLongPressMask(c) != mask ||"))
-        assertTrue(picker.contains("host.settingValues()?.snapshot) != opening"))
+        assertTrue("确认前重新检查其他设备有没有改过", picker.contains("if (currentMask != mask || currentOpening != opening)"))
+        assertTrue(picker.contains("SharedListeningMaskSnapshot.from(currentSnapshot)"))
         assertFalse(read.contains("0x0E // default"))
+    }
+
+    @Test fun anUnreadPermissionCannotAddOffToTheHoldCycle() {
+        val text = source()
+        val explicit = text.substringAfter("private fun showExplicitHoldModes(")
+            .substringBefore("private fun applyListeningModes(")
+        val writer = text.substringAfter("private fun applyListeningModes(")
+            .substringBefore("private fun finishGesture(")
+        assertTrue(explicit.contains("val allowOff = offAllowedNow()"))
+        assertTrue(explicit.contains("it.second != BIT_OFF || allowOff"))
+        assertTrue(writer.contains("val allowOff = offAllowedNow()"))
+        assertTrue(writer.contains("LongPressMaskPolicy.gate("))
+        assertFalse(text.contains("booleanValue(\"allow_off\") ?: true"))
     }
     @Test fun maskPickerFiltersOptionsAndDoesNotRewriteAction() {
         val text = source()
         val picker = text.substring(text.indexOf("fun showHoldModesPicker("), text.indexOf("private fun applyListeningModes("))
-        assertTrue(picker.contains(".filter { supported and it.second != 0 }"))
+        assertTrue(picker.contains(".filter { supported and it.second != 0 && (it.second != BIT_OFF || allowOff) }"))
         assertTrue(picker.contains("applyListeningModes(ctx, screen, c, modeMask, opening)"))
         assertTrue("长按切换模式选择器必须显示至少选 2 项提示", picker.contains("hold_modes_minimum"))
         val writer = text.substringAfter("private fun applyListeningModes(").substringBefore("private fun finishGesture(")

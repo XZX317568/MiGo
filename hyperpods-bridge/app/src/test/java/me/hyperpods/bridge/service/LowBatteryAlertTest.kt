@@ -6,7 +6,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * 低电量提醒的规矩：到 20% 提示一次，别随着 19/18/17 反复响；充上电或回到 25% 以上收掉；
+ * 低电量提醒的规矩：20 / 10 / 5% 三档更新，档内读数变化不重复提示；
+ * 充上电隐藏通知但保留档位，回到 25% 以上重新开始；
  * 断连清空；电量未知（-1）不算低电量，但**0% 是真实读数**。
  *
  * 2026-10-21：返回值从 Set 改成 [LowBatteryAlert.State]（notified 粘性 + visible 当时可见）。
@@ -16,12 +17,13 @@ class LowBatteryAlertTest {
 
     private fun next(
         shown: Set<Int> = emptySet(),
+        shownThresholds: Map<Int, Int> = emptyMap(),
         left: Int = 90,
         right: Int = 90,
         chargingLeft: Boolean = false,
         chargingRight: Boolean = false,
         connected: Boolean = true
-    ) = LowBatteryAlert.next(shown, left, right, chargingLeft, chargingRight, connected)
+    ) = LowBatteryAlert.next(shown, left, right, chargingLeft, chargingRight, connected, shownThresholds)
 
     @Test
     fun twentyPercentIsLowEnough() {
@@ -95,6 +97,43 @@ class LowBatteryAlertTest {
         val state = next(left = 10, right = 12)
         assertEquals(setOf(LowBatteryAlert.LEFT, LowBatteryAlert.RIGHT), state.notified)
         assertEquals(listOf(LowBatteryAlert.LEFT, LowBatteryAlert.RIGHT), state.visible.toList())
+        assertEquals(mapOf(LowBatteryAlert.LEFT to 10, LowBatteryAlert.RIGHT to 20), state.thresholds)
+    }
+
+    @Test
+    fun notificationTierAdvancesAtTwentyTenAndFiveWithoutRepeatingWithinATier() {
+        var state = next(left = 20)
+        assertEquals(20, state.thresholds[LowBatteryAlert.LEFT])
+        state = next(shown = state.notified, shownThresholds = state.thresholds, left = 18)
+        assertEquals("18% stays in the 20% tier", 20, state.thresholds[LowBatteryAlert.LEFT])
+        state = next(shown = state.notified, shownThresholds = state.thresholds, left = 10)
+        assertEquals(10, state.thresholds[LowBatteryAlert.LEFT])
+        state = next(shown = state.notified, shownThresholds = state.thresholds, left = 5)
+        assertEquals(5, state.thresholds[LowBatteryAlert.LEFT])
+        state = next(shown = state.notified, shownThresholds = state.thresholds, left = 4)
+        assertEquals("4% stays in the 5% tier", 5, state.thresholds[LowBatteryAlert.LEFT])
+    }
+
+    @Test
+    fun aSkippedReadingStartsAtTheMostUrgentObservedTier() {
+        val state = next(left = 4)
+        assertEquals(setOf(LowBatteryAlert.LEFT), state.notified)
+        assertEquals(5, state.thresholds[LowBatteryAlert.LEFT])
+    }
+
+    @Test
+    fun chargingAndUnknownReadsPreserveTheCurrentTierWithoutDisplayingIt() {
+        val first = next(left = 20)
+        val charging = next(shown = first.notified, shownThresholds = first.thresholds,
+            left = 9, chargingLeft = true)
+        assertEquals(20, charging.thresholds[LowBatteryAlert.LEFT])
+        assertFalse(charging.show)
+        val unknown = next(shown = charging.notified, shownThresholds = charging.thresholds, left = -1)
+        assertEquals(20, unknown.thresholds[LowBatteryAlert.LEFT])
+        assertFalse(unknown.show)
+        val removed = next(shown = unknown.notified, shownThresholds = unknown.thresholds, left = 9)
+        assertEquals(10, removed.thresholds[LowBatteryAlert.LEFT])
+        assertTrue(removed.show)
     }
 
     @Test

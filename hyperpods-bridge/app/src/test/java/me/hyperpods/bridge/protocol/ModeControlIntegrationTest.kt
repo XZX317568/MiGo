@@ -68,10 +68,11 @@ class ModeControlIntegrationTest {
         val text = SourceTree.unit(SourceUnit.PROTOCOL_SESSION)
         val loop = body(text, "private fun tryConnectLoop(loopGeneration: Long)", "private fun aclLooksGone()")
         assertTrue(loop.contains("val systemReading = if (device != null) queryDeviceConnected(device)"))
-        val observe = loop.indexOf("updateSystemLink(systemReading ?: if (targetChanged) false else null)")
+        val observe = loop.indexOf("applyDiscoveredSystemLink(device, systemReading)")
         assertTrue(observe >= 0 && observe < loop.indexOf("connectionPolicy.canOpen("))
         val update = body(text, "private fun updateSystemLink(", "private fun requireCaseConnected(")
-        assertTrue(update.indexOf("if (up == null)") < update.indexOf("connectionPolicy.observeSystemLink("))
+        assertTrue(update.indexOf("if (up == null && !targetChanged) return@synchronized") in
+            0 until update.indexOf("connectionPolicy.observeSystemLink("))
         val query = body(text, "private fun queryDeviceConnected(", "private fun isAirPodsName(")
         assertTrue(query.contains("null"))
         assertFalse("unknown Bluetooth link cannot authorize reconnect", query.contains("true //"))
@@ -149,7 +150,7 @@ class ModeControlIntegrationTest {
         assertFalse("saved permission is not current-session evidence", tick.contains("!backend.boolFeature("))
         val session = SourceTree.unit(SourceUnit.PROTOCOL_SESSION)
         assertTrue(session.contains("val allowOff = offModePermittedInSession()"))
-        assertTrue(session.contains("SharedSettingPermission.enabled("))
+        assertTrue(session.contains("SharedSettingPermission.booleanValue("))
         assertTrue(tick.contains("backend.setNoiseModeForSession(it, scope.session, scope.address)"))
         assertFalse(tick.contains("backend.setNoiseMode(it)"))
         val settings = SourceTree.unit(SourceUnit.SETTINGS_INJECTOR)
@@ -163,9 +164,11 @@ class ModeControlIntegrationTest {
             nativeAction.contains("val visibility = if (allowOff == false) View.GONE else View.VISIBLE")
         )
         // 2026-10-27（OI-K173）：App 分段按 allow_off 三态决定「关闭」格是否出现；但绘制路径
-        // **不直接打 Binder**（原守卫保留）；绘制读取本次快照，作用域外读取已发布的三态值。
+        // 保留可见性与操作许可的区别；未知设置可见但不可点，绘制路径不直接打 Binder。
         val app = source("ui/IosSegmented.kt")
-        assertTrue(app.contains("offSegmentVisible(HpControlBus.allowOffOrNull())"))
+        assertTrue(app.contains("offAvailable = offSegmentVisible(allowOff)"))
+        assertTrue(app.contains("offActionAllowed = offSegmentEnabled(allowOff)"))
+        assertTrue(app.contains("val requiresOffPermission = HpControlBus.supportsCapability(Capability.OFF_MODE_PERMISSION.name)"))
         assertFalse(app.contains("it.getToggle(\"allow_off\")"))
         val controlBus = source("ui/HpControlBus.kt")
         val displayPermission = body(controlBus, "fun allowOffOrNull(): Boolean?", "fun attach(")

@@ -254,7 +254,7 @@ class ProtocolSession(private val appContext: Context) {
      * No transport/media operation or active-connect request belongs in this capture.
      */
     fun uiSnapshot(): me.hyperpods.bridge.backend.ControlUiSnapshot = synchronized(pendingControls) {
-        val admitted = confirmedControlReady
+        val admitted = uiConnected
         val runtime = runtimeCapabilities()
         val battery = if (admitted) appBatterySnapshot else me.hyperpods.bridge.backend.AppBatterySnapshot()
         val strength = if (admitted) adaptiveStrengthReadback else AdaptiveStrengthReadback()
@@ -269,7 +269,7 @@ class ProtocolSession(private val appContext: Context) {
             android.os.SystemClock.elapsedRealtime())
         me.hyperpods.bridge.backend.ControlUiSnapshot(
             controlSessionId, android.os.SystemClock.elapsedRealtime(), verificationAddress,
-            admitted, LinkTruth.of(admitted, systemLinkUp).code(),
+            admitted, linkStateCode(admitted) ?: me.hyperpods.bridge.backend.ControlUiSnapshot.UNREAD_LINK_STATE,
             mapOf("device_name" to if (admitted) deviceName.ifEmpty { "AirPods" } else "",
                 "model_number" to if (admitted) modelNumber else "",
                 "display_device_name" to if (admitted) deviceName else remembered.name,
@@ -293,6 +293,7 @@ class ProtocolSession(private val appContext: Context) {
                 "adaptive_volume" to adaptiveVolume, "case_connected" to (admitted && isCaseConnected),
                 "in_case_tone" to inCaseToneEnabled, "hearing_aid" to hearingAidEnabled,
                 "multi_device" to multiDeviceDesired, "multi_device_active" to (admitted && multiDeviceEnabled),
+                "control_blocked_by_user" to controlBlockedByUser,
                 "enhancements_paused" to enhancementsPaused,
                 "system_enhancements_active" to enhancementAccess.active,
                 "automatic_audio_return" to state.automaticAudioReturn,
@@ -462,12 +463,15 @@ class ProtocolSession(private val appContext: Context) {
     fun requestImmediateAttempt() {
         synchronized(pendingControls) {
             state.retiredCaseSession = 0L
+            clearEarlyLidClosed()
+            val wakeFromSleep = clearCaseSleepHidden()
             val now = android.os.SystemClock.elapsedRealtime()
             connectionPolicy.request(now)
             if (!multipointAvailable) runtimeProbeBudget = maxOf(runtimeProbeBudget, 1)
             immediateAttempt = true
             connectionWake.signal(state.connectLoopGeneration)
             mediaCoordinator.syncPeerHoldsAudioToBridge()
+            if (wakeFromSleep) notifyState()
         }
     }
 
@@ -488,6 +492,7 @@ class ProtocolSession(private val appContext: Context) {
         } catch (_: SecurityException) { return AirPodsResult.ERR_PERMISSION }
         catch (_: RuntimeException) { return AirPodsResult.ERR_NOT_READY }
         synchronized(pendingControls) {
+            clearEarlyLidClosed()
             openingProbes.disconnect(android.os.SystemClock.elapsedRealtime())
             LidIdentity.forgetOtherTarget(appContext, target)
             applySavedConnectionPreferences(target)
@@ -500,7 +505,7 @@ class ProtocolSession(private val appContext: Context) {
             clearRejectedPairing(appContext, target)
             // Retire the previous target's link observation before granting the new request.
             // Otherwise B's first ACL=false looks like A disconnecting and clears B's request.
-            updateSystemLink(false)
+            updateSystemLink(null, targetChanged = true)
             requestImmediateAttempt()
             statusMessage = appContext.getString(R.string.connection_checking_selected_model)
         }
@@ -529,9 +534,159 @@ class ProtocolSession(private val appContext: Context) {
      * **只用于如实显示**（"系统已连接 · 控制待命" vs "未连接"），不参与任何鉴权判定 ——
      * 见 [LinkTruth] 的说明：控制通道断掉不等于耳机断开。
      */
-    var systemLinkUp: Boolean
-        get() = state.systemLinkUp
-        private set(value) { state.systemLinkUp = value }
+    val systemLinkUp: Boolean
+        get() = state.systemLinkObservation == true
+
+    /** Presentation/service connection truth: hides a confirmed case-sleep (0x03) session without closing L2CAP. */
+    val uiConnected: Boolean
+        get() = synchronized(pendingControls) { confirmedControlReady && !state.caseSleepHidden }
+
+    fun observedLinkState(): Int? = synchronized(pendingControls) {
+        linkStateCode(uiConnected)
+    }
+
+    private fun earlyLidClosedActive(now: Long): Boolean {
+        val target = state.selectedAddress.ifEmpty { airPodsDevice?.address.orEmpty() }
+        return EarlyLidClosePolicy.isHoldActive(
+            state.earlyLidClosedAddress, target, state.earlyLidClosedUntilMs, now
+        )
+    }
+
+    private val caseSleepHandler by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
+    private val caseSleepGeneration = java.util.concurrent.atomic.AtomicLong(0L)
+    @Volatile private var caseSleepArmedSession: Long = -1L
+
+    private fun cancelCaseSleepCheck() {
+        caseSleepGeneration.incrementAndGet()
+        caseSleepArmedSession = -1L
+    }
+
+    private fun clearCaseSleepHidden(): Boolean {
+        cancelCaseSleepCheck()
+        if (!state.caseSleepHidden) return false
+        state.caseSleepHidden = false
+        state.caseSleepHiddenAtMs = 0L
+        return true
+    }
+
+    private fun isCaseSleepCandidate(): Boolean {
+        val battery = appBatterySnapshot
+        return EarlyLidClosePolicy.caseSleepCandidate(
+            sessionReady = confirmedControlReady,
+            caseConnected = isCaseConnected,
+            leftBud = state.leftBud,
+            rightBud = state.rightBud,
+            leftCharging = battery.left.charging,
+            rightCharging = battery.right.charging,
+            leftKnown = battery.left.level in 0..100,
+            rightKnown = battery.right.level in 0..100,
+            musicActive = mediaActions.isMusicActive(),
+            inCall = headsetCall(),
+        )
+    }
+
+    private fun evaluateCaseSleepDisconnect() {
+        val notifyNow = synchronized(pendingControls) {
+            if (!running.get() || !isCaseSleepCandidate()) {
+                return@synchronized clearCaseSleepHidden()
+            }
+            if (state.caseSleepHidden) return@synchronized false
+            val expectedSession = controlSessionId
+            if (caseSleepArmedSession == expectedSession) return@synchronized false
+            val expectedAddress = airPodsDevice?.address?.uppercase().orEmpty()
+            if (expectedAddress.isEmpty()) return@synchronized false
+            val gen = caseSleepGeneration.incrementAndGet()
+            caseSleepArmedSession = expectedSession
+            caseSleepHandler.postDelayed({
+                if (caseSleepGeneration.get() != gen) return@postDelayed
+                val changed = synchronized(pendingControls) {
+                    if (caseSleepGeneration.get() != gen || !running.get()) return@synchronized false
+                    if (controlSessionId != expectedSession) return@synchronized false
+                    val current = airPodsDevice?.address?.uppercase().orEmpty()
+                    if (current.isEmpty() || current != expectedAddress || !isCaseSleepCandidate()) {
+                        return@synchronized clearCaseSleepHidden()
+                    }
+                    caseSleepArmedSession = -1L
+                    if (state.caseSleepHidden) return@synchronized false
+                    state.caseSleepHidden = true
+                    state.caseSleepHiddenAtMs = android.os.SystemClock.elapsedRealtime()
+                    Log.i(TAG, "case sleep (0x03) + both buds in case + idle -> hidden offline (L2CAP retained for instant reopen)")
+                    true
+                }
+                if (changed) notifyState()
+            }, EarlyLidClosePolicy.CASE_SLEEP_DEBOUNCE_MS)
+            false
+        }
+        if (notifyNow) {
+            Log.i(TAG, "case sleep ended -> instant UI restore")
+            notifyState()
+        }
+    }
+
+    private fun clearEarlyLidClosed(address: String? = null) {
+        if (address == null || state.earlyLidClosedAddress.equals(address, true)) {
+            state.earlyLidClosedAddress = ""
+            state.earlyLidClosedUntilMs = 0L
+        }
+    }
+
+    fun onVerifiedLidState(targetAddress: String, lidOpen: Boolean, observedAtMs: Long) {
+        val normalized = targetAddress.trim().uppercase()
+        if (normalized.isEmpty()) return
+        val now = android.os.SystemClock.elapsedRealtime()
+        synchronized(pendingControls) {
+            if (!running.get()) return
+            val current = airPodsDevice?.address?.uppercase()
+                ?: state.selectedAddress.uppercase().ifEmpty {
+                    prefs.getString(KEY_DEVICE_MAC, "").orEmpty().uppercase()
+                }
+            if (current.isEmpty() || current != normalized) return
+            if (lidOpen) {
+                if (state.earlyLidClosedAddress.equals(normalized, true)) {
+                    clearEarlyLidClosed(normalized)
+                    Log.i(TAG, "verified lid open -> cleared early close hold")
+                    connectionWake.signal(state.connectLoopGeneration)
+                }
+                return
+            }
+            val battery = appBatterySnapshot
+            val leftKnown = battery.left.level in 0..100
+            val rightKnown = battery.right.level in 0..100
+            val leftInCase = EarlyLidClosePolicy.budInCase(state.leftBud, battery.left.charging, leftKnown)
+            val rightInCase = EarlyLidClosePolicy.budInCase(state.rightBud, battery.right.charging, rightKnown)
+            val shouldClose = EarlyLidClosePolicy.shouldDisconnect(
+                sameTarget = current == normalized,
+                sessionReady = confirmedControlReady,
+                caseConnected = isCaseConnected,
+                lidOpen = false,
+                leftInCase = leftInCase,
+                rightInCase = rightInCase,
+                musicActive = mediaActions.isMusicActive(),
+                inCall = headsetCall(),
+                observedAtMs = observedAtMs,
+                nowMs = now,
+                sessionStartedAtMs = state.controlSessionStartedAtMs,
+            )
+            if (!shouldClose) return
+            state.earlyLidClosedAddress = normalized
+            state.earlyLidClosedUntilMs = now + EarlyLidClosePolicy.MAX_HOLD_MS
+            connectionPolicy.clearRequest()
+            openingProbes.disconnect(now)
+            closeSocket()
+            updateSystemLink(false, preserveEarlyCloseHold = true)
+            statusMessage = appContext.getString(R.string.connection_waiting_bluetooth)
+            Log.i(TAG, "verified lid closed + both buds in case + idle -> early disconnect")
+            notifyState()
+            connectionWake.signal(state.connectLoopGeneration)
+        }
+    }
+
+    private fun linkStateCode(controlReady: Boolean): Int? = when {
+        state.caseSleepHidden -> LinkState.OFFLINE.code()
+        controlReady -> LinkState.CONTROL_READY.code()
+        earlyLidClosedActive(android.os.SystemClock.elapsedRealtime()) -> LinkState.OFFLINE.code()
+        else -> state.systemLinkObservation?.let { LinkTruth.of(false, it).code() }
+    }
 
     /** 最近一次控制链路掉线的原因（诊断用）。 */
     internal val linkDropReason: LinkDropReason get() = connectionPolicy.lastDropReason()
@@ -998,6 +1153,26 @@ class ProtocolSession(private val appContext: Context) {
             val now = android.os.SystemClock.elapsedRealtime()
             val classic = android.os.Build.VERSION.SDK_INT < 33 ||
                 intent.getIntExtra(BluetoothDevice.EXTRA_TRANSPORT, BluetoothDevice.TRANSPORT_AUTO) != BluetoothDevice.TRANSPORT_LE
+            if (source == "acl" && classic && address.equals(airPodsDevice?.address ?: target, true)) {
+                if (value == 0) {
+                    state.pendingAclDisconnectSession = controlSessionId
+                    state.pendingAclDisconnectAddress = address
+                    clearEarlyLidClosed(address)
+                } else if (value == 1) {
+                    state.pendingAclDisconnectSession = -1L
+                    state.pendingAclDisconnectAddress = ""
+                    clearEarlyLidClosed(address)
+                }
+            }
+            if ((source == "headset" || source == "a2dp") &&
+                value == android.bluetooth.BluetoothProfile.STATE_CONNECTED &&
+                state.caseSleepHidden &&
+                now - state.caseSleepHiddenAtMs >= 1_500L &&
+                address.equals(airPodsDevice?.address ?: target, true)
+            ) {
+                clearCaseSleepHidden()
+                notifyState()
+            }
             if (address.equals(openingTarget(), true)) {
                 when {
                     source == "acl" && classic && value == 0 -> openingProbes.disconnect(now)
@@ -1430,16 +1605,33 @@ class ProtocolSession(private val appContext: Context) {
             sessionId = publicationSessionId)
     }
 
+    /** Called by the connect loop after revalidating its session under pendingControls. */
+    private fun applyDiscoveredSystemLink(device: BluetoothDevice?, reading: Boolean?) {
+        val targetChanged = device != null && !device.address.equals(airPodsDevice?.address, true)
+        if (device != null && targetChanged) {
+            // Publish B's address before notifying any reader about B's link.
+            clearBatteryFeed()
+            mediaCoordinator.selectTarget(device.address)
+            airPodsDevice = device
+        }
+        updateSystemLink(reading, targetChanged)
+    }
+
     /** Uses the existing connect-loop observation; no extra polling or device wakeup. */
-    private fun updateSystemLink(up: Boolean?) = synchronized(pendingControls) {
-        // Reflection failure is unknown, not evidence that the headset disconnected.
-        if (up == null) return@synchronized
+    private fun updateSystemLink(up: Boolean?) = updateSystemLink(up, targetChanged = false)
+
+    private fun updateSystemLink(up: Boolean?, targetChanged: Boolean = false, preserveEarlyCloseHold: Boolean = false) = synchronized(pendingControls) {
+        // Retain a same-target observation on an unreadable sample; a new target inherits nothing.
+        if (up == null && !targetChanged) return@synchronized
         val now = android.os.SystemClock.elapsedRealtime()
-        if (!up && systemLinkUp) openingProbes.disconnect(now)
-        connectionPolicy.observeSystemLink(up, now)
-        val changed = systemLinkUp != up
-        systemLinkUp = up
-        if (!up) clearBatteryFeed()
+        if (targetChanged || (up == false && !preserveEarlyCloseHold)) clearEarlyLidClosed()
+        if (up == true && earlyLidClosedActive(now)) return@synchronized
+        val linkUsable = up == true
+        if (!linkUsable && systemLinkUp) openingProbes.disconnect(now)
+        connectionPolicy.observeSystemLink(linkUsable, now)
+        val changed = state.systemLinkObservation != up || targetChanged
+        state.systemLinkObservation = up
+        if (!linkUsable) clearBatteryFeed()
         if (changed) {
             traceConnection("system_link=$up")
             notifyState()
@@ -1451,7 +1643,7 @@ class ProtocolSession(private val appContext: Context) {
         if (!connected) return AirPodsResult.ERR_NOT_CONNECTED
         if (!confirmedControlReady) return AirPodsResult.ERR_NOT_READY
         if (!isCaseConnected) {
-            statusMessage = "充电盒未连接，无法使用仓相关功能"
+            statusMessage = "充电盒未连接，暂无法使用充电盒设置"
             notifyState()
             return AirPodsResult.ERR_CASE_NOT_CONNECTED
         }
@@ -1514,6 +1706,11 @@ class ProtocolSession(private val appContext: Context) {
                     connectionWake.signalChanged(generation, "local-ui", UiSessionRegistry.isAnySurfaceVisible())
                 }
                 mediaActions.onPlaybackActivityChanged = { active ->
+                    val wake = if (active) synchronized(pendingControls) {
+                        clearEarlyLidClosed()
+                        clearCaseSleepHidden()
+                    } else false
+                    if (wake) notifyState()
                     if (!(active && !connected && multiDeviceDesired && !systemLinkUp)) {
                         connectionWake.signalChanged(generation, "playback", active)
                     }
@@ -1598,6 +1795,7 @@ class ProtocolSession(private val appContext: Context) {
         // 会话结束：connected / controlReady / 代次 / 清队列 全在**同一把 pendingControls 锁**里更新 ——
         // 任何上一会话残留的排队动作都不得再出队执行（与 submitControl、出队对账共用同一把锁）。
         synchronized(pendingControls) {
+            clearEarlyLidClosed()
             openingProbes.disconnect(android.os.SystemClock.elapsedRealtime())
             stopConnectionWakeups(state.connectLoopGeneration)
             state.connectLoopGeneration++
@@ -1652,8 +1850,8 @@ class ProtocolSession(private val appContext: Context) {
                     expectedAddress.equals(connectedDeviceAddress, ignoreCase = true) })
         }
 
-    private fun offModePermittedInSession(): Boolean =
-        !supportsFeature(BoolFeature.ALLOW_OFF.id) || SharedSettingPermission.enabled(
+    private fun offModePermittedInSession(): Boolean? =
+        if (!supportsFeature(BoolFeature.ALLOW_OFF.id)) true else SharedSettingPermission.booleanValue(
             settingsController.settingStatusFields(), BoolFeature.ALLOW_OFF.id)
 
     fun setNoiseMode(mode: Int): Int = synchronized(pendingControls) {
@@ -2308,19 +2506,7 @@ class ProtocolSession(private val appContext: Context) {
                         else if (discovery.readable) false else null
                     val systemObservationCurrent = synchronized(pendingControls) {
                         if (controlSessionId != iterationSessionId) false else {
-                            val targetChanged = device != null &&
-                                !device.address.equals(airPodsDevice?.address, true)
-                            val previousLink = this.systemLinkUp
-                            if (targetChanged) {
-                                // A passive discovery already owns this system-link observation.
-                                // Publish its address before any callback can pair B's link with A.
-                                clearBatteryFeed()
-                                mediaCoordinator.selectTarget(device.address)
-                                airPodsDevice = device
-                            }
-                            // An unreadable B link cannot inherit A's last known true value.
-                            updateSystemLink(systemReading ?: if (targetChanged) false else null)
-                            if (targetChanged && previousLink == this.systemLinkUp) notifyState()
+                            applyDiscoveredSystemLink(device, systemReading)
                             true
                         }
                     }
@@ -2338,10 +2524,12 @@ class ProtocolSession(private val appContext: Context) {
                     val automatic = synchronized(pendingControls) {
                         automaticFor(device?.address ?: preferenceTarget())
                     }
-                    if (!connectionPolicy.canOpen(
+                    val canOpenNow = !earlyLidClosedActive(android.os.SystemClock.elapsedRealtime()) &&
+                        connectionPolicy.canOpen(
                             multiDeviceDesired, mediaActions.isMusicActive(),
                             android.os.SystemClock.elapsedRealtime(), automatic
-                        )) {
+                        )
+                    if (!canOpenNow) {
                         // 刚为读电量让出通道 ≠ 控制通道坏了，文案别吓人。
                         val passiveStatus = when {
                             state.rejectionMessage.isNotEmpty() -> state.rejectionMessage
@@ -2520,6 +2708,44 @@ class ProtocolSession(private val appContext: Context) {
                 // Only wake early when the link we believed in just died; while already
                 // disconnected keep the full retry delay so we never hammer the headset.
                 if (wasConnected && (!connected || socket?.isConnected != true)) break
+                val pendingAclDisconnect = synchronized(pendingControls) {
+                    val currentTarget = state.selectedAddress.ifEmpty { airPodsDevice?.address.orEmpty() }
+                    if (state.pendingAclDisconnectSession == controlSessionId &&
+                        state.pendingAclDisconnectAddress.isNotEmpty() &&
+                        (currentTarget.isEmpty() || state.pendingAclDisconnectAddress.equals(currentTarget, true))
+                    ) {
+                        val device = airPodsDevice
+                        val session = controlSessionId
+                        val sock = socket
+                        state.pendingAclDisconnectSession = -1L
+                        state.pendingAclDisconnectAddress = ""
+                        Triple(device, session, sock)
+                    } else null
+                }
+                if (pendingAclDisconnect != null) {
+                    val (device, session, sock) = pendingAclDisconnect
+                    val stillConnected = device?.let { queryDeviceConnected(it) }
+                    if (stillConnected == false) {
+                        val now = android.os.SystemClock.elapsedRealtime()
+                        synchronized(pendingControls) {
+                            if (state.connectLoopGeneration != loopGeneration) return
+                            if (controlSessionId == session) {
+                                openingProbes.disconnect(now)
+                                clearEarlyLidClosed()
+                                if (connected && sock != null) {
+                                    failCurrentControlSession(sock, session,
+                                        LinkDropReason.SYSTEM_LINK_LOST,
+                                        appContext.getString(R.string.connection_control_disconnected))
+                                } else if (connected) {
+                                    closeSocket()
+                                }
+                                updateSystemLink(false)
+                            }
+                        }
+                        Log.i(TAG, "ACL disconnected -> immediate session teardown")
+                        break
+                    }
+                }
                 // Explicit requests do not wait for another timer after waking.
                 if (immediateAttempt) {
                     immediateAttempt = false
@@ -2555,7 +2781,6 @@ class ProtocolSession(private val appContext: Context) {
                             // Unknown readings and repeated CONNECTED events cannot reset pacing.
                             val cameUp = reading == true && !systemLinkUp
                             updateSystemLink(reading)
-                            if (reading != null) systemLinkUp = reading
                             cameUp || (reading == true && openingProbes.matched(android.os.SystemClock.elapsedRealtime()))
                         }
                     }
@@ -3000,7 +3225,8 @@ class ProtocolSession(private val appContext: Context) {
                 admissionInFlight = null
             if (!isCurrentControlSession(sock, handshakeSessionId) || controlReady) return
             controlReady = true
-            state.lastBatteryRefreshRequestAtMs = android.os.SystemClock.elapsedRealtime()
+            state.controlSessionStartedAtMs = android.os.SystemClock.elapsedRealtime()
+            state.lastBatteryRefreshRequestAtMs = state.controlSessionStartedAtMs
             state.batteryRefreshMisses = 0
             traceConnection("control_ready")
             state.identityResult = AirPodsResult.OK
@@ -3072,6 +3298,9 @@ class ProtocolSession(private val appContext: Context) {
             // confirmation — removed on 2026-10-11 so a rejected report can no longer spawn a
             // second observation or a write.
             aacp.receivePacket(packet)
+            if (opcode == 0x06.toByte() || opcode == 0x04.toByte()) {
+                evaluateCaseSleepDisconnect()
+            }
             // Also expire on traffic; the read-only state getters handle silent periods.
             modeState.expirePending(android.os.SystemClock.elapsedRealtime())
             // Mode-mask configuration has one update path: the real control callback above.
@@ -3398,6 +3627,7 @@ class ProtocolSession(private val appContext: Context) {
             clearBatteryFeed()
         }
         connected = false
+        clearCaseSleepHidden()
         aclMissStreak = 0
         invalidateControlAdmission()
         runCatching { findMyCaseSound.stop() }

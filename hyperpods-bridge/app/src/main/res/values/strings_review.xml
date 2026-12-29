@@ -13,7 +13,7 @@
     <string name="review_ear_detail">摘下一只耳机暂停当前播放，戴回时仅继续由 MiGo 暂停的内容。</string>
     <string name="ear_playback_setup_title">检查连接与权限</string>
     <string name="ear_playback_setup_action">检测与修复</string>
-    <string name="ear_playback_setup_detail">自动摘戴播放暂不可用。请在 LSPosed 启用 MiGo 并勾选蓝牙作用域。刚更新或改过作用域时，结束通话并暂停播放后重启手机。</string>
+    <string name="ear_playback_setup_detail">自动摘戴暂停/播放暂不可用。请在 LSPosed 中启用 MiGo 并勾选蓝牙作用域，然后重启手机。</string>
     <string name="ear_playback_platform_unsupported">此系统暂不支持自动摘戴播放。已保留你的偏好，仍可手动控制播放。</string>
     <string name="review_sleep_detail">入睡时自动暂停媒体播放。</string>
     <string name="review_hr_unsupported">独立心率传感器仅适用于 Powerbeats Pro 2。</string>

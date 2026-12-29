@@ -4,8 +4,8 @@
     <string name="tier_no_root_title">Basic Mode</string>
     <string name="tier_root_title">General Enhancement Setup</string>
     <string name="tier_root_summary">Root access granted. If LSPosed is enabled, restart scoped host apps (or reboot) and refresh.</string>
-    <string name="tier_xiaomi_title">Xiaomi System Enhancements</string>
-    <string name="tier_paused">System enhancements are paused. In-app controls are still available.</string>
+    <string name="tier_xiaomi_title">HyperOS Enhancements</string>
+    <string name="tier_paused">HyperOS enhancements are paused. In-app controls are still available.</string>
     <string name="tier_verified">Verified: %1$s</string>
     <string name="tier_separator">", "</string>
     <string name="tier_settings">Bluetooth settings</string>

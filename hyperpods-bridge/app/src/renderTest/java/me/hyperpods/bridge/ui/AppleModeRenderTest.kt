@@ -63,11 +63,14 @@ class AppleModeRenderTest {
         @Volatile var progress = 50
         var strengthUnknown = false
         var modePending = false
+        var offAvailable = true
+        var offActionAllowed = true
         var modeWrites = 0
         @Volatile var strengthWrites = 0
         override val strength: AdaptiveStrengthSource = this
         override fun state() = ListeningRowState(connected, true, true, mode,
-            strengthUnknown = strengthUnknown, modePending = modePending)
+            strengthUnknown = strengthUnknown, modePending = modePending,
+            offAvailable = offAvailable, offActionAllowed = offActionAllowed)
         override fun select(mode: Int): Boolean { this.mode = mode; modeWrites++; return true }
         override fun active() = connected && mode == NoiseMode.ADAPTIVE
         override fun value() = progress
@@ -83,6 +86,41 @@ class AppleModeRenderTest {
 
     @Test @Config(qualifiers = "zh-rCN-w400dp-h800dp-night-mdpi")
     fun settingsDarkUsesHostIconsWithoutACrossCellOutline() = render("host-night", true)
+
+    @Test fun unreadOffPermissionKeepsNativeSlotVisibleButRejectsTap() {
+        val controller = Robolectric.buildActivity(Activity::class.java).setup()
+        val activity = controller.get()
+        val source = Source().apply {
+            mode = NoiseMode.TRANSPARENCY
+            offActionAllowed = false
+            offAvailable = true
+        }
+        try {
+            val root = FrameLayout(activity)
+            val row = IosSegmented(activity).apply { useExternalSource(source) }
+            root.addView(row, FrameLayout.LayoutParams(360, FrameLayout.LayoutParams.WRAP_CONTENT))
+            activity.setContentView(root)
+            root.measure(View.MeasureSpec.makeMeasureSpec(360, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+            root.layout(0, 0, 360, root.measuredHeight)
+            val off = (row.getChildAt(0) as FrameLayout).getChildAt(1)
+            assertTrue(off.isShown)
+            assertFalse(off.isEnabled)
+            assertFalse(off.isClickable)
+            assertTrue(androidx.core.view.ViewCompat.getStateDescription(off).toString().contains(
+                activity.getString(me.hyperpods.bridge.R.string.off_mode_permission_unread)))
+            val time = SystemClock.uptimeMillis()
+            for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+                val event = MotionEvent.obtain(time, time + action, action, 30f, 24f, 0)
+                row.dispatchTouchEvent(event)
+                event.recycle()
+            }
+            assertEquals(NoiseMode.TRANSPARENCY, source.mode)
+            assertEquals(0, source.modeWrites)
+        } finally {
+            controller.close()
+        }
+    }
 
     @Test @Config(qualifiers = "en-rUS-w320dp-h800dp-mdpi")
     fun narrowNativeRowsKeepSelectionAndAdaptiveGesturesInTheirOwnGroup() = exerciseNarrowRow(true)
@@ -116,7 +154,7 @@ class AppleModeRenderTest {
                 (0 until view.childCount).flatMap { descendants(view.getChildAt(it)) } else emptyList()
             fun layout() {
                 root.measure(View.MeasureSpec.makeMeasureSpec(1200, View.MeasureSpec.EXACTLY),
-                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+                    View.MeasureSpec.makeMeasureSpec(1350, View.MeasureSpec.AT_MOST))
                 root.layout(0, 0, 1200, root.measuredHeight)
             }
             val offName = activity.getString(me.hyperpods.bridge.R.string.mode_off)
@@ -129,6 +167,16 @@ class AppleModeRenderTest {
                         it.parent === row.getChildAt(1)
                     }
                     assertEquals("wide layout uses the separate native/App label row", 4, labels.size)
+                    val labelRow = row.getChildAt(1)
+                    // A collapsed Off label can have zero width and no TextView.layout.
+                    val visible = labels.filter { it.isShown && it.width > 0 }
+                    assertTrue(visible.size >= 3)
+                    val textHeight = visible.maxOf {
+                        requireNotNull(it.layout).height + it.compoundPaddingTop + it.compoundPaddingBottom
+                    }
+                    assertEquals("bounded height must not stretch WRAP_CONTENT labels",
+                        maxOf(labelRow.minimumHeight, textHeight) + labelRow.paddingTop + labelRow.paddingBottom,
+                        labelRow.height)
                     labels.forEach { label ->
                         assertEquals("a mode label must not become a second accessibility target: ${label.text}",
                             View.IMPORTANT_FOR_ACCESSIBILITY_NO, label.importantForAccessibility)

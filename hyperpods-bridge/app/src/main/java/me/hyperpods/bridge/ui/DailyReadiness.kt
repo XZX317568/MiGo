@@ -3,11 +3,10 @@ package me.hyperpods.bridge.ui
 import android.app.ActivityManager
 import android.app.NotificationManager
 import android.content.Context
-import android.content.pm.PackageManager
 import android.os.Build
 import android.os.PowerManager
 import android.os.SystemClock
-import androidx.core.content.ContextCompat
+import me.hyperpods.bridge.protocol.BluetoothConnectAccess
 import me.hyperpods.bridge.R
 import me.hyperpods.bridge.service.AirPodsControlService
 import me.hyperpods.bridge.service.ForegroundServiceHealth
@@ -139,11 +138,6 @@ internal object DailyReadiness {
     }.getOrNull()
 
     private fun bluetoothGranted(context: Context): Boolean? = runCatching {
-        val permissions = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) listOf(
-            android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_SCAN
-        ) else listOf(android.Manifest.permission.ACCESS_FINE_LOCATION)
-        permissions.all {
-            ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
-        }
+        BluetoothConnectAccess.granted(context)
     }.getOrNull()
 }

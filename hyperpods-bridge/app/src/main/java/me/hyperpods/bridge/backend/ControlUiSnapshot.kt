@@ -83,6 +83,7 @@ class ControlUiSnapshot private constructor(
             else Collections.unmodifiableMap(LinkedHashMap(owned).apply { putAll(additions) })
 
         const val SCHEMA_VERSION = 1
+        internal const val UNREAD_LINK_STATE = -1 // In-memory only; omitted from the Bundle.
         const val DEVICE_NAME = "device_name"
         const val MODEL_NAME = "model_name"
         const val MODEL_NUMBER = "model_number"

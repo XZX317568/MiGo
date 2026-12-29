@@ -34,20 +34,20 @@
     <string name="support_cap_control">Headphone controls</string>
     <string name="support_cap_readback">Headphone state reading</string>
     <string name="support_cap_address">Local Bluetooth identity</string>
-    <string name="support_cap_vendor">Bluetooth vendor integration</string>
-    <string name="support_cap_route">Precise audio routing</string>
-    <string name="support_cap_multi">Multi-device coordination</string>
+    <string name="support_cap_vendor">System Bluetooth support</string>
+    <string name="support_cap_route">Audio output switching</string>
+    <string name="support_cap_multi">Dual-device switching</string>
     <string name="support_reason_hardware">This headphone model does not support this capability.</string>
     <string name="support_reason_model">Waiting for model confirmation in this session.</string>
     <string name="support_reason_connection">Headphone controls are not ready. Connect and check again.</string>
     <string name="support_reason_unknown">No confirmation is available for this session.</string>
-    <string name="support_reason_control">The handshake and model are confirmed in this session.</string>
+    <string name="support_reason_control">Connected and model confirmed.</string>
     <string name="support_reason_address_ok">Local Bluetooth identity is confirmed. The address is excluded from the report.</string>
     <string name="support_reason_address">The local Bluetooth identity required for multi-device coordination is unavailable.</string>
-    <string name="support_reason_host_ok">The required system integration is confirmed.</string>
+    <string name="support_reason_host_ok">System enhancement is active.</string>
     <string name="support_reason_host">The current system integration does not provide this capability.</string>
-    <string name="support_reason_readback">State has been received in this session. Each setting still needs its own readback.</string>
-    <string name="support_reason_readback_pending">Waiting for headphone state in this session.</string>
+    <string name="support_reason_readback">Earbud status received; individual options show their current state.</string>
+    <string name="support_reason_readback_pending">Waiting to read earbud status.</string>
     <string name="support_reason_expired">This runtime snapshot expired. Check again.</string>
     <string name="support_reason_enhancement_not_enabled">This system enhancement is not enabled yet. Environment compatibility still needs checking.</string>
 </resources>

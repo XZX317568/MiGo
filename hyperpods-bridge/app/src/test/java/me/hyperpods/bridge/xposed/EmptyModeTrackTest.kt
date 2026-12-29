@@ -26,8 +26,11 @@ class EmptyModeTrackTest {
     @Test
     fun theWrapperFollowsTheWidgetVisibility() {
         val refresh = src.substringAfter("fun refresh() {").substringBefore("fun routeTouch")
-        assertTrue("宿主行要藏", refresh.contains("nativeRow?.visibility = View.GONE"))
-        assertTrue("wrapper 要跟着藏", refresh.contains("wrapper?.visibility = if (shown) View.VISIBLE else View.GONE"))
-        assertTrue("判据取自控件自身可见性", refresh.contains("val shown = widget?.visibility == View.VISIBLE"))
+        assertTrue("宿主行要藏", refresh.contains("val row = nativeRow") &&
+            refresh.contains("if (row != null && row.visibility != View.GONE) row.visibility = View.GONE"))
+        assertTrue("判据取自控件自身可见性",
+            refresh.contains("val wanted = if (view?.visibility == View.VISIBLE) View.VISIBLE else View.GONE"))
+        assertTrue("wrapper 要跟着藏",
+            refresh.contains("wrapper?.let { if (it.visibility != wanted) it.visibility = wanted }"))
     }
 }

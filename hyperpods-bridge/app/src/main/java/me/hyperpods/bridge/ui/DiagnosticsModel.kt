@@ -122,44 +122,44 @@ internal object DiagnosticReader {
                     DiagnosticLevel.ISSUE, R.string.paired_airpods_unsupported, DiagnosticAction.RECONNECT)
             !bluetoothOff && standby -> DiagnosticItem(DiagnosticKind.CONNECTION, R.string.diag_connection_title,
                 DiagnosticLevel.OK, R.string.diag_standby)
-            bluetoothOff || connected == false -> DiagnosticItem(DiagnosticKind.CONNECTION, R.string.diag_connection_title,
+            bluetoothOff || (connected == false && observation.linkState == 2) -> DiagnosticItem(DiagnosticKind.CONNECTION, R.string.diag_connection_title,
                 DiagnosticLevel.ISSUE, R.string.diag_disconnected, DiagnosticAction.RECONNECT)
             else -> DiagnosticItem(DiagnosticKind.CONNECTION, R.string.diag_connection_title,
                 DiagnosticLevel.UNKNOWN, R.string.diag_link_unknown, DiagnosticAction.RECONNECT)
         }
     }
 
-    private fun permission(context: Context): Boolean = (if (Build.VERSION.SDK_INT >= 31) listOf(
-        android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_SCAN
-    ) else listOf(android.Manifest.permission.ACCESS_FINE_LOCATION))
-        .all { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
-
-    data class Bluetooth(val granted: Boolean?, val power: Int?) {
+    data class Bluetooth(val granted: Boolean?, val power: Int?, val scanGranted: Boolean? = null) {
         val off get() = power == BluetoothAdapter.STATE_OFF
         val on get() = power == BluetoothAdapter.STATE_ON
         val stable get() = granted == false || on || off
         val detail get() = when {
             granted == false -> R.string.diag_bluetooth_permission
             off -> R.string.diag_bluetooth_off
+            on && scanGranted == false -> R.string.diag_bluetooth_scan_limited
             on -> R.string.diag_bluetooth_ok
             else -> R.string.diag_read_unknown
         }
     }
 
     fun bluetooth(context: Context): Bluetooth {
-        val granted = runCatching { permission(context) }.getOrNull()
+        val granted = runCatching { me.hyperpods.bridge.protocol.BluetoothConnectAccess.granted(context) }.getOrNull()
+        val scan = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) runCatching {
+            ContextCompat.checkSelfPermission(context, android.Manifest.permission.BLUETOOTH_SCAN) ==
+                PackageManager.PERMISSION_GRANTED
+        }.getOrNull() else null
         val state = if (granted == true) runCatching {
             context.getSystemService(BluetoothManager::class.java)?.adapter?.state
         }.getOrNull() else null
-        return Bluetooth(granted, state)
+        return Bluetooth(granted, state, scan)
     }
 
     fun bluetoothItem(access: Bluetooth) = DiagnosticItem(DiagnosticKind.BLUETOOTH,
         R.string.diag_bluetooth_title, when {
-            access.granted == false || access.off -> DiagnosticLevel.ISSUE
+            access.granted == false || access.off || (access.on && access.scanGranted == false) -> DiagnosticLevel.ISSUE
             access.on -> DiagnosticLevel.OK
             else -> DiagnosticLevel.UNKNOWN
-        }, access.detail, if (access.on) DiagnosticAction.NONE else DiagnosticAction.BLUETOOTH)
+        }, access.detail, if (access.on && access.scanGranted != false) DiagnosticAction.NONE else DiagnosticAction.BLUETOOTH)
 
     fun read(context: Context, observation: Observation = observe(),
         access: Bluetooth = bluetooth(context)): List<DiagnosticItem> = buildList {
@@ -290,12 +290,24 @@ internal class DiagnosticsModel @JvmOverloads constructor(
     private var componentFailure: String? = null
     private var widgetRepairAfterConnection = false
     private var connectionNotice: String? = null
+    // The Activity may use a different locale from Application. Keep only its configuration,
+    // never the Activity, across an asynchronous timeout or rotation.
+    private var noticeLocales: android.os.LocaleList? = null
+    fun useNoticeLocales(locales: android.os.LocaleList) { noticeLocales = locales }
+    private fun noticeString(id: Int): String {
+        val app = getApplication<Application>()
+        val locales = noticeLocales ?: return app.getString(id)
+        if (locales == app.resources.configuration.locales) return app.getString(id)
+        return app.createConfigurationContext(android.content.res.Configuration().apply {
+            setLocales(locales)
+        }).getString(id)
+    }
     private val connectionRepairTimeout = Runnable {
         if (active && waitingForConnection && !cleared) {
             val ready = DiagnosticReader.connection(bluetoothOff = DiagnosticReader.bluetooth(getApplication()).off)
                 .level == DiagnosticLevel.OK
             if (!ready) DiagnosticEventHistory.record(SupportEventKind.CONNECTION_TIMEOUT, SystemClock.elapsedRealtime())
-            finishConnectionRepair(if (ready) null else getApplication<Application>().getString(R.string.diag_connection_timeout))
+            finishConnectionRepair(if (ready) null else noticeString(R.string.diag_connection_timeout))
         }
     }
 
@@ -400,7 +412,7 @@ internal class DiagnosticsModel @JvmOverloads constructor(
             ConnectionRecovery.State.HIDDEN, ConnectionRecovery.State.STANDBY -> finishConnectionRepair(null)
             ConnectionRecovery.State.RETRY -> {
                 DiagnosticEventHistory.record(SupportEventKind.CONNECTION_TIMEOUT, SystemClock.elapsedRealtime())
-                finishConnectionRepair(getApplication<Application>().getString(R.string.diag_connection_timeout))
+                finishConnectionRepair(noticeString(R.string.diag_connection_timeout))
             }
             ConnectionRecovery.State.PERMISSION -> {
                 DiagnosticEventHistory.record(SupportEventKind.PERMISSION_REQUIRED, SystemClock.elapsedRealtime())

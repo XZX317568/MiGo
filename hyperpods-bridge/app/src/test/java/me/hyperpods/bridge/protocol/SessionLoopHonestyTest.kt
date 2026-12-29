@@ -41,8 +41,10 @@ class SessionLoopHonestyTest {
     /** 被动待命使用保留事件和低频兜底，不能恢复为周期性发现设备。 */
     @Test
     fun thePassiveBranchBacksOff() {
-        val passive = src.substringAfter("if (!connectionPolicy.canOpen(")
+        val passive = src.substringAfter("if (!canOpenNow)")
             .substringBefore("loggedIdleStop = false")
+        assertTrue(src.contains("val canOpenNow = !earlyLidClosedActive("))
+        assertTrue(src.contains("connectionPolicy.canOpen("))
         assertTrue(passive.contains("awaitIdleConnectionEvent(iterationWake)"))
         assertFalse(passive.contains("Thread.sleep("))
         assertTrue(src.contains("connectionWake.awaitChange(checkpoint, ConnectionWaitPolicy.IDLE_FALLBACK_MS)"))

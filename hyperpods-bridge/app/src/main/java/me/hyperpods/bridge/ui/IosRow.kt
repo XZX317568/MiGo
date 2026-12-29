@@ -27,6 +27,8 @@ import me.hyperpods.bridge.R
 import me.hyperpods.bridge.backend.HoldActionValue
 import me.hyperpods.bridge.backend.ScopedGestureEdit
 import me.hyperpods.bridge.protocol.AppleFirmwareVersion
+import me.hyperpods.bridge.protocol.BoolFeature
+import me.hyperpods.bridge.protocol.writeOnlySettings
 import me.hyperpods.bridge.service.CaseBatteryAlertPreferences
 
 /**
@@ -582,8 +584,8 @@ class IosRow @JvmOverloads constructor(
         }
         val request = ++switchRequest
         pendingSwitch = target
-        switchSource = context.getString(R.string.setting_value_pending_short)
-        applySwitchSubtitle(switchSource)
+        switchSource = null
+        applySwitchSubtitle(null)
         sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
         val command = runCatching { switchCommand(feature, checked, target) }.getOrNull()
         HpControlBus.submitSwitch(target, requireNotNull(featureKey()), command) { code ->
@@ -880,9 +882,16 @@ class IosRow @JvmOverloads constructor(
                 val identifying = local && target == null && HpControlBus.isBound
                 val observed = if (identifying) null else readBoolOrNull()
                 val value = observed ?: readBoolFallback()
-                val source = if (observed == null) context.getString(R.string.device_info_unread) else null
-                val status = if (identifying) context.getString(R.string.connection_checking_selected_model)
-                    else valueStatus() ?: source
+                // Defaults may seed a write-only switch, never stand for a device report.
+                val defaulted = observed == null && !identifying &&
+                    BoolFeature.byId(featureKey().orEmpty())?.let { it.id in writeOnlySettings } == true
+                val status = when {
+                    identifying -> context.getString(R.string.connection_checking_selected_model)
+                    defaulted -> null
+                    else -> valueStatus()?.takeUnless {
+                        it == context.getString(R.string.device_info_unread) && subtitleRes != 0
+                    } ?: if (observed == null && subtitleRes == 0) context.getString(R.string.device_info_unread) else null
+                }
                 val changed = !switchValueKnown || switchView?.isChecked != value || switchSource != status
                 switchSource = status
                 switchValueKnown = !identifying
@@ -897,7 +906,9 @@ class IosRow @JvmOverloads constructor(
                 val index = choiceIndex()
                 val localPrompt = if (collapseUnreadOffline && rowFeatureName() in AppFeature.LOCAL_CHOICES &&
                     isEnabled && !HpControlBus.isConnected) context.getString(R.string.offline_choose_action) else null
-                valueView?.text = withStatus(choiceLabels().getOrNull(index) ?: localPrompt
+                val holdPrompt = if (index < 0 && rowFeatureName() in setOf("press_hold_left", "press_hold_right"))
+                    context.getString(R.string.setting_tap_to_configure) else null
+                valueView?.text = withStatus(choiceLabels().getOrNull(index) ?: holdPrompt ?: localPrompt
                     ?: context.getString(R.string.device_info_unread))
             }
             Kind.INFO -> valueView?.text = readInfoText()
@@ -973,20 +984,17 @@ class IosRow @JvmOverloads constructor(
         if (snapshot != null && snapshot.connected && snapshot.sessionId > 0 && snapshot.deviceAddress.isNotBlank()) {
             val companion = HoldActionValue.from(snapshot, !left)
             if (companion == null) {
-                // Write-only firmware needs two explicit choices. Never infer the peer's action.
-                androidx.appcompat.app.AlertDialog.Builder(context)
-                    .setTitle(if (left) R.string.row_press_hold_right else R.string.row_press_hold_left)
-                    .setItems(choiceLabels().toTypedArray()) { _, other ->
-                        val code = HpControlBus.applyScopedGesture(ScopedGestureEdit.Actions(
-                            snapshot.deviceAddress, snapshot.sessionId,
-                            left = if (left) index else other, right = if (left) other else index))
-                        if (code == AirPodsResult.OK) {
-                            syncValue(); refreshSoon(); onPairApplied()
-                        } else toastCode(code)
-                    }
-                    .setNegativeButton(android.R.string.cancel, null)
-                    .show()
-                return null
+                // AACP 0x16 writes both earbuds together; default the unread peer to Listening Mode (0)
+                // instead of popping a second dialog. Both sides are saved once this succeeds.
+                val code = HpControlBus.applyScopedGesture(ScopedGestureEdit.Actions(
+                    snapshot.deviceAddress, snapshot.sessionId,
+                    left = if (left) index else 0,
+                    right = if (left) 0 else index))
+                if (code == AirPodsResult.OK) {
+                    toast(R.string.hold_single_default_peer_hint)
+                    syncValue(); refreshSoon(); onPairApplied()
+                }
+                return code
             }
             val scopedCode = HpControlBus.applyScopedGesture(ScopedGestureEdit.Side(
                 snapshot.deviceAddress, snapshot.sessionId, left, index, companion))
@@ -1204,7 +1212,7 @@ class IosRow @JvmOverloads constructor(
             "adaptive_strength" -> HpControlBus.displayedAdaptiveStrength().value
             // 哨兵 -1 = 读不出来（`HpControlBus.read` 会吞掉 Binder 异常并返回默认值，
             // 所以默认值必须是一个**不可能是真实读数**的数，而不是 rangeMin）。
-            "chime_volume" -> HpControlBus.setting("chime_volume").intValue() ?: UNREAD_SLIDER
+            "chime_volume" -> HpControlBus.toneEdit()?.target ?: UNREAD_SLIDER
             "eq_low" -> HpControlBus.setting("eq_low").intValue() ?: UNREAD_SLIDER
             "eq_mid" -> HpControlBus.setting("eq_mid").intValue() ?: UNREAD_SLIDER
             "eq_high" -> HpControlBus.setting("eq_high").intValue() ?: UNREAD_SLIDER
@@ -1218,7 +1226,11 @@ class IosRow @JvmOverloads constructor(
         is AppFeature.Named -> when (f.name) {
             "adaptive_strength" -> HpControlBus.selectAdaptiveStrength(value)
             "chime_volume" -> toneEdit?.let {
-                HpControlBus.applyToneEdit(it.copy(target = value))
+                when {
+                    it != HpControlBus.toneEdit() -> AirPodsResult.ERR_NOT_READY
+                    it.target == value -> AirPodsResult.OK
+                    else -> HpControlBus.applyToneEdit(it.copy(target = value))
+                }
             } ?: AirPodsResult.ERR_NOT_READY
             "eq_low" -> writeEq(low = value)
             "eq_mid" -> writeEq(mid = value)
@@ -1287,8 +1299,10 @@ class IosRow @JvmOverloads constructor(
     }
 
     companion object {
-        internal fun appStatusKey(key: String?): String? =
-            if (key == "setting_value_sent") "setting_value_pending_short" else key
+        internal fun appStatusKey(key: String?): String? = when (key) {
+            "setting_value_failed", "device_info_unread" -> key
+            else -> null
+        }
 
         /** 「名称」页（重命名）与「按住 AirPods」页的 dialogId —— 布局里 app:hpDialog 用的就是它们。 */
         const val DIALOG_RENAME = "rename"

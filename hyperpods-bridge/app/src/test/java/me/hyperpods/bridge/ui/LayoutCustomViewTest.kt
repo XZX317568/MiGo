@@ -192,9 +192,17 @@ class LayoutCustomViewTest {
             "头图元素顺序应当是「产品图→左耳电量→左耳读数→右耳列→右耳电量→右耳读数」：$order → $idx",
             idx.sorted(), idx
         )
+        val hidden = Regex("""android:id="@\+id/(\w+)"[^>]*android:visibility="gone"""")
+            .findAll(hero).map { it.groupValues[1] }.toSet()
+        val badges = setOf("heroLeftBadge", "heroRightBadge", "heroCaseBadge")
+        val artImages = setOf("heroProductImage", "heroRightImage", "heroCaseImage")
+        // Both source sets inflate the same neutral XML before ModelHeroBinding selects a branch.
+        assertEquals("Keep every readout visible; defer only artwork and badges to binding",
+            badges + artImages, hidden)
         assertTrue(
-            "头图里还有 visibility=\"gone\" —— 右耳电量又被藏起来了？（用户要的是左右都看得见）",
-            !hero.contains("visibility=\"gone\"")
+            "两耳与充电盒的电量图形/读数不得隐藏：$hidden",
+            hidden.none { it in setOf("batteryLeft", "tvBatteryLeft", "batteryRight", "tvBatteryRight",
+                "batteryCase", "tvBatteryCase") }
         )
         val leftBadge = hero.indexOf("@string/app_battery_left")
         val rightBadge = hero.indexOf("@string/app_battery_right")

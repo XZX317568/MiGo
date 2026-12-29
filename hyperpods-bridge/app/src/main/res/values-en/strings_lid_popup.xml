@@ -2,7 +2,7 @@
 <resources>
     <string name="battery_display">Battery display</string>
     <string name="row_lid_popup">Lid-open pop-up</string>
-    <string name="row_lid_popup_sub">Show a battery panel when the case opens</string>
+    <string name="row_lid_popup_sub">Show a battery card when you open the case</string>
     <string name="row_lid_island">Battery in Super Island</string>
-    <string name="row_lid_island_sub">Show battery when lid-open pop-ups are off</string>
+    <string name="row_lid_island_sub">Show battery on the island when the popup is off</string>
 </resources>

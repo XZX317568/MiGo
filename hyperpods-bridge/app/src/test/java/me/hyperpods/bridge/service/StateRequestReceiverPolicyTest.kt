@@ -75,7 +75,8 @@ class StateRequestReceiverPolicyTest {
         )
         assertTrue(
             "两个接收器都走同一个 dispatchState，不各写一套",
-            code.split("dispatchState(i?.getStringExtra(EXTRA_APP_STATE_REQUEST))").size - 1 >= 2
+            code.split("val appRequest = i?.getStringExtra(EXTRA_APP_STATE_REQUEST)").size - 1 >= 2 &&
+                code.split("dispatchState(appRequest)").size - 1 >= 2
         )
         // 本 App 的发送点必须仍然存在 —— 别为了"安全"把它删了
         val main = SourceTree.unit(SourceUnit.MAIN_ACTIVITY)

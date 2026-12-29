@@ -16,6 +16,9 @@ internal object ModelHeroBinding {
             // The labelled battery columns are sufficient; no picture implies an unverified model.
             for (id in listOf(R.id.heroProductImage, R.id.heroRightImage, R.id.heroCaseImage))
                 header.findViewById<View>(id)?.visibility = View.GONE
+        } else {
+            for (id in listOf(R.id.heroProductImage, R.id.heroRightImage, R.id.heroCaseImage))
+                header.findViewById<View>(id)?.visibility = View.VISIBLE
         }
         val badgeVisibility = if (publicArt) View.VISIBLE else View.GONE
         for (id in listOf(R.id.heroLeftBadge, R.id.heroRightBadge, R.id.heroCaseBadge))

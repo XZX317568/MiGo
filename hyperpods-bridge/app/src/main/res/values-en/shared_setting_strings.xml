@@ -1,4 +1,5 @@
 <resources>
+    <string name="setting_value_default">Default · not reported by the headset</string>
     <string name="setting_value_sent">Sent · waiting for headset confirmation</string>
     <string name="setting_value_failed">Change failed</string>
     <string name="setting_values_changed">Headset settings changed. Reopen to adjust.</string>
@@ -18,4 +19,6 @@
     <string name="hold_mode_count">%1$d modes</string>
     <string name="hold_initial_choices">Choose a press-and-hold action for each earbud.</string>
     <string name="setting_value_pending_short">Pending</string>
+    <string name="setting_tap_to_configure">Tap to set</string>
+    <string name="hold_single_default_peer_hint">The other earbud is unread and will default to Listening Mode on first save</string>
 </resources>

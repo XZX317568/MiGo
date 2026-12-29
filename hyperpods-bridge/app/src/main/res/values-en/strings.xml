@@ -21,11 +21,11 @@
     <string name="notification_text_mode_pending">Switching to %1$s…</string>
     <string name="notification_text_mode_failed">Switch failed · still %1$s</string>
     <string name="notification_text_mode_failed_unknown">Switch failed · open the app for details</string>
-    <string name="notification_text_system_only">Connected · control standby</string>
+    <string name="notification_text_system_only">Connected · tap to control</string>
     <string name="notification_channel_battery">AirPods battery alerts</string>
     <string name="notification_low_battery_title">AirPods battery low</string>
     <string name="notification_low_battery_text">%1$s battery at or below %2$d%%</string>
-    <string name="notification_text_not_started">Control bridge not started · tap to open MiGo</string>
+    <string name="notification_text_not_started">Service not started · tap to open MiGo</string>
     <string name="notification_low_battery_left">Left bud</string>
     <string name="notification_low_battery_right">Right bud</string>
 
@@ -39,18 +39,19 @@
     <string name="daily_item_notifications">Notifications disabled</string>
     <string name="daily_item_bluetooth">Bluetooth permission missing</string>
     <string name="daily_item_foreground_service">Persistent service failed to start</string>
-    <string name="daily_item_host_wiring">System enhancements not wired</string>
+    <string name="daily_item_host_wiring">HyperOS enhancements not wired</string>
     <string name="lab_row_link">AirPods connection</string>
     <string name="lab_row_readiness">Runtime checks</string>
     <string name="lab_recent_fmt">Latest: %1$s</string>
     <string name="lab_host_detail_fmt">System component: %1$s</string>
-    <string name="row_host_wiring">System enhancements</string>
+    <string name="row_host_wiring">HyperOS enhancements</string>
     <string name="host_wiring_never">Not detected yet (system page may have changed)</string>
     <string name="host_wiring_reboot_pending">Not re-checked since restart · open the system AirPods page once to confirm</string>
     <string name="host_wiring_module_outdated">System Settings is still running the previous module version · reopen Settings once</string>
-    <string name="host_wiring_gated">Not active (enable system enhancements in the app)</string>
-    <string name="host_wiring_gated_stale">The system page has not refreshed yet · reopen the AirPods page; if it persists, check that the enhancement module and scope are enabled</string>
+    <string name="host_wiring_gated">Not active (enable HyperOS enhancements in the app)</string>
+    <string name="host_wiring_gated_stale">System page hasn\'t refreshed yet — reopen it; if it still doesn\'t work, check the LSPosed module and scope</string>
     <string name="app_status_bridge_not_started">Earphone controls are off</string>
+    <string name="app_status_unknown">Connection status unavailable</string>
     <string name="widget_mode_expired">Data expired</string>
     <string name="host_wiring_ok_fmt">OK · checked %1$s</string>
     <string name="host_wiring_degraded_fmt">Not ready (system version may have changed) · checked %1$s</string>
@@ -68,6 +69,7 @@
 
     <!-- Listening modes -->
     <string name="mode_off">Off</string>
+    <string name="off_mode_permission_unread">The AirPods Off mode permission has not been read, so this option is unavailable.</string>
     <string name="mode_anc">Noise Cancellation</string>
     <string name="mode_transparency">Transparency</string>
     <string name="hub_mode_transparency">Transparency</string>
@@ -82,7 +84,7 @@
     <string name="qs_open_failed">Can\'t open quick settings right now — please use the MiGo app</string>
     <string name="qs_reading">Reading earbud state…</string>
     <string name="qs_disconnected_hint">Earbuds not connected · open the full app to connect</string>
-    <string name="qs_standby_hint">Connected by system · control standby · open the full app to take control</string>
+    <string name="qs_standby_hint">Bluetooth connected · open the full app to control</string>
     <string name="qs_service_unavailable">Control service unavailable — open the full app to check</string>
     <string name="qs_permissions_required">Grant Bluetooth permission in the full app first</string>
     <string name="qs_mode_unsupported">These earbuds don\'t support listening-mode control</string>
@@ -109,7 +111,7 @@
     <string name="app_device_fallback">AirPods</string>
     <string name="app_status_connected">Connected</string>
     <string name="app_status_disconnected">Not connected</string>
-    <string name="app_status_system_only">Connected by system · control standby</string>
+    <string name="app_status_system_only">Bluetooth connected · ready to control</string>
     <string name="app_status_connecting">Connecting to MiGo…</string>
     <string name="app_battery_left">Left bud</string>
     <string name="app_battery_right">Right bud</string>
@@ -145,7 +147,7 @@
 
     <!-- Rows -->
     <string name="row_system_settings">System Bluetooth settings</string>
-    <string name="row_system_settings_sub">Configure your earbuds in the HyperOS native page</string>
+    <string name="row_system_settings_sub">Open earbud settings in system Bluetooth</string>
     <string name="row_name">Name</string>
     <string name="row_one_bud_anc">Noise Cancellation with One AirPod</string>
     <string name="row_adaptive_strength">Adaptive Audio strength</string>
@@ -173,12 +175,12 @@
     <string name="row_side_left">Left</string>
     <string name="row_side_right">Right</string>
     <string name="row_hearing_aid">Hearing Assist</string>
-    <string name="row_hearing_aid_sub_on">Earphone assist switch is on</string>
-    <string name="row_hearing_aid_sub_off">Earphone assist switch is off</string>
+    <string name="row_hearing_aid_sub_on">On</string>
+    <string name="row_hearing_aid_sub_off">Off</string>
     <string name="row_hearing_aid_switch">Hearing Assist Switch</string>
-    <string name="row_hearing_aid_switch_sub">Control the existing assist settings on your earphones</string>
+    <string name="row_hearing_aid_switch_sub">Toggle the hearing assist feature on your earbuds</string>
     <string name="footer_hearing_aid">The effect depends on the configuration already stored on your earphones. Hearing assessment and fitting are not available here.</string>
-    <string name="footer_hearing_protection">This switch controls the PPE media-volume limit on AirPods Pro 3.</string>
+    <string name="footer_hearing_protection">Limits maximum media volume on AirPods Pro 3 to help protect your hearing.</string>
     <string name="footer_hearing_health">These switches control earphone settings; their effect depends on the existing configuration. MiGo does not provide hearing assessment, fitting or health monitoring.</string>
     <string name="row_ppe">Hearing Protection</string>
     <string name="row_ppe_sub">Limit the maximum media playback volume</string>
@@ -191,13 +193,13 @@
     <string name="row_hps_gain_swipe">Ambient amplification swipe</string>
     <string name="row_hps_gain_swipe_sub">Swipe up or down on the stem to adjust ambient sound</string>
     <string name="row_auto_answer">Auto-Answer Calls</string>
-    <string name="row_auto_answer_sub">Answer automatically after ringing</string>
-    <string name="row_software_mute">Software Mute</string>
-    <string name="row_software_mute_sub">Mute the earbuds when the phone is muted</string>
-    <string name="row_siri_multitone">Multi-Tone Prompt (Assistant)</string>
-    <string name="row_siri_multitone_sub">Play multi-tone cues when waking the voice assistant</string>
-    <string name="row_system_siri_message">System Voice Prompts</string>
-    <string name="row_system_siri_message_sub">Use the system default cue for the voice assistant</string>
+    <string name="row_auto_answer_sub">Answer incoming calls automatically</string>
+    <string name="row_software_mute">Call Mute Control</string>
+    <string name="row_software_mute_sub">Mute or unmute your mic from the stem during calls</string>
+    <string name="row_siri_multitone">Assistant Chime</string>
+    <string name="row_siri_multitone_sub">Play an earbud chime when waking the voice assistant</string>
+    <string name="row_system_siri_message">System Voice Prompt (Experimental)</string>
+    <string name="row_system_siri_message_sub">Experimental option; behavior varies by firmware</string>
     <string name="row_ear_detection">Automatic Ear Detection</string>
     <string name="row_mic">Microphone</string>
     <string name="row_sleep_detection">Pause Media When Sleeping</string>
@@ -206,7 +208,7 @@
     <string name="row_multi_device_sub">Connect your phone and tablet at the same time</string>
     <string name="row_auto_connect">Auto-Connect</string>
     <string name="row_takeover">Take Audio From Another Device</string>
-    <string name="row_takeover_sub">Pull playback back to this device</string>
+    <string name="row_takeover_sub">Switch playback back to this phone</string>
     <string name="row_find_pods">Find My AirPods</string>
     <string name="row_find_pods_sub">Play a sound on the earbuds</string>
     <string name="row_find_case">Find My Case</string>
@@ -231,7 +233,7 @@
     <string name="about_author_value">Danchaofan</string>
     <string name="row_app_version">MiGo version</string>
     <string name="row_reconnect">Reconnect AirPods</string>
-    <string name="row_reconnect_sub">Reset the control connection and try again</string>
+    <string name="row_reconnect_sub">Disconnect and reconnect the earbuds</string>
 
     <!-- Dialogs / buttons -->
     <string name="dlg_find_pods_title">Find My AirPods</string>
@@ -273,12 +275,15 @@
     <string name="a11y_battery_unknown">%1$s battery unknown</string>
 
     <!-- iOS-style mode names -->
+    <string name="mode_off_ios">Off</string>
+    <string name="mode_off_ios_sub">Turn off Noise Cancellation and Transparency</string>
     <string name="mode_transparency_ios">Transparency</string>
     <string name="mode_transparency_ios_sub">Let external sound in</string>
     <string name="mode_adaptive_ios">Adaptive</string>
     <string name="mode_adaptive_ios_sub">Dynamically adjust external noise</string>
     <string name="mode_anc_ios">Noise Cancellation</string>
     <string name="mode_anc_ios_sub">Block out external sound</string>
+    <string name="footer_hold_pick_one_more">1 mode selected. Pick at least 1 more to save.</string>
     <string name="toast_need_two_modes">Keep at least two listening modes</string>
     <string name="sec_press_and_head">Press &amp; Head Gestures</string>
     <string name="row_stem_actions_sub">Choose actions for single, double, and triple press</string>
@@ -292,21 +297,21 @@
     <string name="toast_settings_failed">Couldn\'t open system settings: %1$s</string>
     <string name="toast_generic_failed">Action failed: %1$s</string>
     <string name="toast_widget_requested">Requested — confirm on your home screen</string>
-    <string name="toast_widget_unsupported">This launcher doesn\'t support pinning widgets directly. Pinch the home screen and add it manually</string>
+    <string name="toast_widget_unsupported">This launcher can\'t add widgets directly. Pinch the home screen to add it manually</string>
     <string name="toast_widget_too_old">Long-press the home screen to add the widget</string>
     <string name="sec_more">More Settings</string>
     <string name="more_sub_calls">How the earbuds behave on calls</string>
     <string name="more_sub_connect">How the earbuds move between devices</string>
     <string name="more_sub_onboarding">Check your AirPods and set them up step by step</string>
     <string name="more_sub_lab">Check connections, permissions and the battery widget</string>
-    <string name="more_sub_enhancements">Bluetooth details, device card, battery widget and device sharing</string>
-    <string name="more_sub_about">Version, updates, support &amp; backup</string>
+    <string name="more_sub_enhancements">System Bluetooth page, device hub, widget, and multi-device</string>
+    <string name="more_sub_about">Version, updates &amp; support</string>
     <string name="onboarding_tier_badge_base">Basic mode</string>
     <string name="onboarding_tier_badge_root">Root mode</string>
     <string name="onboarding_tier_badge_xiaomi">Xiaomi Enhanced</string>
-    <string name="onboarding_summary_cap_header">Available in this mode</string>
+    <string name="onboarding_summary_cap_header">Optional features</string>
     <string name="onboarding_summary_cap_base">In-app battery levels, listening modes, lid popup, connection help and low-battery alerts</string>
-    <string name="onboarding_summary_cap_root">Quick multi-device switching (available when connected)</string>
+    <string name="onboarding_summary_cap_root">Connect to multiple devices on supported AirPods</string>
     <string name="onboarding_summary_cap_xiaomi">System Bluetooth detail controls, official 2×2 Batteries widget, device hub card and Super Island</string>
     <string name="onboarding_summary_cap_note">You can adjust every setting anytime from Home or Help &amp; Settings.</string>
     <string name="onboarding_summary_start">Get started</string>
@@ -314,8 +319,8 @@
     <string name="adaptive_strength_failed">Couldn\'t set strength — try again</string>
     <!-- Stage 3 batch 2: stray app-side copy moved into resources -->
     <string name="assistant_bridge_opening">Opening XiaoAI…</string>
-    <string name="assistant_bridge_result_ok">Result: system XiaoAI triggered (the input/voice bar should appear)</string>
-    <string name="assistant_bridge_result_fail">Result: no XiaoAI window detected</string>
+    <string name="assistant_bridge_result_ok">XiaoAI opened</string>
+    <string name="assistant_bridge_result_fail">Could not open XiaoAI</string>
     <string name="eq_graph_switch_band">Switch band</string>
     <string name="lid_popup_left">L</string>
     <string name="lid_popup_right">R</string>
@@ -334,12 +339,12 @@
     <string name="row_hearing_aid_inject_sub">Controls only the hearing assist switch on the earbuds</string>
     <!-- UiCopy long strings -->
     <string name="inject_copy_connecting">Connecting to MiGo…</string>
-    <string name="inject_copy_control_connecting">Connecting to the earbud control service — try again shortly</string>
-    <string name="inject_copy_control_disconnected">The control channel is not connected — reconnect the control service</string>
-    <string name="inject_copy_control_standby">Control channel on standby, taking over…</string>
+    <string name="inject_copy_control_connecting">Connecting to your earbuds — try again shortly</string>
+    <string name="inject_copy_control_disconnected">Earbuds are not connected — please reconnect</string>
+    <string name="inject_copy_control_standby">Connecting to your earbuds…</string>
     <string name="inject_copy_allow_off_required">Off mode is unavailable. Enable it in the settings on a connected Apple device first.</string>
-    <string name="inject_copy_mode_standby_retry">Control channel on standby, mode switch failed; open MiGo and try again</string>
-    <string name="inject_copy_foreground_not_running">The persistent service isn\'t running (usually missing Bluetooth permission) — open MiGo to check</string>
+    <string name="inject_copy_mode_standby_retry">Switch failed — open MiGo and try again</string>
+    <string name="inject_copy_foreground_not_running">Service isn\'t running — open MiGo to check Bluetooth access</string>
     <string name="inject_copy_set_failed">Setting failed (%1$d)</string>
     <string name="inject_copy_chime_volume_toast">Chime volume %1$d%%</string>
     <!-- Injected CHOICE_UI titles and options -->
@@ -363,10 +368,10 @@
     <string name="nav_summary_tone">Listening · Microphone · Sounds</string>
     <string name="nav_summary_control">Press · Head gestures · Swipe</string>
     <string name="nav_summary_a11y">Press timing · Chime · Boost</string>
-    <string name="nav_summary_call">Call Response · Voice Prompts</string>
+    <string name="nav_summary_call">Answer · Mute · Assistant</string>
     <string name="nav_summary_connect">Multi-device · Auto-connect</string>
     <string name="nav_summary_adv">Optimized charging · Case alert</string>
-    <string name="nav_summary_find">Find earbuds · Chime</string>
+    <string name="nav_summary_find">Play a tone to find earbuds</string>
     <!-- SettingsInjector toasts / a11y descriptions (stage 3 batch 5) -->
     <string name="inject_mode_switch_failed">Switch failed (%1$d)</string>
     <string name="inject_mode_connection_lost">Connection lost — please try again</string>
@@ -376,7 +381,7 @@
     <string name="row_rename_inject_sub">Syncs the new name to the earbuds and other devices</string>
     <string name="row_ear_detection_inject_sub">@string/review_ear_detail</string>
     <string name="inject_unread_tap_to_set">Not read · Tap to set</string>
-    <string name="row_in_case_tone_inject_sub">Play a sound when placed back in the case</string>
+    <string name="row_in_case_tone_inject_sub">Play sounds for charging and placing buds in the case</string>
     <string name="row_adaptive_volume_inject_sub">Adjust volume automatically based on ambient noise</string>
     <string name="inject_volume_mute">Mute</string>
     <string name="inject_volume_low">Low</string>
@@ -384,10 +389,10 @@
     <string name="inject_volume_standard">Standard</string>
     <string name="inject_eq_summary">Recommended or Custom</string>
     <string name="inject_chime_current">Current %1$d%%</string>
-    <string name="inject_writes_to_firmware">Written to the earbuds\' firmware</string>
+    <string name="inject_writes_to_firmware">Saved on the earbuds</string>
     <string name="inject_find_pods_connect_tone">Tap to pick left or right bud to play a tone</string>
     <string name="inject_find_case_experimental">Find My Case (experimental)</string>
-    <string name="inject_find_case_firmware_silent">Most current firmware is silent</string>
+    <string name="inject_find_case_firmware_silent">May be silent on current firmware</string>
     <string name="inject_dual_device_sub">Share across iPhone, iPad, and other devices</string>
     <string name="inject_auto_connect_sub">Automatically reconnect to this device when nearby</string>
     <!-- FeatureUiInjector dialog titles/items (batch 5 wrap-up) -->
@@ -403,11 +408,11 @@
     <string name="dlg_find_side_right">Find right bud</string>
     <string name="inject_eq_reset_ok">Reset to Recommended</string>
     <string name="inject_case_not_connected">Case not connected</string>
-    <string name="inject_case_features_unavailable">Case not connected — case features are unavailable</string>
+    <string name="inject_case_features_unavailable">Case not connected — case settings are unavailable</string>
     <string name="inject_rename_dialog_message">The new name syncs to your earbuds and other devices, and updates the Bluetooth name on this phone.</string>
     <string name="inject_rename_save">Save</string>
     <string name="inject_find_case_failed">Couldn\'t start Find My Case (%1$d)</string>
-    <string name="inject_find_target_unknown">Can\'t confirm the target earbuds — update the module and reconnect</string>
+    <string name="inject_find_target_unknown">Couldn\'t identify your earbuds — reconnect and try again</string>
     <string name="inject_cancel">Cancel</string>
     <string name="inject_apply">Apply</string>
     <string name="inject_stem_play_pause">Play/Pause</string>
@@ -416,14 +421,14 @@
     <string name="inject_stem_next_sub">Skip to the next track</string>
     <string name="inject_stem_prev">Previous Track</string>
     <string name="inject_stem_prev_sub">Skip to the previous track</string>
-    <string name="inject_stem_assistant">Phone Assistant</string>
+    <string name="inject_stem_assistant">Voice Assistant</string>
     <string name="inject_stem_assistant_sub">Wake XiaoAI</string>
     <string name="inject_stem_cycle_sub">Cycle through the selected listening modes</string>
     <string name="inject_hold_action_entry">Press-and-hold action (%1$s)</string>
     <string name="inject_hold_modes_entry">Listening modes to switch between (%1$d)</string>
     <string name="inject_hold_action_listening">Listening Mode</string>
     <string name="inject_hold_action_listening_sub">Switch between the selected modes</string>
-    <string name="inject_hold_action_assistant">Phone Assistant</string>
+    <string name="inject_hold_action_assistant">Voice Assistant</string>
     <string name="inject_hold_action_assistant_sub">System voice assistant such as XiaoAI</string>
     <string name="inject_hold_modes_unavailable">Listening modes are unavailable on these earbuds</string>
     <string name="inject_mode_transparency_full">Transparency</string>
@@ -439,15 +444,15 @@
     <string name="inject_eq_custom_summary">Custom · Bass %1$d Mid %2$d Treble %3$d</string>
     <string name="inject_eq_recommended_short">Standard (Recommended)</string>
     <string name="inject_eq_custom_label">Custom EQ</string>
-    <string name="inject_eq_band_failed">Band failed (%1$d)</string>
+    <string name="inject_eq_band_failed">Band adjustment failed (%1$d)</string>
     <string name="inject_eq_custom_result">Equalizer Custom Bass %1$d Mid %2$d Treble %3$d</string>
     <string name="inject_eq_recommended_result">Equalizer Recommended</string>
     <string name="inject_eq_reset">Reset</string>
     <string name="inject_chime_dialog_title">Chime Volume</string>
     <string name="inject_finding_case">Finding the case…</string>
-    <string name="dlg_find_route_confirm_body">Plays the tone after the route is confirmed. Stops when you leave, disconnect, switch routes, or after 30 seconds.</string>
+    <string name="dlg_find_route_confirm_body">Plays after confirming audio goes to the earbuds. Stops when you leave, disconnect, switch audio, or after 30 seconds.</string>
     <string name="btn_stop_play">Stop</string>
-    <string name="inject_tone_stopped_reason">Tone stopped (route taken over or earbuds disconnected)</string>
+    <string name="inject_tone_stopped_reason">Tone stopped (audio switched or earbuds disconnected)</string>
     <string name="inject_rename_hint">e.g. My AirPods Pro</string>
     <string name="inject_rename_empty">Name can\'t be empty</string>
     <string name="inject_rename_too_long">Name too long: at most 32 characters and 64 UTF-8 bytes</string>
@@ -456,14 +461,14 @@
     <string name="inject_press_hub_entry">Press · %1$s</string>
     <string name="inject_press_hub_current">Current: %1$s</string>
     <string name="inject_set_done">Set</string>
-    <string name="inject_set_saved_pending">Saved (written to the earbuds automatically once the protocol link is up)</string>
-    <string name="inject_set_save_failed">Save failed (%1$d) — make sure the MiGo service is running</string>
+    <string name="inject_set_saved_pending">Saved — applies automatically when earbuds connect</string>
+    <string name="inject_set_save_failed">Save failed (%1$d) — make sure MiGo is running</string>
     <string name="inject_hold_need_two">Select at least 2 supported listening modes</string>
     <string name="inject_cmd_sent">Command sent</string>
     <string name="inject_cmd_failed_retry">Setting failed (%1$d) — please set again</string>
     <string name="inject_connection_lost">Connection lost — please try again</string>
-    <string name="inject_multi_device_bt_hint">Turn Bluetooth off and on again to apply dual-device spoofing</string>
-    <string name="inject_case_tone_missing">Case not connected — the in-case tone is unavailable</string>
+    <string name="inject_multi_device_bt_hint">Turn Bluetooth off and on again to apply dual-device mode</string>
+    <string name="inject_case_tone_missing">Case not connected — can\'t adjust case sounds</string>
     <!-- ProtocolSession common status templates (batch 6) -->
     <string name="status_mode_unknown">Unknown</string>
     <string name="status_mask_none">None</string>
@@ -474,7 +479,7 @@
     <string name="status_saved_pending_colon">%1$s: saved (applies after connecting)</string>
     <string name="status_set_failed_no_code">%1$s: setting failed</string>
     <string name="status_cmd_sent_suffix"> (command sent)</string>
-    <string name="inject_case_volume_unavailable">Case not connected — can\'t adjust the case chime volume</string>
+    <string name="inject_case_volume_unavailable">Case not connected — can\'t adjust chime volume</string>
     <!-- Stage 4: About page links -->
     <string name="about_github">GitHub repository</string>
     <string name="about_github_sub">Visit the official MiGo repository</string>
@@ -501,7 +506,7 @@
     <string name="update_version_transition">%1$s → %2$s</string>
     <string name="update_installed_pill">Installed %1$s</string>
     <string name="update_bytes_progress">%1$s / %2$s</string>
-    <string name="update_intro">Connects to GitHub only when you tap below.\nYou confirm both downloading and installing.</string>
+    <string name="update_intro">Checks GitHub version metadata only when you tap Check for updates. No background checks or downloads.</string>
     <string name="update_checking">Checking for updates…</string>
     <string name="update_checking_hint">Looking up the latest stable release on GitHub.</string>
     <string name="update_empty">No stable releases yet</string>
@@ -509,7 +514,7 @@
     <string name="update_current_title">You’re up to date</string>
     <string name="update_current_hint">You already have the latest stable GitHub release.</string>
     <string name="update_available">Version %1$s is available</string>
-    <string name="update_now">Update now</string>
+    <string name="update_download_deferred">This version checks release metadata only; in-app downloads are not available.</string>
     <string name="update_again">Check again</string>
     <string name="update_retry">Try again</string>
     <string name="update_cancel">Cancel download</string>
@@ -536,7 +541,7 @@
     <string name="update_metadata">Release details are incomplete or unsupported. See GitHub for details.</string>
     <string name="update_file">No single compatible APK was found. See GitHub for details.</string>
     <string name="update_channel">Debug and release builds cannot update each other.</string>
-    <string name="update_source">The download was blocked because the source is not trusted.</string>
+    <string name="update_source">The file source in the release information could not be verified. Check the official page.</string>
     <string name="update_size">The file is too large or its size does not match. Check again.</string>
     <string name="update_paused">Download interrupted</string>
     <string name="update_interrupted">This incomplete download cannot be resumed. Download again when you’re online.</string>
@@ -550,7 +555,7 @@
     <string name="update_storage">Could not save the update. Check available storage and try again.</string>
     <string name="update_row_download">Downloading · Tap to see progress</string>
     <string name="update_row_ready">Update downloaded · Tap to install</string>
-    <string name="update_row_failed">Update incomplete · Tap for details</string>
+    <string name="update_row_failed">Check failed · Tap for details</string>
     <string name="about_open_releases">View releases on GitHub</string>
     <string name="about_github_pending">The GitHub repository and releases page are not public yet.</string>
     <string name="about_version_copied">Version copied</string>
@@ -570,10 +575,10 @@
     <string name="row_find_right">Right bud</string>
     <string name="row_find_left_sub">Play a sound on the left bud</string>
     <string name="row_find_right_sub">Play a sound on the right bud</string>
-    <string name="dlg_find_tone_body">Take the earbuds out first. A tone plays only when these AirPods are connected and confirmed as the active audio route; audio from other devices is never taken over.</string>
+    <string name="dlg_find_tone_body">Take the earbuds out first. Plays only when connected with audio going to these AirPods; never takes over audio from other devices.</string>
     <string name="btn_find_play">Play</string>
-    <string name="toast_find_unavailable">AirPods audio route unconfirmed — nothing played</string>
-    <string name="footer_find_pods_hint">Take the earbuds out first, then pick left or right. The tone plays only over the confirmed AirPods route and stops when you leave the page, go to the background, disconnect, change routes, or after 30 seconds.</string>
+    <string name="toast_find_unavailable">Audio isn\'t going to these AirPods — nothing played</string>
+    <string name="footer_find_pods_hint">Take the earbuds out first, then pick left or right. The tone plays only on these earbuds and stops when you leave, go to the background, disconnect, switch audio, or after 30 seconds.</string>
 
     <!-- Case low battery (strings_case_alert) -->
     <string name="row_case_low_battery_alert">Case low-battery alert</string>
@@ -590,9 +595,11 @@
     <string name="connection_permission_open_app_detail">Open MiGo to grant access, then try again.</string>
     <string name="connection_service_title">Controls are unavailable</string>
     <string name="connection_service_detail">Try again. If that fails, check your AirPods in Bluetooth settings.</string>
+    <string name="connection_status_unknown_title">Connection status unavailable</string>
+    <string name="connection_status_unknown_detail">MiGo couldn\'t verify the current Bluetooth state. Refresh and try again.</string>
     <string name="connection_standby_title">Bluetooth connected</string>
-    <string name="connection_standby_detail">Turn on controls to check battery levels and adjust settings.</string>
-    <string name="connection_activate">Turn on control</string>
+    <string name="connection_standby_detail">Connect to check battery levels and adjust settings.</string>
+    <string name="connection_activate">Connect now</string>
     <string name="connection_disconnected_title">Connect your AirPods</string>
     <string name="connection_disconnected_detail">Keep the earbuds nearby and make sure system Bluetooth is on.</string>
     <string name="connection_connect">Connect</string>
@@ -603,11 +610,20 @@
     <string name="connection_retry_title">Connection failed</string>
     <string name="connection_retry_detail">Keep your AirPods nearby. Pair them in Bluetooth settings before first use.</string>
     <string name="connection_retry">Retry</string>
+    <string name="connection_pill_connect">Connect</string>
+    <string name="connection_pill_grant">Allow</string>
+    <string name="connection_pill_settings">Settings</string>
+    <string name="connection_pill_retry">Retry</string>
+    <string name="connection_pill_choose">Choose</string>
+    <string name="connection_pill_offline_sub">Not connected</string>
+    <string name="connection_pill_connecting_sub">Connecting…</string>
+    <string name="connection_pill_connecting_device_sub">Connecting…</string>
+    <string name="connection_pill_standby_sub">Connection incomplete</string>
     <string name="mode_change_unconfirmed">The earbuds didn\'t confirm the switch; showing the current mode</string>
     <string name="mode_change_send_failed">Mode switch wasn\'t sent — try again later</string>
 
     <!-- System enhancements (strings_system_enhancements) -->
-    <string name="system_enhancements_title">System Enhancements</string>
+    <string name="system_enhancements_title">HyperOS Enhancements</string>
     <string name="system_enhancements_intro">@string/enhanced_access_intro</string>
     <string name="system_enhancements_app_free">Everyday app features</string>
     <string name="system_enhancements_app_controls_title">Earbud controls &amp; settings</string>
@@ -619,7 +635,7 @@
     <string name="system_enhancements_system_bluetooth_title">System Bluetooth detail page</string>
     <string name="system_enhancements_system_bluetooth_detail">Battery and controls, in one familiar place.</string>
     <string name="system_enhancements_system_securitycenter_title">Official Batteries widget</string>
-    <string name="system_enhancements_system_securitycenter_detail">Separate battery levels in the official system Batteries 2×2 widget, using the Security app battery feed.</string>
+    <string name="system_enhancements_system_securitycenter_detail">Show earbud battery levels in the official Xiaomi 2×2 Battery widget.</string>
     <string name="system_enhancements_system_hub_title">Device hub</string>
     <string name="system_enhancements_system_hub_detail">Native noise controls in Mi Interconnect.</string>
     <string name="system_enhancements_hero_title">AirPods.\nAt home in your system.</string>
@@ -633,7 +649,7 @@
     <string name="choice_crown_reversed">Reversed</string>
     <string name="app_battery_headphones">Headphones battery</string>
     <string name="product_experiments_title">Experiments</string>
-    <string name="product_experiments_summary">Head gestures, XiaoAI and transparency tuning</string>
+    <string name="product_experiments_summary">Head gestures and XiaoAI</string>
     <string name="product_experiments_detail">Experimental features are off by default. Enable them individually as needed; permissions are requested when used.</string>
     <string name="product_experiments_head">Off by default; check available actions for each app</string>
     <string name="product_experiments_assistant">XiaoAI Integration</string>
@@ -647,8 +663,8 @@
     <string name="section_battery_care">Charging &amp; Alerts</string>
     <string name="section_lid_display">Lid &amp; Battery Display</string>
     <string name="section_peer_display">Playback on Another Device</string>
-    <string name="section_system_enhancements">System Enhancements</string>
-    <string name="presentation_enhancements_footer">All system enhancements are free and can be enabled or paused anytime.</string>
+    <string name="section_system_enhancements">HyperOS Enhancements</string>
+    <string name="presentation_enhancements_footer">All HyperOS enhancements are free and can be enabled or paused anytime.</string>
     <string name="section_phone_audio">Phone Audio</string>
     <string name="nav_summary_presentation">Lid Popup · Super Island</string>
 </resources>

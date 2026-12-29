@@ -962,12 +962,21 @@ class SettingsUiSnapshotReplayTest {
                 }
 
                 // Same target, different request: only the external entry's write fails.
+                val beforeClick = api.modeRequests.size
                 requireNotNull(host.mAncOn).performClick()
+                // A click only schedules the Binder call. Complete admission before replacing
+                // it, otherwise a late Settings worker becomes the newest operation instead.
+                awaitModeWork()
+                assertEquals(beforeClick + 1, api.modeRequests.size)
                 service.request(NoiseMode.NOISE_CANCELLATION, "external-same-target-failure")
                 service.modeWriteResult = me.hyperpods.bridge.AirPodsResult.ERR_PROTOCOL
                 org.robolectric.shadows.ShadowToast.reset()
                 service.advance(1500)
                 request(); drainSnapshotWork()
+                val failed = me.hyperpods.bridge.backend.SharedModeOperation.from(
+                    (get("snapshotSubscription") as NativeUiSnapshotReader.Subscription).snapshot)
+                assertEquals("external-same-target-failure", failed?.token)
+                assertEquals("send_failed", failed?.phase)
                 assertEquals(NoiseMode.TRANSPARENCY, SettingsInjector.currentDisplayNoiseMode())
                 assertEquals("Settings did not submit the failed operation", 0,
                     org.robolectric.shadows.ShadowToast.shownToastCount())
@@ -1059,7 +1068,7 @@ class SettingsUiSnapshotReplayTest {
         assertEquals(-1, source.value())
     }
 
-    @Test fun actualPreferenceValuesAreComparedBeforeSettingAndUnknownsAreNotDefaulted() {
+    @Test fun actualPreferenceValuesAreComparedAndOnlyDocumentedDisplayDefaultsAreApplied() {
         class RecordingPreference : CheckBoxPreference(activity) {
             var checks = 0
             var summaries = 0
@@ -1076,9 +1085,12 @@ class SettingsUiSnapshotReplayTest {
         NativePreferenceAccess.setIfChanged(row, "Summary", StringBuilder("Known"))
         assertEquals(1, row.summaries)
         val values = NativeUiValues(ControlUiSnapshot(1, 0, "", false, 2))
-        assertEquals(-1, values.toneVolume)
-        assertEquals(-1, values.getChoice("double_click_interval"))
-        try { values.getToggle("allow_off"); fail() } catch (_: NoSuchElementException) {}
+        // Documented write-only defaults support the existing native UI but do not authorize writes.
+        assertEquals(75, values.toneVolume)
+        assertEquals("documented choice default is display-only", 0, values.getChoice("double_click_interval"))
+        assertTrue("display default does not establish current physical permission",
+            me.hyperpods.bridge.protocol.SharedSettingPermission.booleanValue(values.snapshot.textValues,
+                "allow_off") == null)
     }
 
     class ContextlessRow {

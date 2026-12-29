@@ -55,27 +55,26 @@ class UpdateCardRenderTest {
     @Test fun upToDate() = render("current-simulated", UpdateState(UpdatePhase.CURRENT, sample))
 
     @Test @Config(qualifiers = "en-rUS-w320dp-h640dp-night-mdpi")
-    fun narrowLargeType() = render("large-expanded", UpdateState(UpdatePhase.FAILED, sample, issue = UpdateIssue.SIGNATURE), 2f)
+    fun narrowLargeType() = render("large-expanded", UpdateState(UpdatePhase.FAILED, sample, UpdateIssue.WRONG_CHANNEL), 2f)
 
-    @Test fun progressAndCancel() = render("progress-simulated",
-        UpdateState(UpdatePhase.DOWNLOADING, sample, 42, downloadedBytes = 13_740_540L))
-    @Test fun verifyingDownload() = render("verifying-simulated", UpdateState(UpdatePhase.VERIFYING, sample))
-    @Test fun readyForSystem() = render("ready-simulated", UpdateState(UpdatePhase.READY, sample))
-    @Test fun readyAuthorized() = render("ready-authorized-simulated", UpdateState(UpdatePhase.READY, sample), authorized = true)
     @Test fun noReleases() = render("empty-simulated", UpdateState(UpdatePhase.EMPTY))
-    @Test fun interruptedOffersOneTapRestart() = render("interrupted-simulated",
-        UpdateState(UpdatePhase.FAILED, sample, issue = UpdateIssue.INTERRUPTED))
-    @Test fun expiredRequiresNewCheck() = render("expired-simulated",
-        UpdateState(UpdatePhase.FAILED, issue = UpdateIssue.EXPIRED))
+    @Test fun rateLimited() = failed("rate-limited", UpdateIssue.LIMITED)
+    @Test fun invalidMetadata() = failed("invalid-metadata", UpdateIssue.METADATA)
+    @Test fun untrustedSource() = failed("untrusted", UpdateIssue.SOURCE)
+    @Test fun missingAsset() = failed("no-asset", UpdateIssue.NO_ASSET)
+    @Test fun sizeLimit() = failed("oversized", UpdateIssue.SIZE)
+    @Test fun networkRetry() = failed("network", UpdateIssue.NETWORK)
 
-    private fun render(name: String, state: UpdateState, scale: Float = 1f, authorized: Boolean = false) {
+    private fun failed(name: String, issue: UpdateIssue) = render(name, UpdateState(UpdatePhase.FAILED, issue = issue))
+
+    private fun render(name: String, state: UpdateState, scale: Float = 1f) {
         RuntimeEnvironment.setFontScale(scale)
         val controller = Robolectric.buildActivity(Host::class.java).setup()
         try {
             val activity = controller.get()
             val view = UpdateCard(activity)
             view.expand(scale > 1f)
-            view.render(state, authorized = authorized)
+            view.render(state)
             val metrics = activity.resources.displayMetrics
             val width = metrics.widthPixels
             val height = metrics.heightPixels
@@ -86,15 +85,13 @@ class UpdateCardRenderTest {
             assertTrue(view.close.height >= 48 * metrics.density)
             assertTrue(view.version.height >= 48 * metrics.density)
             assertTrue(view.web.height >= 48 * metrics.density)
-            if (state.phase !in setOf(UpdatePhase.CHECKING, UpdatePhase.VERIFYING)) {
+            if (state.phase != UpdatePhase.CHECKING) {
                 assertTrue(view.action.height >= 48 * metrics.density)
             } else {
                 assertEquals(View.GONE, view.action.visibility)
             }
             val labels = visible(view).filterIsInstance<TextView>()
-            if (state.release == null || state.phase !in setOf(
-                    UpdatePhase.AVAILABLE, UpdatePhase.DOWNLOADING, UpdatePhase.VERIFYING, UpdatePhase.READY,
-                )) {
+            if (state.release == null || state.phase != UpdatePhase.AVAILABLE) {
                 assertTrue(labels.any { it.text.toString() == BuildConfig.VERSION_NAME.substringBefore('+') })
             } else {
                 assertTrue(labels.any { it.text.toString() == state.release.version })
@@ -106,28 +103,24 @@ class UpdateCardRenderTest {
                 assertFalse(labels.any { it.text.contains(activity.getString(R.string.update_current_title)) })
             }
             if (state.phase == UpdatePhase.AVAILABLE) {
-                assertEquals(activity.getString(R.string.update_now), view.action.text.toString())
+                assertEquals(activity.getString(R.string.update_again), view.action.text.toString())
+                assertTrue(labels.any { it.text.contains(activity.getString(R.string.update_download_deferred)) })
                 if (state.release === sample) {
                     assertTrue(labels.any { it.text.contains(sample.notes) })
                 } else {
                     assertTrue(labels.any { it.text.contains("本次更新") && it.text.contains("• 连接体验") })
                 }
             }
-            if (state.phase == UpdatePhase.DOWNLOADING) {
-                assertTrue(labels.any { it.text.contains("42%") })
-                assertEquals(activity.getString(R.string.update_cancel), view.action.text.toString())
-            }
-            if (state.issue == UpdateIssue.INTERRUPTED) {
-                assertEquals(activity.getString(R.string.update_resume), view.action.text.toString())
-                assertTrue(labels.any { it.text.contains(activity.getString(R.string.update_interrupted)) })
-            }
-            if (state.issue == UpdateIssue.EXPIRED) {
-                assertEquals(activity.getString(R.string.update_again), view.action.text.toString())
-                assertTrue(labels.any { it.text.contains(activity.getString(R.string.update_expired_detail)) })
+            val forbidden = listOf(R.string.update_cancel, R.string.update_resume, R.string.update_grant,
+                R.string.update_install).map { activity.getString(it) }
+            assertFalse(labels.any { it.text.toString() in forbidden })
+            if (state.phase == UpdatePhase.FAILED) {
+                assertEquals(activity.getString(R.string.update_retry), view.action.text.toString())
+                assertTrue(labels.any { it.text.toString() == activity.getString(R.string.update_error) })
             }
             if (scale > 1f) {
                 assertTrue(labels.any { it.text.contains(BuildConfig.VERSION_NAME) })
-                assertTrue(labels.any { it.text.contains(activity.getString(R.string.update_signature)) })
+                assertTrue(labels.any { it.text.contains(activity.getString(R.string.update_channel)) })
             }
             for (label in labels) {
                 assertTrue("zero height: "+label.text, label.height > 0)

@@ -5,7 +5,7 @@ data class ScopedToneEdit(val address: String, val sessionId: Long, val target: 
     companion object {
         fun from(snapshot: ControlUiSnapshot?): ScopedToneEdit? {
             val state = snapshot ?: return null
-            val value = SharedSettingUi.from(state, "chime_volume").intValue()
+            val value = SharedSettingUi.from(state, "chime_volume").takeIf { it.settled }?.confirmedInt()
                 ?.takeIf { it in 0..100 } ?: return null
             return ScopedToneEdit(state.deviceAddress, state.sessionId, value)
         }

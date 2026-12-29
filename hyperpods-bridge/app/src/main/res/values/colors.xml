@@ -89,6 +89,8 @@
     <color name="hp_volume_track">#DCDCE0</color>
     <color name="hp_volume_fill">#A6A6AA</color>
     <color name="hp_volume_glyph">#505054</color>
+    <color name="hp_volume_glyph_on_track">#505054</color>
+    <color name="hp_volume_glyph_on_fill">#3A3A3C</color>
     <color name="hp_sidebar_bg">#E8E8ED</color>
     <color name="hp_adaptive_track">#DCDCE2</color>
     <color name="hp_adaptive_thumb">#FFFFFF</color>

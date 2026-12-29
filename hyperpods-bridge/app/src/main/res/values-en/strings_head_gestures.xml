@@ -2,7 +2,9 @@
 <resources>
     <string name="head_title">Head gestures</string>
     <string name="head_enable">Use head gestures</string>
-    <string name="head_enable_help">Enabling prepares call access and the XiaoAI connection. Complete the permissions and module scopes below; each status shows what is ready.</string>
+    <string name="head_enable_off_hint">Turn on to handle calls and notifications with a nod or shake.</string>
+    <string name="head_enable_help">Complete the permissions and LSPosed setup below first. Live status appears below.</string>
+    <string name="head_tools">Tools and status</string>
     <string name="head_mapping">Nod and shake</string>
     <string name="head_mapping_default_short">Nod to confirm, shake to cancel</string>
     <string name="head_mapping_reversed_short">Shake to confirm, nod to cancel</string>

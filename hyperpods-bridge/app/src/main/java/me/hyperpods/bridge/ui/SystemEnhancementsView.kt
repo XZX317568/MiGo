@@ -46,6 +46,8 @@ class SystemEnhancementsView @JvmOverloads constructor(
 ) : LinearLayout(context, attrs, defStyleAttr) {
 
     private val catalog = SystemEnhancementCatalog
+    private lateinit var runtimeBadge: FrameLayout
+    private lateinit var runtimeBadgeIcon: ImageView
     private lateinit var runtimeTitle: TextView
     private lateinit var runtimeDetail: TextView
     private lateinit var runtimeAction: Button
@@ -56,9 +58,10 @@ class SystemEnhancementsView @JvmOverloads constructor(
     private lateinit var technicalDetails: LinearLayout
     private lateinit var technicalButton: Button
     private var technicalExpanded = false
-    private val setupRows = linkedMapOf<EnhancementSetupChecklist.Surface, LinearLayout>()
+    private val setupRows = linkedMapOf<EnhancementSetupChecklist.Surface, FrameLayout>()
     private val setupStates = linkedMapOf<EnhancementSetupChecklist.Surface, TextView>()
     private val setupActions = linkedMapOf<EnhancementSetupChecklist.Surface, Button>()
+    private val setupChevrons = linkedMapOf<EnhancementSetupChecklist.Surface, ImageView>()
     private lateinit var setupCompatibilityFooter: LinearLayout
     private var setupItems = emptyList<EnhancementSetupChecklist.Item>()
     private val technicalStates = linkedMapOf<EnhancementSetupChecklist.Surface, TextView>()
@@ -74,13 +77,12 @@ class SystemEnhancementsView @JvmOverloads constructor(
         orientation = VERTICAL
         setBackgroundResource(R.color.hp_support_page_bg)
         setPaddingRelative(
-            dimen(R.dimen.hp_support_page_margin),
-            dimen(R.dimen.hp_support_page_top),
-            dimen(R.dimen.hp_support_page_margin),
-            dimen(R.dimen.hp_support_page_bottom)
+            dimen(R.dimen.hp_page_margin),
+            dimen(R.dimen.hp_page_top_padding),
+            dimen(R.dimen.hp_page_margin),
+            dimen(R.dimen.hp_page_bottom_padding)
         )
 
-        addHero()
         addRuntimeControls()
         addSetupChecklist()
         addTechnicalCard()
@@ -91,17 +93,54 @@ class SystemEnhancementsView @JvmOverloads constructor(
     private fun addRuntimeControls() {
         val card = IosCard(context).apply {
             tag = "enhancement-runtime"
-            val inset = dimen(R.dimen.hp_row_h_padding)
-            setPaddingRelative(inset, inset, inset, inset)
+            setPaddingRelative(0, 0, 0, 0)
         }
-        runtimeTitle = label(R.string.enhanced_setup_access_on, R.style.HpText_SupportCardTitle).apply {
+        val inset = dimen(R.dimen.hp_row_h_padding)
+        val density = resources.displayMetrics.density
+        val badgeSize = (38f * density).toInt()
+        val statusHeader = LinearLayout(context).apply {
+            orientation = HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPaddingRelative(inset, dimen(R.dimen.hp_support_page_gap_content), inset, dimen(R.dimen.hp_support_page_gap_content))
+        }
+        runtimeBadge = FrameLayout(context).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(color(R.color.hp_enhancement_success_bg))
+            }
+        }
+        runtimeBadgeIcon = ImageView(context).apply {
+            setImageResource(R.drawable.hp_ios_ic_status_ok)
+            setColorFilter(color(R.color.hp_enhancement_success))
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        runtimeBadge.addView(runtimeBadgeIcon, FrameLayout.LayoutParams(
+            (20f * density).toInt(), (20f * density).toInt(), Gravity.CENTER))
+        statusHeader.addView(runtimeBadge, LayoutParams(badgeSize, badgeSize).apply {
+            marginEnd = dimen(R.dimen.hp_support_page_gap_action)
+        })
+        val statusTexts = LinearLayout(context).apply { orientation = VERTICAL }
+        runtimeTitle = label(R.string.enhanced_setup_access_on, R.style.HpText_EnhancementFeature).apply {
             isAccessibilityHeading = true
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
         runtimeDetail = label(R.string.enhanced_setup_paused_detail, R.style.HpText_SupportDetail)
-        runtimeAction = action(R.string.enhancement_pause_action, false).apply {
+        statusTexts.addView(runtimeTitle)
+        statusTexts.addView(runtimeDetail, contentParams(R.dimen.hp_row_subtitle_gap))
+        statusHeader.addView(statusTexts, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        card.addView(statusHeader)
+
+        val compatRow = flatListButton(R.string.enhanced_setup_check, showChevron = true, showTopDivider = true).apply {
+            tag = "enhancement-compatibility-check"
+            setOnClickListener {
+                performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                DiagnosticSupportActivity.open(context)
+            }
+        }
+        card.addView(compatRow, contentParams())
+
+        runtimeAction = flatListButton(R.string.enhancement_pause_action, showChevron = false, showTopDivider = true).apply {
             tag = "enhancement-pause-action"
-            minimumWidth = dimen(R.dimen.hp_connection_action_height)
             setOnClickListener {
                 performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
                 if (!SystemEnhancementPreferences.setPaused(context, runtimePauseTarget)) {
@@ -113,17 +152,8 @@ class SystemEnhancementsView @JvmOverloads constructor(
                 onRuntimeChanged?.invoke()
             }
         }
-        card.addView(runtimeTitle)
-        card.addView(runtimeDetail, contentParams(R.dimen.hp_support_page_gap_small))
-        card.addView(runtimeAction, contentParams(R.dimen.hp_support_page_gap_action))
-        card.addView(action(R.string.enhanced_setup_check, false).apply {
-            tag = "enhancement-compatibility-check"
-            minimumWidth = dimen(R.dimen.hp_connection_action_height)
-            setOnClickListener {
-                performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
-                DiagnosticSupportActivity.open(context)
-            }
-        }, contentParams(R.dimen.hp_support_page_gap_small))
+        card.addView(runtimeAction, contentParams())
+
         recoveryBanner = LinearLayout(context).apply {
             orientation = VERTICAL
             tag = "enhancement-call-recovery-banner"
@@ -139,7 +169,7 @@ class SystemEnhancementsView @JvmOverloads constructor(
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        val badgeSize = dimen(R.dimen.hp_support_page_chevron_box)
+        val alertSize = dimen(R.dimen.hp_support_page_chevron_box)
         val badge = TextView(context).apply {
             text = "!"
             gravity = Gravity.CENTER
@@ -152,7 +182,7 @@ class SystemEnhancementsView @JvmOverloads constructor(
                 setColor(color(R.color.hp_recovery_banner_accent))
             }
         }
-        bannerHeader.addView(badge, LayoutParams(badgeSize, badgeSize).apply {
+        bannerHeader.addView(badge, LayoutParams(alertSize, alertSize).apply {
             marginEnd = dimen(R.dimen.hp_support_page_gap_label)
         })
         bannerHeader.addView(label(R.string.enhancement_call_recovery_title, R.style.HpText_SupportBody).apply {
@@ -197,8 +227,13 @@ class SystemEnhancementsView @JvmOverloads constructor(
         recoveryBanner.addView(bannerHeader, contentParams())
         recoveryBanner.addView(recoveryDetail, contentParams(R.dimen.hp_support_page_gap_label))
         recoveryBanner.addView(recoveryAction, contentParams(R.dimen.hp_support_page_gap_action))
-        card.addView(recoveryBanner, contentParams(R.dimen.hp_support_page_gap_content))
-        addView(card, contentParams(R.dimen.hp_support_page_gap_card))
+        card.addView(recoveryBanner, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
+            marginStart = inset
+            marginEnd = inset
+            topMargin = dimen(R.dimen.hp_support_page_gap_label)
+            bottomMargin = inset
+        })
+        addView(card, contentParams())
     }
 
     fun refreshRuntime() {
@@ -214,17 +249,27 @@ class SystemEnhancementsView @JvmOverloads constructor(
         runtimeTitle.setText(if (paused) R.string.enhanced_setup_access_paused else R.string.enhanced_setup_access_on)
         runtimeDetail.text = if (paused) context.getString(R.string.enhanced_setup_paused_detail)
             else context.getString(R.string.enhanced_setup_ready_count, items.count { it.environmentReady })
+        runtimeBadge.background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(color(if (paused) R.color.hp_pill_gray_bg else R.color.hp_enhancement_success_bg))
+        }
+        runtimeBadgeIcon.setImageResource(if (paused) R.drawable.hp_ios_ic_status_pause else R.drawable.hp_ios_ic_status_ok)
+        runtimeBadgeIcon.setColorFilter(color(if (paused) R.color.hp_pill_gray_text else R.color.hp_enhancement_success))
         runtimeAction.setText(if (paused) R.string.enhancement_resume_action else R.string.enhancement_pause_action)
-        styleAction(runtimeAction, primary = paused)
+        runtimeAction.setTextColor(color(if (paused) R.color.hp_text_tint else R.color.hp_red))
         val collapseUnsupported = items.count { it.state == EnhancementSetupChecklist.State.UNSUPPORTED } >= 2
         setupCompatibilityFooter.visibility = if (collapseUnsupported) View.VISIBLE else View.GONE
         items.forEach { item ->
             val isUnsupported = item.state == EnhancementSetupChecklist.State.UNSUPPORTED
             val actionButton = setupActions.getValue(item.surface)
-            actionButton.setText(
+            val rowText = context.getString(
                 if (isUnsupported) R.string.enhanced_setup_check
                 else setupCopy(item.surface).third)
+            actionButton.text = rowText
+            actionButton.contentDescription = context.getString(setupCopy(item.surface).first) + "，" + rowText
             actionButton.visibility = if (isUnsupported && collapseUnsupported) View.GONE else View.VISIBLE
+            setupChevrons.getValue(item.surface).visibility =
+                if (isUnsupported && collapseUnsupported) View.GONE else View.VISIBLE
             val row = setupRows.getValue(item.surface)
             if (isUnsupported && collapseUnsupported) {
                 row.setBackgroundResource(R.drawable.hp_ios_row_bg)
@@ -297,26 +342,15 @@ class SystemEnhancementsView @JvmOverloads constructor(
         EnhancementSetupChecklist.Surface.entries.forEachIndexed { index, surface ->
             card.addView(setupRow(surface, showTopDivider = index > 0))
         }
-        val footerInset = dimen(R.dimen.hp_row_h_padding)
-        val footerVertical = dimen(R.dimen.hp_support_page_gap_action)
-        setupCompatibilityFooter = object : LinearLayout(context) {
-            private val dividerPaint = IosDivider.newPaint(context)
-            override fun dispatchDraw(canvas: Canvas) {
-                IosDivider.draw(this, canvas, dividerPaint, startOffset = 0f)
-                super.dispatchDraw(canvas)
-            }
-        }.apply {
+        setupCompatibilityFooter = LinearLayout(context).apply {
             orientation = VERTICAL
-            setWillNotDraw(false)
-            setPaddingRelative(footerInset, footerVertical, footerInset, footerInset)
             visibility = View.GONE
-            addView(action(R.string.onboarding_compatibility_entry, false).apply {
+            addView(flatListButton(R.string.onboarding_compatibility_entry, showChevron = true, showTopDivider = true).apply {
                 tag = "setup-compatibility-summary"
-                minimumWidth = dimen(R.dimen.hp_connection_action_height)
                 setOnClickListener {
-                performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
-                DiagnosticSupportActivity.open(context)
-            }
+                    performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                    DiagnosticSupportActivity.open(context)
+                }
             }, contentParams())
         }
         card.addView(setupCompatibilityFooter, contentParams())
@@ -330,24 +364,24 @@ class SystemEnhancementsView @JvmOverloads constructor(
         val iconGap = dimen(R.dimen.hp_nav_icon_gap)
         val horizontalPadding = dimen(R.dimen.hp_row_h_padding)
         val verticalPadding = dimen(R.dimen.hp_support_page_gap_action)
-        val row = object : LinearLayout(context) {
+        val row = object : FrameLayout(context) {
             private val dividerPaint = IosDivider.newPaint(context)
             override fun dispatchDraw(canvas: Canvas) {
+                super.dispatchDraw(canvas)
                 if (showTopDivider) {
                     IosDivider.draw(this, canvas, dividerPaint,
                         startOffset = (iconSize + iconGap).toFloat())
                 }
-                super.dispatchDraw(canvas)
             }
         }.apply {
-            orientation = VERTICAL
             setWillNotDraw(!showTopDivider)
-            setPaddingRelative(horizontalPadding, verticalPadding, horizontalPadding, verticalPadding)
+            minimumHeight = (62f * resources.displayMetrics.density).toInt()
         }
         setupRows[surface] = row
         val head = LinearLayout(context).apply {
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            setPaddingRelative(horizontalPadding, verticalPadding, horizontalPadding, verticalPadding)
         }
         val item = catalog.groups.flatMap { it.items }.singleOrNull { it.key == surface.key }
         val iconRes = item?.let(catalog::iconRes) ?: R.drawable.hp_enhancement_bluetooth
@@ -356,16 +390,23 @@ class SystemEnhancementsView @JvmOverloads constructor(
             LayoutParams(iconSize, iconSize).apply { marginEnd = iconGap })
         val texts = LinearLayout(context).apply { orientation = VERTICAL }
         texts.addView(label(title, R.style.HpText_EnhancementFeature))
-        texts.addView(label(detail, R.style.HpText_SupportDetail),
-            contentParams(R.dimen.hp_row_subtitle_gap))
+        texts.addView(label(detail, R.style.HpText_SupportDetail).apply {
+            maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        }, contentParams(R.dimen.hp_row_subtitle_gap))
         val pill = label(R.string.enhanced_setup_pending, R.style.HpText_Footnote).apply {
             tag = "setup-${surface.runtimeId}-state"
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-            val h = dimen(R.dimen.hp_footer_h_padding)
-            val v = dimen(R.dimen.hp_row_subtitle_gap)
+            val h = (8f * resources.displayMetrics.density).toInt()
+            val v = (3f * resources.displayMetrics.density).toInt()
             setPaddingRelative(h, v, h, v)
         }
         setupStates[surface] = pill
+        val chevron = ImageView(context).apply {
+            setImageDrawable(ContextCompat.getDrawable(context, R.drawable.hp_ios_chevron)?.mutate())
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        setupChevrons[surface] = chevron
         val narrow = resources.configuration.screenWidthDp < 360 ||
             resources.configuration.fontScale > 1.2f
         if (narrow) {
@@ -381,16 +422,27 @@ class SystemEnhancementsView @JvmOverloads constructor(
                 marginStart = dimen(R.dimen.hp_row_trailing_gap)
             })
         }
-        row.addView(head, contentParams())
-        val actionParams = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
-            gravity = if (narrow) Gravity.START else Gravity.END
-            if (narrow && resources.configuration.fontScale <= 1.4f) marginStart = iconSize + iconGap
-            topMargin = dimen(R.dimen.hp_support_page_gap_label)
-        }
-        row.addView(action(actionTitle, false).apply {
+        head.addView(chevron, LayoutParams(dimen(R.dimen.hp_chevron_width),
+            dimen(R.dimen.hp_chevron_height)).apply {
+            marginStart = (8f * resources.displayMetrics.density).toInt()
+        })
+        row.addView(head, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL))
+
+        // 整行透明按钮：保留测试 tag 与文字语义，去掉行底突兀的大灰胶囊按钮
+        val overlayButton = AppCompatButton(context).apply {
             tag = "setup-${surface.runtimeId}-action"
             setupActions[surface] = this
-            minimumWidth = dimen(R.dimen.hp_connection_action_height)
+            setText(actionTitle)
+            setTextColor(android.graphics.Color.TRANSPARENT)
+            setBackgroundResource(R.drawable.hp_ios_row_bg)
+            isAllCaps = false
+            stateListAnimator = null
+            minWidth = 0
+            minimumWidth = 0
+            minHeight = 0
+            minimumHeight = 0
+            setPadding(0, 0, 0, 0)
             setOnClickListener {
                 performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
                 if (setupItems.firstOrNull { it.surface == surface }?.state ==
@@ -409,13 +461,58 @@ class SystemEnhancementsView @JvmOverloads constructor(
                     EnhancementSetupChecklist.Surface.MULTI_DEVICE -> openHostPage("connect")
                 }
             }
-        }, actionParams)
+        }
+        row.addView(overlayButton, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         return row
     }
 
+    private fun flatListButton(textRes: Int, showChevron: Boolean, showTopDivider: Boolean): Button {
+        val horizontal = dimen(R.dimen.hp_row_h_padding)
+        val vertical = (13f * resources.displayMetrics.density).toInt()
+        return object : AppCompatButton(context) {
+            private val dividerPaint = IosDivider.newPaint(context)
+            override fun dispatchDraw(canvas: Canvas) {
+                super.dispatchDraw(canvas)
+                if (showTopDivider) {
+                    IosDivider.draw(this, canvas, dividerPaint, startOffset = 0f)
+                }
+            }
+        }.apply {
+            setWillNotDraw(!showTopDivider)
+            setText(textRes)
+            setTextAppearance(R.style.HpText_Body)
+            setTextColor(color(R.color.hp_text_primary))
+            setBackgroundResource(R.drawable.hp_ios_row_bg)
+            isAllCaps = false
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            minWidth = 0
+            minimumWidth = 0
+            minHeight = dimen(R.dimen.hp_support_page_disclosure_height)
+            minimumHeight = minHeight
+            setPaddingRelative(horizontal, vertical, horizontal, vertical)
+            stateListAnimator = null
+            if (showChevron) {
+                val chevron = ContextCompat.getDrawable(context, R.drawable.hp_ios_chevron)?.mutate()
+                chevron?.setBounds(0, 0, dimen(R.dimen.hp_chevron_width), dimen(R.dimen.hp_chevron_height))
+                setCompoundDrawablesRelative(null, null, chevron, null)
+                compoundDrawablePadding = dimen(R.dimen.hp_support_page_gap_label)
+            }
+        }
+    }
+
     private fun addTechnicalCard() {
-        val details = LinearLayout(context).apply {
+        val inset = dimen(R.dimen.hp_row_h_padding)
+        val details = object : LinearLayout(context) {
+            private val dividerPaint = IosDivider.newPaint(context)
+            override fun dispatchDraw(canvas: Canvas) {
+                super.dispatchDraw(canvas)
+                IosDivider.draw(this, canvas, dividerPaint, startOffset = 0f)
+            }
+        }.apply {
             orientation = VERTICAL
+            setWillNotDraw(false)
+            setPaddingRelative(inset, dimen(R.dimen.hp_support_page_gap_action), inset, inset)
             tag = "enhancement-technical-details"
             addView(label(R.string.enhanced_setup_technical_intro, R.style.HpText_SupportDetail))
             EnhancementSetupChecklist.Surface.entries.forEach { surface ->
@@ -425,6 +522,15 @@ class SystemEnhancementsView @JvmOverloads constructor(
             }
             addView(label(R.string.enhancement_reload_note, R.style.HpText_SupportDetail),
                 contentParams(R.dimen.hp_support_page_gap_content))
+            addView(flatListButton(R.string.enhanced_setup_copy_adaptation, showChevron = false, showTopDivider = true).apply {
+                tag = "enhancement-copy-adaptation"
+                setTextColor(color(R.color.hp_text_tint))
+                setPaddingRelative(0, dimen(R.dimen.hp_support_page_gap_action), 0, 0)
+                setOnClickListener {
+                    performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                    copyAdaptationInfo()
+                }
+            }, contentParams(R.dimen.hp_support_page_gap_content))
         }
         technicalDetails = details
         val card = disclosureCard("enhancement-technical",
@@ -436,19 +542,36 @@ class SystemEnhancementsView @JvmOverloads constructor(
                 setTechnicalExpanded(!technicalExpanded)
             }
         }
-        addView(card, contentParams(R.dimen.hp_support_page_gap_card))
+        addView(card, contentParams(R.dimen.hp_card_gap))
         setTechnicalExpanded(false)
+    }
+
+    private fun copyAdaptationInfo() {
+        val paused = SystemEnhancementPreferences.paused(context)
+        val model = HpControlBus.visibleModelNumber()
+        val text = AdaptationReportFormatter.format(
+            headphoneModel = model,
+            paused = paused,
+            items = setupItems,
+            packageVersions = AdaptationReportFormatter.readPackageVersions(context),
+        )
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+        if (clipboard == null) {
+            Toast.makeText(context, R.string.enhanced_setup_open_failed, Toast.LENGTH_SHORT).show()
+            return
+        }
+        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("MiGo adaptation info", text))
+        Toast.makeText(context, R.string.enhanced_setup_copy_adaptation_done, Toast.LENGTH_LONG).show()
     }
 
     private fun disclosureCard(tagValue: String, titleRes: Int,
         details: View, bind: (Button) -> Unit): IosCard {
-        val inset = dimen(R.dimen.hp_row_h_padding)
         val card = IosCard(context).apply {
             tag = tagValue
-            setPaddingRelative(inset, inset, inset, inset)
+            setPaddingRelative(0, 0, 0, 0)
         }
-        card.addView(action(titleRes, false).also(bind))
-        card.addView(details, contentParams(R.dimen.hp_support_page_gap_content))
+        card.addView(flatListButton(titleRes, showChevron = false, showTopDivider = false).also(bind), contentParams())
+        card.addView(details, contentParams())
         return card
     }
 
@@ -581,28 +704,21 @@ class SystemEnhancementsView @JvmOverloads constructor(
         Toast.makeText(context, R.string.enhanced_setup_open_failed, Toast.LENGTH_LONG).show()
     }
 
-    private fun addHero() {
-        val hero = LinearLayout(context).apply {
-            orientation = VERTICAL
-            tag = "enhancements-hero"
-        }
-        hero.addView(label(R.string.system_enhancements_hero_title, R.style.HpText_SupportTitle).apply {
-            isAccessibilityHeading = true
-        }, contentParams())
-        hero.addView(label(R.string.system_enhancements_hero_detail, R.style.HpText_SupportDetail).apply {
-            gravity = Gravity.START
-        }, contentParams(R.dimen.hp_support_page_gap_label))
-        addView(hero, contentParams())
-    }
-
     private fun addCoreFeatures() {
         val group = catalog.groups.single { it.category == SystemEnhancementCatalog.Category.APP_CORE }
+        val inset = dimen(R.dimen.hp_row_h_padding)
         val intro = label(catalog.introductionRes, R.style.HpText_EnhancementDetail).apply {
-            val inset = dimen(R.dimen.hp_row_h_padding)
-            setPaddingRelative(inset, inset, inset, inset)
+            setPaddingRelative(inset, dimen(R.dimen.hp_support_page_gap_action), inset, dimen(R.dimen.hp_support_page_gap_label))
         }
-        val details = LinearLayout(context).apply {
+        val details = object : LinearLayout(context) {
+            private val dividerPaint = IosDivider.newPaint(context)
+            override fun dispatchDraw(canvas: Canvas) {
+                super.dispatchDraw(canvas)
+                IosDivider.draw(this, canvas, dividerPaint, startOffset = 0f)
+            }
+        }.apply {
             orientation = VERTICAL
+            setWillNotDraw(false)
             visibility = View.GONE
             tag = "enhancements-free-details"
             addView(intro)
@@ -618,7 +734,7 @@ class SystemEnhancementsView @JvmOverloads constructor(
                 setCoreExpanded(details.visibility != View.VISIBLE)
             }
         }
-        addView(card, contentParams(R.dimen.hp_connection_action_gap))
+        addView(card, contentParams(R.dimen.hp_card_gap))
     }
 
     override fun onAttachedToWindow() {
@@ -746,16 +862,16 @@ class SystemEnhancementsView @JvmOverloads constructor(
     }
 
     private fun styleDisclosure(button: Button, expanded: Boolean) {
-        styleAction(button, primary = false, filled = false)
+        button.backgroundTintList = null
+        button.setBackgroundResource(R.drawable.hp_ios_row_bg)
+        button.setTextColor(color(R.color.hp_text_primary))
         button.gravity = Gravity.START or Gravity.CENTER_VERTICAL
         button.minHeight = dimen(R.dimen.hp_support_page_disclosure_height)
         button.minimumHeight = button.minHeight
-        val inset = dimen(R.dimen.hp_support_page_gap_content)
-        val vertical = dimen(R.dimen.hp_support_page_gap_action)
+        val inset = dimen(R.dimen.hp_row_h_padding)
+        val vertical = (13f * resources.displayMetrics.density).toInt()
         button.setPaddingRelative(inset, vertical, inset, vertical)
-        val chevron = ContextCompat.getDrawable(context, R.drawable.hp_ios_chevron)!!.mutate().apply {
-            setTint(color(R.color.hp_tint))
-        }
+        val chevron = ContextCompat.getDrawable(context, R.drawable.hp_ios_chevron)!!.mutate()
         val square = LayerDrawable(arrayOf(chevron)).mutate() as LayerDrawable
         square.setLayerSize(0, dimen(R.dimen.hp_chevron_width), dimen(R.dimen.hp_chevron_height))
         square.setLayerGravity(0, Gravity.CENTER)

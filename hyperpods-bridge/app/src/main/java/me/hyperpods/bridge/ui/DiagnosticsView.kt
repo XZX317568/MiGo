@@ -52,7 +52,8 @@ internal object DiagnosticCopy {
         DiagnosticAction.CHECK_WIDGET -> R.string.diag_fix_widget
         DiagnosticAction.RECONNECT -> if (item.detail == R.string.paired_airpods_unsupported)
             R.string.diag_fix_choose else R.string.diag_fix_reconnect
-        DiagnosticAction.BLUETOOTH -> if (item.detail == R.string.diag_bluetooth_permission)
+        DiagnosticAction.BLUETOOTH -> if (item.detail == R.string.diag_bluetooth_permission ||
+            item.detail == R.string.diag_bluetooth_scan_limited)
             R.string.diag_fix_grant else R.string.diag_fix_settings
         DiagnosticAction.SYSTEM_SETTINGS,
         DiagnosticAction.BACKGROUND,

@@ -11,6 +11,7 @@ internal object AppStatusCopy {
         connected -> null
         !bridgeStarted -> R.string.app_status_bridge_not_started
         LinkState.fromCode(linkStateCode) == LinkState.SYSTEM_ONLY -> R.string.app_status_system_only
-        else -> R.string.app_status_disconnected
+        LinkState.fromCode(linkStateCode) == LinkState.OFFLINE -> R.string.app_status_disconnected
+        else -> R.string.app_status_unknown
     }
 }

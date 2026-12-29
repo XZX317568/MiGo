@@ -207,13 +207,21 @@ android {
     lint {
         abortOnError = true
         warningsAsErrors = false
+        // Preview intentionally removes host services and notification permissions from its
+        // manifest; avoid static false positives from those unreachable production code paths.
+        if (project.hasProperty("hpUiPreview")) {
+            disable += setOf("ForegroundServiceType", "NotificationPermission")
+        }
     }
 
     // LibrePods-derived L2CAP hook (optional until NDK is available)
     if (project.hasProperty("hpUiPreview")) {
         sourceSets.getByName("debug") {
             java.srcDir("src/preview/java")
+            res.srcDir("src/preview/res")
             res.srcDir("src/renderTest/res")
+            // Local-only preview artwork lives under build/ so it never enters source control.
+            if (!publicArtwork) res.srcDir(layout.buildDirectory.dir("previewArtwork/res"))
             manifest.srcFile("src/preview/AndroidManifest.xml")
         }
         if (project.hasProperty("hpUiRender")) sourceSets.getByName("test").java.srcDir("src/previewTest/java")

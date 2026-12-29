@@ -27,11 +27,14 @@ internal enum class LinkState {
     }
 
     companion object {
-        fun fromCode(code: Int): LinkState = when (code) {
+        /** Unknown observations stay unknown; callers must not infer a physical disconnect. */
+        fun fromCode(code: Int): LinkState? = when (code) {
             0 -> CONTROL_READY
             1 -> SYSTEM_ONLY
-            else -> OFFLINE
+            2 -> OFFLINE
+            else -> null
         }
+
     }
 }
 

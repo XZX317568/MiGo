@@ -27,7 +27,7 @@ object FeatureUiInjector {
      *
      * 历史逐构建记录见 CHANGELOG.md。
      */
-    internal const val BUILD_MARK = "20261223-slimopt1"
+    internal const val BUILD_MARK = "20261226-preview1"
 
     private const val WEAR_CTRL = HostAnchors.WEAR_CTRL
     private const val AIRPODS_FRAGMENT = HostAnchors.AIRPODS_FRAGMENT
@@ -547,7 +547,7 @@ internal val UI_CAPABILITY_NAMES: Set<String> =
         SEC_ADV to "Apple：优化电池充电；同卡保留本机低电量提醒扩展，声音和系统显示分别归回各自页面。",
         SEC_FIND to "Apple：查找；沿用已验证的查找入口。",
         SEC_CONNECT to "自有：自动连接与双设备连接；独立连接入口，底层多设备策略保留。",
-        SEC_CALL to "自有：自动接听与软件静音；按通话响应归组，麦克风已归回音频与路径。",
+        SEC_CALL to "自有：自动接听与通话静音控制；按通话响应归组，麦克风已归回音频与路径。",
         SEC_ASSISTANT to "自有：语音助手提示音设置，与通话扩展同页。",
         SEC_PRESENTATION to "自有：开盖弹窗与超级岛电量；这是系统显示偏好，不是电池充电设置。",
         SEC_HEALTH to "自有：助听器、环境声轻扫与心率实验；保留机型、当前读回与实验标识。",
@@ -662,7 +662,6 @@ internal val UI_CAPABILITY_NAMES: Set<String> =
         KEY_HEARING_AID_UI,
         KEY_CONTROLS_GESTURES,
         KEY_HOLD_RIGHT,
-        KEY_HOLD_MODES,
         KEY_STEM_ACTIONS,
         KEY_MULTI_DEVICE,
         KEY_AUTO_CONNECT,
@@ -695,7 +694,6 @@ internal val UI_CAPABILITY_NAMES: Set<String> =
         KEY_IN_CASE_TONE to (SEC_CASE to 100),
         KEY_CONTROLS_GESTURES to (SEC_CONTROL to 100),
         KEY_HOLD_RIGHT to (SEC_CONTROL to 101),
-        KEY_HOLD_MODES to (SEC_CONTROL to 102),
         KEY_STEM_ACTIONS to (SEC_STEM to 100),
         KEY_HEAD_GESTURES to (SEC_STEM to 101),
         toggleKey("volume_swipe") to (SEC_TONE_VOL to 100),

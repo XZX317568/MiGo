@@ -8,7 +8,7 @@ import java.lang.reflect.Modifier
 class SessionStateOwnershipTest {
     @Test fun crossThreadTruthRetainsItsVolatileVisibilityOnTheSingleStorage() {
         val names = listOf("desiredRunning", "watchdogRestarts", "pendingAudioTakeover", "takeoverGeneration",
-            "controlReady", "controlSessionId", "connected", "systemLinkUp", "airPodsDevice", "localMac",
+            "controlReady", "controlSessionId", "connected", "systemLinkObservation", "airPodsDevice", "localMac",
             "peerHoldsAudio", "otherDeviceTookOver", "lastDropAtMs", "aclMissStreak", "failedConnectAttempts",
             "immediateAttempt", "externalUiVisible", "appBatteryReport", "caseBatteryObservation", "noiseMode",
             "leftInEar", "rightInEar", "leftStablyWorn", "rightStablyWorn", "earStateInitialized",

@@ -9,6 +9,12 @@
     <dimen name="hp_nav_button_margin">13dp</dimen>
     <dimen name="hp_connection_action_height">48dp</dimen>
     <dimen name="hp_connection_action_gap">12dp</dimen>
+    <dimen name="hp_floating_bar_height">62dp</dimen>
+    <dimen name="hp_floating_bar_radius">31dp</dimen>
+    <dimen name="hp_floating_bar_margin">16dp</dimen>
+    <dimen name="hp_floating_bar_action_height">40dp</dimen>
+    <dimen name="hp_floating_bar_action_min_width">72dp</dimen>
+    <dimen name="hp_floating_bar_clearance">84dp</dimen>
     <dimen name="hp_page_margin">16dp</dimen>
     <dimen name="hp_page_top_padding">8dp</dimen>
     <dimen name="hp_choice_top_padding">40dp</dimen>

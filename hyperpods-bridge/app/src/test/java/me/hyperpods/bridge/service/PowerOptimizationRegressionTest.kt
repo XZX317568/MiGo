@@ -97,6 +97,21 @@ class PowerOptimizationRegressionTest {
     }
 
     @Test
+    fun stateChangeCoalescingCannotStickWhileBackendIsStillInitializing() {
+        val service = read("src/main/java/me/hyperpods/bridge/service/AirPodsControlService.kt")
+        val listener = service.substringAfter("owner.setOnStateChanged {").substringBefore("owner.onStart()")
+        assertTrue("Readiness helper must check the lazy backend holder",
+            service.contains("private fun backendReadyForStateRead(): Boolean = !destroyed && backendHolder.isInitialized()"))
+        val guardAt = listener.indexOf("if (!backendReadyForStateRead())")
+        assertTrue("State-change listener must handle the lazy backend not being ready yet", guardAt >= 0)
+        val guardBlock = listener.substring(guardAt)
+        assertTrue("Backend-not-ready path must release stateChangeQueued",
+            guardBlock.substringBefore("return@setOnStateChanged").contains("stateChangeQueued.set(false)"))
+        assertTrue("Ready backend must still schedule the state capture",
+            listener.contains("readState { backend ->"))
+    }
+
+    @Test
     fun peerIslandSupportsScreenInteractiveGating() {
         val src = read("src/main/java/me/hyperpods/bridge/service/PeerIslandPublisher.kt")
         assertTrue(src.contains("fun onScreenStateChanged(interactive: Boolean)"))

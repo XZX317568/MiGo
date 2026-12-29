@@ -8,4 +8,6 @@
     <color name="hp_support_hero_start">#0B5CD6</color>
     <color name="hp_support_hero_end">#4A36C9</color>
     <color name="hp_onboarding_progress_track">#3A3A3C</color>
+    <color name="hp_onboarding_seg_selected">#4E4E52</color>
+    <color name="hp_onboarding_chevron">#8E8E93</color>
 </resources>
