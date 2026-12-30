@@ -136,7 +136,8 @@
     <string name="setup_unconfirmed_on">已选择开启；结果未确认，请查看当前设置。</string>
     <string name="setup_unconfirmed_off">已选择关闭；结果未确认，请查看当前设置。</string>
     <string name="setup_failed">选择未成功，可稍后重试</string>
-    <string name="setup_full_skip">跳过整个引导</string>
-    <string name="setup_full_skip_compact">跳过</string>
+    <!-- Do not call this "跳过": accessibility auto-skip tools click it right after launch. -->
+    <string name="setup_full_skip">稍后再设置</string>
+    <string name="setup_full_skip_compact">稍后</string>
     <string name="setup_experimental">实验 · 头部动作</string>
 </resources>

@@ -621,7 +621,14 @@ open class MainActivity : AppCompatActivity(), IosHost {
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                launchOverlay?.finishLaunch()
+                // A back arriving while the launch emblem still covers the page must not pop the
+                // first-run guide underneath it (seen on HyperOS: the launcher/tap delivers one
+                // ~0.2s after start, before the window even has focus). Consume it once.
+                launchOverlay?.let {
+                    recordOnboardingBackDuringLaunch()
+                    it.finishLaunch()
+                    return
+                }
                 if (pageStack.size > 1) {
                     goBack()
                 } else {
@@ -793,6 +800,12 @@ open class MainActivity : AppCompatActivity(), IosHost {
     }
 
     private fun finishOnboarding() {
+        // The launch emblem covers the page; an accessibility auto-click ("skip") can arrive
+        // before the window even has focus. Ignore guide actions while that overlay is up.
+        if (launchOverlay != null) {
+            recordOnboardingSkipDuringLaunch()
+            return
+        }
         if (!isOnboardingVisible()) return
         if (onboardingAutomatic) {
             recordOnboardingFinish()
@@ -819,12 +832,31 @@ open class MainActivity : AppCompatActivity(), IosHost {
 
     private fun recordOnboardingFinish() {
         if (!me.hyperpods.bridge.BuildConfig.DEBUG) return
-        val line = "finish t=${System.currentTimeMillis()} automatic=$onboardingAutomatic step=$onboardingStep"
+        val caller = Throwable().stackTrace.drop(1).take(10)
+            .joinToString(" <- ") { "${it.className.substringAfterLast('.')}.${it.methodName}:${it.lineNumber}" }
+        val line = "finish t=${System.currentTimeMillis()} automatic=$onboardingAutomatic step=$onboardingStep caller=$caller"
         android.util.Log.i("HyperPods/Main", line)
         runCatching { java.io.File(filesDir, "onboarding_diag.txt").appendText(line + "\n") }
     }
 
-    private fun guideActionAllowed() = isOnboardingVisible() && !closeCompletedAutomaticOnboarding()
+    private fun recordOnboardingBackDuringLaunch() {
+        if (!me.hyperpods.bridge.BuildConfig.DEBUG) return
+        val line = "backDuringLaunch t=${System.currentTimeMillis()} onboarding=${isOnboardingVisible()} step=$onboardingStep"
+        android.util.Log.i("HyperPods/Main", line)
+        runCatching { java.io.File(filesDir, "onboarding_diag.txt").appendText(line + "\n") }
+    }
+
+    private fun recordOnboardingSkipDuringLaunch() {
+        if (!me.hyperpods.bridge.BuildConfig.DEBUG) return
+        val caller = Throwable().stackTrace.drop(1).take(8)
+            .joinToString(" <- ") { "${it.className.substringAfterLast('.')}.${it.methodName}:${it.lineNumber}" }
+        val line = "skipDuringLaunch t=${System.currentTimeMillis()} caller=$caller"
+        android.util.Log.i("HyperPods/Main", line)
+        runCatching { java.io.File(filesDir, "onboarding_diag.txt").appendText(line + "\n") }
+    }
+
+    private fun guideActionAllowed() =
+        isOnboardingVisible() && launchOverlay == null && !closeCompletedAutomaticOnboarding()
 
     private fun freshSetupReport(): OnboardingSetupChecks.Report {
         setupHost.invalidate()

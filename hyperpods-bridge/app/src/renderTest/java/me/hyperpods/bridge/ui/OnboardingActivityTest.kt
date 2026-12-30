@@ -685,6 +685,29 @@ class OnboardingActivityTest {
         assertHome(launch().get())
     }
 
+    @Test fun skipClickDuringTheLaunchAnimationIsIgnored() {
+        val intent = Intent(app, MainActivity::class.java)
+            .setAction(Intent.ACTION_MAIN)
+            .addCategory(Intent.CATEGORY_LAUNCHER)
+        val controller = Robolectric.buildActivity(MainActivity::class.java, intent).setup()
+        try {
+            val activity = controller.get()
+            assertStep(activity, OnboardingProgress.WELCOME)
+            val overlay: MiGoLaunchView? = field(activity, "launchOverlay")
+            assertNotNull("launcher start must show the launch emblem", overlay)
+            // An accessibility auto-skip can click the nav action before the window has focus.
+            assertTrue(activity.findViewById<View>(R.id.btnNavAction).performClick())
+            assertStep(activity, OnboardingProgress.WELCOME)
+            assertFalse(prefs.getBoolean(OnboardingProgress.KEY_COMPLETED, false))
+            overlay!!.finishLaunch()
+            assertTrue(activity.findViewById<View>(R.id.btnNavAction).performClick())
+            assertHome(activity)
+            assertTrue(prefs.getBoolean(OnboardingProgress.KEY_COMPLETED, false))
+        } finally {
+            controller.close()
+        }
+    }
+
     @Test fun hostEvidenceToggleDoesNotAlterCheckResults() {
         val activity = launch().get()
         click(activity, "onboarding-primary")

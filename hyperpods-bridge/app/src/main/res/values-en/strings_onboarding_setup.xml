@@ -136,7 +136,8 @@
     <string name="setup_unconfirmed_on">Selected on; result unconfirmed. Check the current setting.</string>
     <string name="setup_unconfirmed_off">Selected off; result unconfirmed. Check the current setting.</string>
     <string name="setup_failed">Choice failed; retry later</string>
-    <string name="setup_full_skip">Skip entire guide</string>
-    <string name="setup_full_skip_compact">Skip</string>
+    <!-- Do not call this "Skip": accessibility auto-skip tools click it right after launch. -->
+    <string name="setup_full_skip">Set up later</string>
+    <string name="setup_full_skip_compact">Later</string>
     <string name="setup_experimental">Experimental · Head gestures</string>
 </resources>
