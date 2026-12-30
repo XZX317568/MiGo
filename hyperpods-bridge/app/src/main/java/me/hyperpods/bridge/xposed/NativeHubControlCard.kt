@@ -87,11 +87,14 @@ internal class NativeHubControlCard(context: Context, private val module: Contex
             .mapIndexed { i, label -> newCell(label, listOf("hp_hub_spatial_immersive", "hp_hub_spatial_tracking", "hp_hub_spatial_off")[i]) }
         spatialCells.forEach { spatial.addView(it, LayoutParams(0, dp(50), 1f)) }
         detach(more)
-        more.tag = "hub_more_settings"
         more.background = capsule(22, 0x550F1619)
         more.setPadding(dp(12), 0, dp(12), 0)
         walk(more).filterIsInstance<TextView>().forEach { it.textSize = 18f; it.setTextColor(Color.WHITE); it.gravity = Gravity.CENTER }
-        addView(more, LayoutParams(-1, dp(50)).apply { topMargin = dp(24); marginStart = dp(10); marginEnd = dp(10) })
+        val moreRow = FrameLayout(context).apply {
+            tag = "hub_more_settings" // Our grouping tag must not overwrite the host's device data.
+            addView(more, FrameLayout.LayoutParams(-1, -1))
+        }
+        addView(moreRow, LayoutParams(-1, dp(50)).apply { topMargin = dp(24); marginStart = dp(10); marginEnd = dp(10) })
     }
     fun show(snapshot: ControlUiSnapshot) {
         val number = snapshot.textValues[ControlUiSnapshot.MODEL_NUMBER]
@@ -234,8 +237,7 @@ internal class NativeHubCardMount private constructor(root: View, parent: ViewGr
         val parent = view.parent as? ViewGroup
         val index = parent?.indexOfChild(view) ?: 0
         val params = view.layoutParams
-        val tag = view.tag
-        fun restore() { (view.parent as? ViewGroup)?.removeView(view); view.tag = tag; parent?.addView(view, index.coerceAtMost(parent.childCount), params) }
+        fun restore() { (view.parent as? ViewGroup)?.removeView(view); parent?.addView(view, index.coerceAtMost(parent.childCount), params) }
     }
     companion object {
         fun create(root: View, snapshot: ControlUiSnapshot, cells: List<Pair<String, View>>, owns: (View) -> Boolean,

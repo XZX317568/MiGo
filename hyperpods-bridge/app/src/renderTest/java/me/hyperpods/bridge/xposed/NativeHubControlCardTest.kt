@@ -175,7 +175,8 @@ class NativeHubControlCardTest {
     }
 
     @Test fun expandedCardHasReferenceOrderNoLargeCaseNoFindSoundAndRealHeader() {
-        val s = sample(); var moreClicked = false; s.more.setOnClickListener { moreClicked = true }
+        val s = sample(); var moreClicked = false; var hostTag: Any = Any(); s.more.tag = hostTag
+        s.more.setOnClickListener { assertSame(hostTag, it.tag); moreClicked = true }
         val originalOrder = (0 until s.card.childCount).map { s.card.getChildAt(it) }
         val m = mount(s); val b = body(s)
         assertEquals(listOf("hub_device_name", null, null, "hub_volume", "hub_noise_section", "hub_spatial_section", "hub_more_settings"),
@@ -185,8 +186,10 @@ class NativeHubControlCardTest {
         assertNull(s.box.parent); assertFalse(s.ring.hasOnClickListeners())
         assertEquals(1, NativeHubControlCard.walk(b).count { it.tag == "hub_product_pair" })
         s.more.performClick(); assertTrue(moreClicked)
+        hostTag = Any(); s.more.tag = hostTag // A host refresh may update its live device object.
         m.show(snapshot("更新设备名")); assertTrue(texts(b).contains("更新设备名"))
         m.close(); assertSame(s.card, s.box.parent); assertSame(s.card, s.more.parent)
+        assertSame(hostTag, s.more.tag)
         assertEquals(originalOrder, (0 until s.card.childCount).map { s.card.getChildAt(it) })
     }
 
