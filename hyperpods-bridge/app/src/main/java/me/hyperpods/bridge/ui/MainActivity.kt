@@ -739,12 +739,18 @@ open class MainActivity : AppCompatActivity(), IosHost {
         // Existing render/preview callers keep their original route and never write first-run state.
         if (preview) return
         val stored = if (prefs.contains(OnboardingProgress.KEY)) prefs.getInt(OnboardingProgress.KEY, 0) else null
-        // Install/update timestamps are not reliable across installers: HyperOS can report a newer
-        // lastUpdateTime on a fresh install, which used to mark the guide complete before first open.
-        // Only an existing guide record or legacy permission prompt proves the app was used before.
-        val existing = stored != null || prefs.contains(KEY_BLUETOOTH_PERMISSION_ASKED) ||
-            prefs.contains(KEY_NOTIFICATION_ASKED)
-        val progress = OnboardingProgress.initial(stored, existing)
+        // Install/update timestamps are not reliable across installers, and some HyperOS
+        // clear/install paths leave a bare COMPLETE value behind. Require an explicit completion
+        // marker, or legacy prior-use evidence, before treating an installation as already set up.
+        val confirmedComplete = prefs.getBoolean(OnboardingProgress.KEY_COMPLETED, false)
+        val legacyUsed = prefs.contains(KEY_BLUETOOTH_PERMISSION_ASKED) ||
+            prefs.contains(KEY_NOTIFICATION_ASKED) ||
+            prefs.contains("onboarding_user_has_root") ||
+            prefs.contains("onboarding_want_xiaomi_enhancements") ||
+            prefs.contains("notification_controls_hint_dismissed") ||
+            prefs.contains("explicit_root_granted")
+        val progress = OnboardingProgress.effective(stored, confirmedComplete, legacyUsed)
+        recordOnboardingDecision(prefs, stored, confirmedComplete, legacyUsed, progress)
         if (stored != progress) prefs.edit().putInt(OnboardingProgress.KEY, progress).apply()
         if (OnboardingProgress.needsGuide(progress)) {
             setupHost.reset(prefs.getStringSet(OnboardingSetupFlow.KEY, emptySet()).orEmpty())
@@ -788,10 +794,34 @@ open class MainActivity : AppCompatActivity(), IosHost {
 
     private fun finishOnboarding() {
         if (!isOnboardingVisible()) return
-        if (onboardingAutomatic) getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
-            .putInt(OnboardingProgress.KEY, OnboardingProgress.COMPLETE).remove(OnboardingSetupFlow.KEY).apply()
+        if (onboardingAutomatic) {
+            recordOnboardingFinish()
+            getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
+                .putInt(OnboardingProgress.KEY, OnboardingProgress.COMPLETE)
+                .putBoolean(OnboardingProgress.KEY_COMPLETED, true)
+                .remove(OnboardingSetupFlow.KEY).apply()
+        }
         leaveOnboarding()
         if (hasBluetoothPermissions() && control == null && !serviceBindingRegistered) startAndBind()
+    }
+
+    /** Debug-only breadcrumbs; the debug package is what ships as the preview build. */
+    private fun recordOnboardingDecision(
+        prefs: android.content.SharedPreferences, stored: Int?, confirmed: Boolean,
+        legacy: Boolean, progress: Int,
+    ) {
+        if (!me.hyperpods.bridge.BuildConfig.DEBUG) return
+        val line = "decision t=${System.currentTimeMillis()} stored=$stored confirmed=$confirmed " +
+            "legacy=$legacy keys=${prefs.all.keys} progress=$progress"
+        android.util.Log.i("HyperPods/Main", line)
+        runCatching { java.io.File(filesDir, "onboarding_diag.txt").appendText(line + "\n") }
+    }
+
+    private fun recordOnboardingFinish() {
+        if (!me.hyperpods.bridge.BuildConfig.DEBUG) return
+        val line = "finish t=${System.currentTimeMillis()} automatic=$onboardingAutomatic step=$onboardingStep"
+        android.util.Log.i("HyperPods/Main", line)
+        runCatching { java.io.File(filesDir, "onboarding_diag.txt").appendText(line + "\n") }
     }
 
     private fun guideActionAllowed() = isOnboardingVisible() && !closeCompletedAutomaticOnboarding()

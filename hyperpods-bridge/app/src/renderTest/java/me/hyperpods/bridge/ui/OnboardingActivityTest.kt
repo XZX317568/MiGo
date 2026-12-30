@@ -672,6 +672,19 @@ class OnboardingActivityTest {
         assertEquals(OnboardingProgress.WELCOME, prefs.getInt(OnboardingProgress.KEY, -1))
     }
 
+    @Test fun staleBareCompletedRecordWithoutUserCompletionShowsTheGuide() {
+        prefs.edit().putInt(OnboardingProgress.KEY, OnboardingProgress.COMPLETE).commit()
+        val first = launch()
+        val activity = first.get()
+        assertStep(activity, OnboardingProgress.WELCOME)
+        // Skipping stores the explicit completion marker alongside the legacy value.
+        assertTrue(activity.findViewById<View>(R.id.btnNavAction).performClick())
+        assertHome(activity)
+        assertTrue(prefs.getBoolean(OnboardingProgress.KEY_COMPLETED, false))
+        assertEquals(OnboardingProgress.COMPLETE, prefs.getInt(OnboardingProgress.KEY, -1))
+        assertHome(launch().get())
+    }
+
     @Test fun hostEvidenceToggleDoesNotAlterCheckResults() {
         val activity = launch().get()
         click(activity, "onboarding-primary")

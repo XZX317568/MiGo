@@ -32,6 +32,32 @@ class OnboardingProgressTest {
         assertFalse(OnboardingProgress.needsGuide(OnboardingProgress.COMPLETE))
     }
 
+    @Test fun bareCompletedValueWithoutConfirmationShowsTheGuideAgain() {
+        assertEquals(OnboardingProgress.WELCOME,
+            OnboardingProgress.effective(OnboardingProgress.COMPLETE, completedConfirmed = false, legacyUsed = false))
+    }
+
+    @Test fun confirmedCompletionOrLegacyUseKeepsTheGuideClosed() {
+        assertEquals(OnboardingProgress.COMPLETE,
+            OnboardingProgress.effective(OnboardingProgress.COMPLETE, completedConfirmed = true, legacyUsed = false))
+        assertEquals(OnboardingProgress.COMPLETE,
+            OnboardingProgress.effective(OnboardingProgress.COMPLETE, completedConfirmed = false, legacyUsed = true))
+        assertEquals(OnboardingProgress.COMPLETE,
+            OnboardingProgress.effective(null, completedConfirmed = false, legacyUsed = true))
+        assertEquals(OnboardingProgress.WELCOME,
+            OnboardingProgress.effective(null, completedConfirmed = false, legacyUsed = false))
+    }
+
+    @Test fun unfinishedPagesResumeEvenWhenLegacyUseIsDetected() {
+        for (step in OnboardingProgress.pages) {
+            assertEquals(step, OnboardingProgress.effective(step, completedConfirmed = false, legacyUsed = true))
+        }
+        assertEquals(OnboardingProgress.CONNECT,
+            OnboardingProgress.effective(OnboardingProgress.ENHANCEMENTS, completedConfirmed = false, legacyUsed = false))
+        assertEquals(OnboardingProgress.SUMMARY,
+            OnboardingProgress.effective(OnboardingProgress.FIRST_FEATURE, completedConfirmed = false, legacyUsed = false))
+    }
+
     @Test fun streamlinedFlowHasThreeStepsAndMigratesLegacyFeatureStepsToSummary() {
         assertEquals(
             listOf(OnboardingProgress.WELCOME, OnboardingProgress.CONNECT, OnboardingProgress.SUMMARY),
