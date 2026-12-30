@@ -25,6 +25,7 @@ import java.time.Duration
 import java.io.File
 import me.hyperpods.bridge.BuildConfig
 import me.hyperpods.bridge.ModuleContract
+import me.hyperpods.bridge.R
 import me.hyperpods.bridge.backend.ControlUiSnapshot
 import me.hyperpods.bridge.protocol.PeerAudioBridge
 import me.hyperpods.bridge.service.InternalControlService
@@ -322,6 +323,65 @@ class PeerIslandNotificationTest {
     @Test @Config(sdk = [35], qualifiers = "zh-rCN-w400dp-h800dp-night-mdpi")
     fun compactIconIsWhiteAndTransparentInDarkTheme() = renderCompactArt("dark")
 
+    @Test fun productNamesMatchEveryPackagedModel() {
+        for ((number, spec) in AppleDeviceArt.byNumber) {
+            assertEquals(number, app.resources.getResourceEntryName(spec.product), spec.productName)
+        }
+        assertNull(AppleDeviceArt.notificationProduct(app.resources, "AirPods Pro", 160))
+        assertNull(AppleDeviceArt.notificationProduct(app.resources, null, 160))
+    }
+
+    @Test fun usbCPro2IgnoresOldHookIdNowOccupiedByPowerbeatsLeft() {
+        val wrong = AppleDeviceArt.bitmap(app, R.drawable.pair_powerbeatspro_left, 160)
+        val expected = AppleDeviceArt.bitmap(app, R.drawable.pair_pro2, 160)
+        // Simulate a resident hook whose numeric product field belongs to the old APK.
+        withProduct("A3049", { it.copy(product = R.drawable.pair_powerbeatspro_left) }) {
+            publish(snapshot(model = "A3049", name = ""))
+            val posted = requireNotNull(currentNotification())
+            val (glyph, actual) = pictures(posted)
+            assertFalse(wrong.sameAs(actual))
+            assertTrue(expected.sameAs(actual))
+            assertFalse(glyph.sameAs(actual))
+            assertEquals(R.drawable.ic_notification, posted.smallIcon.resId)
+            assertEquals(1, posted.actions.size)
+            System.getenv("HP_RENDER_EVIDENCE_DIR")?.let { dir ->
+                File(dir).mkdirs()
+                for ((name, image) in mapOf("collision" to wrong, "PIC-A3049" to actual, "compact" to glyph)) {
+                    File(dir, "$name.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                }
+            }
+        }
+    }
+
+    @Test fun lightningPro2UsesTheSamePairDespiteMisleadingAlias() {
+        publish(snapshot(model = "A2698", earphoneName = "AirPods 3"))
+        val actual = pictures(requireNotNull(currentNotification())).second
+        assertTrue(AppleDeviceArt.bitmap(app, R.drawable.pair_pro2, 160).sameAs(actual))
+    }
+
+    @Test fun airPods3DoesNotBorrowTheProTitleArtwork() {
+        publish(snapshot(model = "A2565"))
+        val actual = pictures(requireNotNull(currentNotification())).second
+        assertTrue(AppleDeviceArt.bitmap(app, R.drawable.pair_airpods3, 160).sameAs(actual))
+    }
+
+    @Test fun missingProductKeepsNeutralGlyphAndReturnAction() {
+        withProduct("A3049", { it.copy(productName = "pair_unavailable") }) {
+            publish(snapshot(model = "A3049"))
+            val posted = requireNotNull(currentNotification())
+            val (glyph, actual) = pictures(posted)
+            assertTrue(glyph.sameAs(actual))
+            assertEquals(1, posted.actions.size)
+        }
+    }
+
+    private fun withProduct(number: String, change: (AppleDeviceArt.Spec) -> AppleDeviceArt.Spec, test: () -> Unit) {
+        val entries = AppleDeviceArt.byNumber as MutableMap
+        val original = entries.getValue(number)
+        entries[number] = change(original)
+        try { test() } finally { entries[number] = original }
+    }
+
     /** Read the actual posted notification, including each of the ROM's picture references. */
     private fun pictures(notification: Notification): Pair<Bitmap, Bitmap> {
         val v2 = params(notification)
@@ -479,10 +539,10 @@ class PeerIslandNotificationTest {
     private fun snapshot(session: Long = 41, generation: Long = 7, name: String = "iPhone",
         occupancy: String = "remote_media", phase: String = "idle", localCall: Boolean = false,
         connected: Boolean = true, visible: Boolean = true, earphoneName: String = "AirPods Pro",
-        unavailable: Boolean = false) = ControlUiSnapshot(
+        unavailable: Boolean = false, model: String = "A3047") = ControlUiSnapshot(
         sessionId = session, capturedAtElapsedMs = SystemClock.elapsedRealtime(), deviceAddress = ADDRESS,
         connected = connected, linkState = 0,
-        textValues = mapOf("device_name" to earphoneName, "model_number" to "A3047",
+        textValues = mapOf("device_name" to earphoneName, "model_number" to model,
             "peer_generation" to generation.toString(), "peer_name" to name,
             "peer_occupancy" to occupancy, "peer_phase" to phase),
         booleanValues = mapOf("peer_visible" to visible, "peer_can_return" to true, "peer_local_call" to localCall,
@@ -501,7 +561,7 @@ class PeerIslandNotificationTest {
     }
 
     private fun publish(value: ControlUiSnapshot) {
-        val lease = SupportLeaseFixture.grant(ADDRESS, value.sessionId, "A3047", support?.publisher)
+        val lease = SupportLeaseFixture.grant(ADDRESS, value.sessionId, value.textValues.getValue("model_number"), support?.publisher)
         support = me.hyperpods.bridge.protocol.DeviceSupportChannel.Token(lease.address, lease.publisher, lease.session)
         publisher.update(value); idle()
     }

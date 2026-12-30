@@ -22,7 +22,6 @@ import de.robv.android.xposed.XC_MethodHook
 import de.robv.android.xposed.XposedHelpers
 import me.hyperpods.bridge.BuildConfig
 import me.hyperpods.bridge.ModuleContract
-import me.hyperpods.bridge.R
 import me.hyperpods.bridge.ui.AppleDeviceArt
 import me.hyperpods.bridge.service.PeerIslandPublisher
 import org.json.JSONArray
@@ -178,21 +177,29 @@ internal object NativePeerIsland {
             text("耳机设备切换", "Headphone switching"), NotificationManager.IMPORTANCE_DEFAULT).apply {
             setSound(null, null); enableVibration(false)
         })
-        val art = Icon.createWithBitmap(AppleDeviceArt.bitmap(ctx,
-            AppleDeviceArt.of(intent.getStringExtra("model"))?.product, 160))
-        val app = ctx.createPackageContext(BuildConfig.APPLICATION_ID, 0)
+        // A live Bluetooth host may still have the previous build's R values after an update.
+        val app = runCatching { ctx.createPackageContext(BuildConfig.APPLICATION_ID, 0) }.getOrNull()
+        val small = runCatching {
+            requireNotNull(app)
+            Icon.createWithResource(app, app.drawableId("ic_notification"))
+        }.getOrElse { Icon.createWithResource("android", android.R.drawable.stat_sys_headset) }
+        val glyph = runCatching { compactIcon(requireNotNull(app)) }.getOrDefault(small)
+        val art = runCatching {
+            AppleDeviceArt.notificationProduct(requireNotNull(app).resources, intent.getStringExtra("model"), 160)
+                ?.let(Icon::createWithBitmap)
+        }.getOrNull() ?: glyph
         val extras = Bundle().apply {
             putString("miui.focus.param", schema(title, content, compact, label, action != null))
             putBundle("miui.focus.pics", Bundle().apply {
                 putParcelable(PIC, art)
-                putParcelable(COMPACT_PIC, compactIcon(app))
+                putParcelable(COMPACT_PIC, glyph)
             })
             if (action != null) putBundle("miui.focus.actions", Bundle().apply {
                 putParcelable(RETURN, Notification.Action.Builder(null as Icon?, label, action).build())
             })
         }
         val builder = Notification.Builder(ctx, CHANNEL)
-            .setSmallIcon(Icon.createWithResource(app, R.drawable.ic_notification))
+            .setSmallIcon(small)
             .setContentTitle(title).setContentText(content).setOnlyAlertOnce(true)
             .setShowWhen(false).setAutoCancel(false).setOngoing(true).setTimeoutAfter(120_000)
             .addExtras(extras)
@@ -201,8 +208,11 @@ internal object NativePeerIsland {
     }
 
     /** The island needs a legible glyph; the expanded card keeps the model's product art. */
+    private fun Context.drawableId(name: String): Int =
+        resources.getIdentifier(name, "drawable", BuildConfig.APPLICATION_ID).also { check(it != 0) }
+
     private fun compactIcon(app: Context): Icon {
-        val drawable = requireNotNull(app.getDrawable(R.drawable.hp_enhancement_multidevice)).mutate()
+        val drawable = requireNotNull(app.getDrawable(app.drawableId("hp_enhancement_multidevice"))).mutate()
         drawable.setTint(Color.WHITE)
         val bitmap = Bitmap.createBitmap(160, 160, Bitmap.Config.ARGB_8888)
         // The vector's own viewport supplies symmetric margins. Do not apply product-art fitting.

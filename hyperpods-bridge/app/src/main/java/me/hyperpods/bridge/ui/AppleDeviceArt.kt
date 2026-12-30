@@ -1,6 +1,7 @@
 package me.hyperpods.bridge.ui
 
 import android.content.Context
+import android.content.res.Resources
 import android.graphics.*
 import android.graphics.drawable.Drawable
 import android.util.LruCache
@@ -9,22 +10,23 @@ import me.hyperpods.bridge.R
 
 /** One catalogue for App and injected hosts. Numbers are headset numbers, never Bluetooth names. */
 internal object AppleDeviceArt {
-    data class Spec(val product: Int, val case: Int? = null, val overEar: Boolean = false,
+    // Injected code can outlive its APK. Keep the entry name independent of its compiled ID.
+    data class Spec(val product: Int, val productName: String, val case: Int? = null, val overEar: Boolean = false,
         val singleBattery: Boolean = overEar, val hasCaseBattery: Boolean = !singleBattery,
         val jpeg: Boolean = false, val left: Int = product, val right: Int = product,
         val confirmed: Boolean = true)
     private val entries = listOf(
-        listOf("A1523", "A1722") to Spec(R.drawable.pair_airpods1, R.drawable.pair_airpods1_case, left = R.drawable.pair_airpods1_left, right = R.drawable.pair_airpods1_right),
-        listOf("A2032", "A2031") to Spec(R.drawable.pair_airpods2, R.drawable.pair_airpods2_case, left = R.drawable.pair_airpods2_left, right = R.drawable.pair_airpods2_right),
-        listOf("A2565", "A2564") to Spec(R.drawable.pair_airpods3, R.drawable.pair_airpods3_case, left = R.drawable.pair_airpods3_left, right = R.drawable.pair_airpods3_right),
-        listOf("A3053", "A3050", "A3054") to Spec(R.drawable.pair_airpods4, R.drawable.pair_airpods4_case, left = R.drawable.pair_airpods4_left, right = R.drawable.pair_airpods4_right),
-        listOf("A3056", "A3055", "A3057") to Spec(R.drawable.pair_airpods4anc, R.drawable.pair_airpods4anc_case, left = R.drawable.pair_airpods4anc_left, right = R.drawable.pair_airpods4anc_right),
-        listOf("A3531", "A3532", "A3533") to Spec(R.drawable.pair_airpods5, R.drawable.pair_airpods5_case, left = R.drawable.pair_airpods5_left, right = R.drawable.pair_airpods5_right),
-        listOf("A3439", "A3440", "A3441") to Spec(R.drawable.pair_airpods5wireless, R.drawable.pair_airpods5wireless_case, left = R.drawable.pair_airpods5wireless_left, right = R.drawable.pair_airpods5wireless_right),
-        listOf("A2084", "A2083") to Spec(R.drawable.pair_pro1, R.drawable.pair_pro1_case, left = R.drawable.pair_pro1_left, right = R.drawable.pair_pro1_right),
-        listOf("A2931", "A2699", "A2698") to Spec(R.drawable.pair_pro2, R.drawable.pair_pro2_case, left = R.drawable.pair_pro2_left, right = R.drawable.pair_pro2_right),
-        listOf("A3047", "A3048", "A3049") to Spec(R.drawable.pair_pro2, R.drawable.pair_pro2_case, left = R.drawable.pair_pro2_left, right = R.drawable.pair_pro2_right),
-        listOf("A3063", "A3064", "A3065") to Spec(R.drawable.pair_pro3, R.drawable.pair_pro3_case, left = R.drawable.pair_pro3_left, right = R.drawable.pair_pro3_right),
+        listOf("A1523", "A1722") to Spec(R.drawable.pair_airpods1, "pair_airpods1", R.drawable.pair_airpods1_case, left = R.drawable.pair_airpods1_left, right = R.drawable.pair_airpods1_right),
+        listOf("A2032", "A2031") to Spec(R.drawable.pair_airpods2, "pair_airpods2", R.drawable.pair_airpods2_case, left = R.drawable.pair_airpods2_left, right = R.drawable.pair_airpods2_right),
+        listOf("A2565", "A2564") to Spec(R.drawable.pair_airpods3, "pair_airpods3", R.drawable.pair_airpods3_case, left = R.drawable.pair_airpods3_left, right = R.drawable.pair_airpods3_right),
+        listOf("A3053", "A3050", "A3054") to Spec(R.drawable.pair_airpods4, "pair_airpods4", R.drawable.pair_airpods4_case, left = R.drawable.pair_airpods4_left, right = R.drawable.pair_airpods4_right),
+        listOf("A3056", "A3055", "A3057") to Spec(R.drawable.pair_airpods4anc, "pair_airpods4anc", R.drawable.pair_airpods4anc_case, left = R.drawable.pair_airpods4anc_left, right = R.drawable.pair_airpods4anc_right),
+        listOf("A3531", "A3532", "A3533") to Spec(R.drawable.pair_airpods5, "pair_airpods5", R.drawable.pair_airpods5_case, left = R.drawable.pair_airpods5_left, right = R.drawable.pair_airpods5_right),
+        listOf("A3439", "A3440", "A3441") to Spec(R.drawable.pair_airpods5wireless, "pair_airpods5wireless", R.drawable.pair_airpods5wireless_case, left = R.drawable.pair_airpods5wireless_left, right = R.drawable.pair_airpods5wireless_right),
+        listOf("A2084", "A2083") to Spec(R.drawable.pair_pro1, "pair_pro1", R.drawable.pair_pro1_case, left = R.drawable.pair_pro1_left, right = R.drawable.pair_pro1_right),
+        listOf("A2931", "A2699", "A2698") to Spec(R.drawable.pair_pro2, "pair_pro2", R.drawable.pair_pro2_case, left = R.drawable.pair_pro2_left, right = R.drawable.pair_pro2_right),
+        listOf("A3047", "A3048", "A3049") to Spec(R.drawable.pair_pro2, "pair_pro2", R.drawable.pair_pro2_case, left = R.drawable.pair_pro2_left, right = R.drawable.pair_pro2_right),
+        listOf("A3063", "A3064", "A3065") to Spec(R.drawable.pair_pro3, "pair_pro3", R.drawable.pair_pro3_case, left = R.drawable.pair_pro3_left, right = R.drawable.pair_pro3_right),
     )
     val byNumber: Map<String, Spec> = entries.filter { it.second.confirmed }.flatMap { (numbers, spec) -> numbers.map { it to spec } }.toMap()
     val byId: Map<Int, Spec> = entries.mapIndexed { index, entry -> index + 1 to entry.second }.toMap()
@@ -66,7 +68,11 @@ internal object AppleDeviceArt {
                 Art(bitmap, source).also { cache.put(resource, it) }
             }
         }
-        return object : Drawable() {
+        return cropped(art)
+    }
+
+    private fun cropped(art: Art): Drawable =
+        object : Drawable() {
             private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
             override fun draw(canvas: Canvas) { canvas.drawBitmap(art.bitmap, art.source, bounds, paint) }
             override fun getIntrinsicWidth() = art.source.width()
@@ -75,7 +81,6 @@ internal object AppleDeviceArt {
             override fun setColorFilter(filter: ColorFilter?) { paint.colorFilter = filter; invalidateSelf() }
             @Deprecated("Deprecated in Android") override fun getOpacity() = PixelFormat.TRANSLUCENT
         }
-    }
 
     private fun alphaBounds(bitmap: Bitmap): Rect {
         if (!bitmap.hasAlpha()) return Rect(0, 0, bitmap.width, bitmap.height)
@@ -95,6 +100,19 @@ internal object AppleDeviceArt {
     /** Bounded RemoteViews bitmap, using the same crop/fit as App and injected ImageViews. */
     fun bitmap(context: Context, resource: Int?, size: Int): Bitmap {
         val picture = drawable(context, resource) ?: error("Apple artwork is missing")
+        return fit(picture, size)
+    }
+
+    /** Resolve and decode in one resource table, bypassing the process's ID-keyed cache. */
+    fun notificationProduct(resources: Resources, number: String?, size: Int): Bitmap? {
+        val name = of(number)?.productName ?: return null
+        val id = resources.getIdentifier(name, "drawable", BuildConfig.APPLICATION_ID)
+        if (id == 0) return null
+        val bitmap = BitmapFactory.decodeResource(resources, id) ?: return null
+        return fit(cropped(Art(bitmap, alphaBounds(bitmap))), size)
+    }
+
+    private fun fit(picture: Drawable, size: Int): Bitmap {
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val scale = minOf(size * .9f / picture.intrinsicWidth, size * .9f / picture.intrinsicHeight)
         val width = (picture.intrinsicWidth * scale).toInt()
