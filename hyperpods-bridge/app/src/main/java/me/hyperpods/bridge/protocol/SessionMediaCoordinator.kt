@@ -113,6 +113,10 @@ internal class SessionMediaCoordinator(
     private var firstWearWithoutOrder: WearSlots? = null
     private val peerAudio get() = state.peerAudio
     private var lastYieldSessionId = -1L
+    private var nextGuardRefreshMs = Long.MAX_VALUE
+    // A second link is not playback evidence. Scope it to the physical session, never prefs.
+    private var peerLinkSession = -1L
+    private val peerLinked get() = multiDeviceDesired && peerLinkSession == controlSessionId
     private data class ActiveRouteReturn(val request: AudioReturnRouteRequest, val current: () -> Boolean)
     private var activeRouteReturn: ActiveRouteReturn? = null
     private var passiveRoutePending: (() -> Boolean)? = null
@@ -365,6 +369,25 @@ internal class SessionMediaCoordinator(
 
     private val streamingRevision = java.util.concurrent.atomic.AtomicLong()
 
+    // A framework playback callback is not a route choice. In manual mode, wait for
+    // headset evidence that the phone is the source. For either mode, only the return
+    // request itself may announce a new stream over a peer.
+    private fun mayReportLocalPlayback(): Boolean =
+        !peerAudio.remote && !peerHoldsAudio && peerAudio.phase != "requesting" &&
+            (automaticAudioReturn || peerAudio.occupancy == "local")
+
+    private fun passiveControl(at: Long): Boolean =
+        (multiDeviceEnabled || peerLinked) && pendingAudioTakeover == null &&
+            peerAudio.phase != "requesting" && at >= holdOwnershipUntilMs &&
+            (!multiDeviceEnabled || !mayReportLocalPlayback() || !mediaActions.isMusicActive())
+
+    /** Neither the foreground shortcut nor canOpen may undo a manual-mode yield on a media hint. */
+    fun playbackRequestsControl(): Boolean = synchronized(pendingControls) {
+        (!multiDeviceDesired || automaticAudioReturn ||
+            (!peerLinked && !peerAudio.remote && !peerHoldsAudio && !otherDeviceTookOver && !connectionPolicy.isCancelled())) &&
+            mediaActions.isMusicActive()
+    }
+
     override fun onMediaStreamingChanged(streaming: Boolean) {
         val session = controlSessionId
         val revision = streamingRevision.incrementAndGet()
@@ -376,7 +399,7 @@ internal class SessionMediaCoordinator(
                 refreshPeerCallState()
                 syncPeerHoldsAudioToBridge()
                 if (host.enhancementAccessAvailable() && multiDeviceEnabled && localMac.isNotEmpty() &&
-                    !isCallAudioActive() && (!streaming || mediaActions.isMusicActive()) &&
+                    !isCallAudioActive() && (!streaming || (mayReportLocalPlayback() && mediaActions.isMusicActive())) &&
                     revision == streamingRevision.get()) {
                     runCatching { aacp.sendMediaInformataion(localMac, streamingState = streaming) }
                 }
@@ -706,7 +729,8 @@ internal class SessionMediaCoordinator(
 
     /** Stable wear uses this session's battery + dwell, never cached UI/raw 0x00 alone. */
     fun publishWearRoute(select: Boolean = false, address: String? = host.deviceAddress,
-        peer: Boolean = peerHoldsAudio) {
+        peer: Boolean = peerHoldsAudio || (multiDeviceEnabled && peerAudio.remote) ||
+            (peerLinked && passiveControl(now()))) {
         if (!admitted() || !host.preciseRoutingAvailable) return
         val target = address ?: return
         if (me.hyperpods.bridge.BuildConfig.DEBUG) {
@@ -840,6 +864,8 @@ internal class SessionMediaCoordinator(
     }
 
     fun resetEarSessionWear(): Unit = synchronized(pendingControls) {
+        peerLinkSession = -1L
+        nextGuardRefreshMs = Long.MAX_VALUE
         resetPeerAudio()
         clearStableEarWear()
         earStateInitialized = false
@@ -914,6 +940,7 @@ internal class SessionMediaCoordinator(
         val remembered = prefs.getString(KEY_PEER_ADDRESS, null)
             ?: prefs.getString(KEY_DEVICE_MAC, "").orEmpty()
         if (!remembered.equals(address, true)) {
+            peerLinkSession = -1L
             peerHoldsAudio = false
             peerHoldsAudioAtMs = 0L
             otherDeviceTookOver = false
@@ -927,9 +954,11 @@ internal class SessionMediaCoordinator(
     private fun setPeerHoldsAudio(holds: Boolean, reason: String) {
         synchronized(pendingControls) {
             val next = multiDeviceEnabled && holds
-            if (peerHoldsAudio != next) {
+            // Only a new headset observation can renew expired cross-session memory.
+            val observedAt = if (next) PeerHoldPolicy.nowMs() else 0L
+            if (peerHoldsAudio != next || (next && !PeerHoldPolicy.active(true, peerHoldsAudioAtMs, observedAt))) {
                 Log.i(TAG, "peerHoldsAudio=$next ($reason)")
-                peerHoldsAudioAtMs = if (next) PeerHoldPolicy.nowMs() else 0L
+                peerHoldsAudioAtMs = observedAt
                 prefs.edit()
                     .putString(KEY_PEER_ADDRESS, host.deviceAddress.orEmpty())
                     .putBoolean(KEY_PEER_HOLDS_AUDIO, next)
@@ -941,33 +970,43 @@ internal class SessionMediaCoordinator(
         }
     }
 
+    /** Use the existing support heartbeat, not a second timer. A stopped session never renews. */
+    fun onSupportLeaseRenewed() = synchronized(pendingControls) {
+        if (running.get() && admitted() && now() >= nextGuardRefreshMs) syncPeerHoldsAudioToBridge()
+    }
+
     /** 把当前记忆同步给蓝牙侧（进程重启后它自己记不住，见 [peerHoldsAudio]）。 */
     fun syncPeerHoldsAudioToBridge() {
         synchronized(pendingControls) {
             cancelInvalidRouteReturn()
-            if (!connected || !controlReady || !AirPodsModels.isKnown(modelNumber) ||
-                !host.preciseRoutingAvailable) return
+            if (!admitted() || !host.enhancementAccessAvailable()) return
+            // The Bluetooth owner can be late or unavailable. A confirmed second
+            // link may still veto autonomous work, never authorize a profile write.
+            if (!host.preciseRoutingAvailable && !peerLinked) return
             runCatching {
                 val addr = host.deviceAddress?.takeIf { it.isNotBlank() } ?: return
                 // A control-recovery window authorizes AACP, not the Bluetooth watchdog's A2DP
                 // reconnects. Only actual playback or an explicit media takeover enables those.
                 // Serialize broadcasts with disable, so an older true cannot follow its false.
-                val holds = multiDeviceEnabled &&
+                val remembered = multiDeviceEnabled &&
                     PeerHoldPolicy.active(peerHoldsAudio, peerHoldsAudioAtMs, PeerHoldPolicy.nowMs())
-                if (multiDeviceEnabled && !holds && peerHoldsAudio) {
+                if (multiDeviceEnabled && !remembered && peerHoldsAudio) {
                     // 记忆过期了：把内存与 prefs 一起清掉，别再给蓝牙侧续期。
                     peerHoldsAudio = false
                     peerHoldsAudioAtMs = 0L
                     prefs.edit().putBoolean(KEY_PEER_HOLDS_AUDIO, false).putLong(KEY_PEER_HOLDS_AT, 0L).apply()
                 }
-                val passive = multiDeviceEnabled && pendingAudioTakeover == null &&
-                    peerAudio.phase != "requesting" &&
-                    !mediaActions.isMusicActive() &&
-                    now() >= holdOwnershipUntilMs
-                routes.announcePeerHoldsAudio(addr, holds, passive)
+                // A long movie can outlast the persisted hint. Never let its expiry
+                // override the source reported by this still-connected session.
+                val holds = multiDeviceEnabled && (peerAudio.remote || remembered)
+                val at = now()
+                val passive = passiveControl(at)
+                val sharedIdle = peerLinked && passive
+                routes.announcePeerHoldsAudio(addr, holds, passive, sharedIdle)
+                nextGuardRefreshMs = if (holds || passive) at + PeerHoldPolicy.TTL_MS / 2 else Long.MAX_VALUE
                 // Playback/ownership sync must carry the same complete wear snapshot. Omitting
                 // bothOut here cancels an already queued phone release on every pause callback.
-                publishWearRoute(address = addr, peer = holds)
+                publishWearRoute(address = addr, peer = holds || sharedIdle)
             }
         }
     }
@@ -984,6 +1023,7 @@ internal class SessionMediaCoordinator(
                 .putBoolean(KEY_MULTI_DEVICE, enabled)
                 .putBoolean(KEY_VENDOR_SPOOF, enabled)
             if (!enabled) {
+                peerLinkSession = -1L
                 resetPeerAudio()
                 connectionPolicy.noteControlRequested(now())
                 pendingAudioTakeover = null
@@ -1048,6 +1088,7 @@ internal class SessionMediaCoordinator(
                 statusMessage = "已改为仅手动切回"
             }
         }
+        if (!enabled) syncPeerHoldsAudioToBridge()
         notifyState()
     }
 
@@ -1365,6 +1406,15 @@ internal class SessionMediaCoordinator(
     fun onConnectedDevicesReceived(
         connectedDevices: List<AACPManager.Companion.ConnectedDevice>
     ): Unit = synchronized(pendingControls) {
+        if (admitted() && multiDeviceDesired && host.enhancementAccessAvailable()) {
+            val addresses = connectedDevices.map { registrationKey(it.mac) }.distinct()
+            val linked = if (localMac.isEmpty()) addresses.size > 1
+                else addresses.any { !macEquals(it, localMac) }
+            if (linked != peerLinked) {
+                peerLinkSession = if (linked) controlSessionId else -1L
+                syncPeerHoldsAudioToBridge()
+            }
+        }
         if (!admitted() || !host.enhancementAccessAvailable() || !host.multipointAvailable || localMac.isEmpty()) {
             registeredPeers.clear()
             return

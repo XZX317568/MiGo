@@ -86,10 +86,12 @@ class AudioReturnRouteReplayTest {
         val permission: String?, val flags: Int)
     private class HostContext(base: Context) : ContextWrapper(base) {
         val registrations = mutableListOf<Registration>()
+        var failBridge = false
         override fun getPackageName() = "com.android.bluetooth"
         override fun getApplicationContext(): Context = this
         override fun registerReceiver(receiver: BroadcastReceiver?, filter: IntentFilter, permission: String?,
             scheduler: Handler?, flags: Int): Intent? {
+            if (failBridge && filter.hasAction(BluetoothA2dpBridge.ACTION)) error("host not ready")
             registrations += Registration(requireNotNull(receiver), filter, permission, flags)
             return null
         }
@@ -135,6 +137,12 @@ class AudioReturnRouteReplayTest {
         setField(BluetoothA2dpBridge, "supportListener", null)
         setField(BluetoothA2dpBridge, "targetAddress", null)
         setField(BluetoothA2dpBridge, "targetLease", null)
+        setField(BluetoothA2dpBridge, "peerHoldsAudioAtMs", 0L)
+        setField(BluetoothA2dpBridge, "passiveControlAtMs", 0L)
+        setField(BluetoothA2dpBridge, "sharedIdleAtMs", 0L)
+        listOf("pendingReconnects", "backoffUntilMs", "upAtMs").forEach {
+            (field(BluetoothA2dpBridge, it) as MutableMap<*, *>).clear()
+        }
         setField(AudioReturnRouteGate, "installed", false)
         setField(AudioReturnRouteGate, "lastCallAt", -1L)
         resetIntentBoundaries()
@@ -288,6 +296,98 @@ class AudioReturnRouteReplayTest {
             return commands(AudioReturnRouteChannel.CONNECT).last()
         }
         fun cancel(): Intent = commands(AudioReturnRouteChannel.CANCEL).last()
+    }
+
+    private fun idleTablet(f: Fixture) {
+        f.f.music = false
+        f.f.state.automaticAudioReturn = false
+        f.coordinator.resetPeerAudio()
+        f.f.state.peerHoldsAudio = false
+        f.f.state.peerHoldsAudioAtMs = 0L
+        f.f.audioSource = null
+        app.broadcasts.clear()
+        f.coordinator.syncPeerHoldsAudioToBridge()
+        f.coordinator.onConnectedDevicesReceived(f.f.connectedDevices)
+        app.broadcasts.filter { it.action == BluetoothA2dpBridge.ACTION && it.`package` == host.packageName }
+            .forEach(::deliver)
+        assertFalse("connected does not mean playing", f.f.state.peerAudio.remote)
+        assertTrue(f.f.commands.isEmpty())
+    }
+
+    private fun profileDrop(action: String) {
+        val watcher = host.registrations.single { it.filter.hasAction(BluetoothDevice.ACTION_ACL_DISCONNECTED) &&
+            it.filter.hasAction(BluetoothAdapter.ACTION_STATE_CHANGED) }.receiver
+        val device = BluetoothAdapter.getDefaultAdapter().getRemoteDevice(address)
+        watcher.onReceive(host, Intent(action).putExtra(BluetoothDevice.EXTRA_DEVICE, device)
+            .putExtra(BluetoothProfile.EXTRA_STATE, BluetoothProfile.STATE_DISCONNECTED))
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(150))
+    }
+
+    @Test fun silentTabletDoesNotCauseThePhoneToPageItBackThroughHfpAfterAclLoss() {
+        idleTablet(Fixture())
+        profileDrop(BluetoothDevice.ACTION_ACL_DISCONNECTED)
+        assertTrue("unexpected profile requests: " + adapter.pending.map { it.profile }, adapter.pending.isEmpty())
+    }
+
+    @Test fun silentTabletDoesNotStartAHeadsetRetryBurst() {
+        idleTablet(Fixture())
+        profileDrop(android.bluetooth.BluetoothHeadset.ACTION_CONNECTION_STATE_CHANGED)
+        assertTrue("unexpected profile requests: " + adapter.pending.map { it.profile }, adapter.pending.isEmpty())
+    }
+
+    @Test fun delayedKeepAliveCannotReopenTheLinkButAnExplicitReturnStillWorks() {
+        val keepAlive = support.attachTo(Intent(BluetoothA2dpBridge.ACTION_HFP)
+            .putExtra("address", address).putExtra("connect", true))
+        deliver(keepAlive)
+        val pending = adapter.pending.single()
+        val f = Fixture()
+        idleTablet(f)
+        val profile = Profile(100)
+        pending.listener.onServiceConnected(pending.profile, profile)
+        profile.assertUntouched()
+        adapter.pending.clear()
+        deliver(keepAlive)
+        assertTrue(adapter.pending.isEmpty())
+        deliver(f.request())
+        assertEquals(setOf(BluetoothProfile.A2DP, BluetoothProfile.HEADSET), adapter.pending.map { it.profile }.toSet())
+        for (request in adapter.pending.toList()) {
+            val selected = Profile(100)
+            request.listener.onServiceConnected(request.profile, selected)
+            assertEquals(1, selected.connects)
+        }
+    }
+
+    @Test fun idleSharingCancelsAnOlderRetryButDoesNotDisableSinglePhoneRecovery() {
+        val f = Fixture()
+        val action = android.bluetooth.BluetoothHeadset.ACTION_CONNECTION_STATE_CHANGED
+        AudioProfileControl.announcePeerHoldsAudio(app, address, false, true)
+        deliver(app.broadcasts.last { it.action == BluetoothA2dpBridge.ACTION && it.`package` == host.packageName })
+        profileDrop(action)
+        val previous = adapter.pending.single { it.profile == BluetoothProfile.HEADSET }
+        idleTablet(f)
+        val profile = Profile()
+        previous.listener.onServiceConnected(previous.profile, profile)
+        profile.assertUntouched()
+        assertTrue(BluetoothA2dpBridge.deferSharedReconnect())
+        f.f.oldConnectedDevices = f.f.connectedDevices
+        f.f.connectedDevices = emptyList()
+        f.coordinator.onConnectedDevicesReceived(emptyList())
+        deliver(app.broadcasts.last { it.action == BluetoothA2dpBridge.ACTION && it.`package` == host.packageName })
+        assertFalse(BluetoothA2dpBridge.deferSharedReconnect())
+    }
+
+    @Test fun failedReceiverSetupCannotArmTheWatchdogAndCanBeRetriedOnce() {
+        val lateHost = HostContext(host.baseContext).apply { failBridge = true }
+        setField(BluetoothA2dpBridge, "installed", false)
+        val watch = field(BluetoothA2dpBridge, "watchdogInstalled") as AtomicBoolean
+        watch.set(false)
+        invoke(BluetoothA2dpBridge, "register", lateHost)
+        assertFalse(field(BluetoothA2dpBridge, "installed") as Boolean)
+        assertFalse(watch.get())
+        lateHost.failBridge = false
+        repeat(2) { invoke(BluetoothA2dpBridge, "register", lateHost) }
+        assertEquals(1, lateHost.registrations.count { it.filter.hasAction(BluetoothA2dpBridge.ACTION) })
+        assertTrue(watch.get())
     }
 
     @Test fun validManualReturnWithAutomaticDisabledExecutesOnlyTheTargetProfiles() {

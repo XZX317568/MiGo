@@ -719,7 +719,7 @@ class ProtocolSession(private val appContext: Context) {
 
     /** 「在用」= 正在本地放音（多设备模式须系统链路在线以防手机外放误唤醒），或本模块自己的界面（含跨进程上报的注入页）在前台。 */
     private fun isSurfaceInUse(): Boolean =
-        ((systemLinkUp || !multiDeviceDesired) && mediaActions.isMusicActive()) ||
+        ((systemLinkUp || !multiDeviceDesired) && mediaCoordinator.playbackRequestsControl()) ||
             UiSessionRegistry.isAnySurfaceVisible() || externalUiVisible
 
     /**
@@ -2526,7 +2526,7 @@ class ProtocolSession(private val appContext: Context) {
                     }
                     val canOpenNow = !earlyLidClosedActive(android.os.SystemClock.elapsedRealtime()) &&
                         connectionPolicy.canOpen(
-                            multiDeviceDesired, mediaActions.isMusicActive(),
+                            multiDeviceDesired, mediaCoordinator.playbackRequestsControl(),
                             android.os.SystemClock.elapsedRealtime(), automatic
                         )
                     if (!canOpenNow) {
@@ -3191,6 +3191,7 @@ class ProtocolSession(private val appContext: Context) {
         val address = airPodsDevice?.address ?: return
         DeviceSupportChannel.publish(appContext, address, modelNumber, controlSessionId, active = controlReady)
         state.lastSupportPublishMs = android.os.SystemClock.elapsedRealtime()
+        mediaCoordinator.onSupportLeaseRenewed()
     }
 
 

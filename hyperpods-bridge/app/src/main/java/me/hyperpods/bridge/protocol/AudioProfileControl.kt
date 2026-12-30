@@ -51,7 +51,9 @@ object AudioProfileControl {
      * 把"对端持有音频"的最新状态**立刻**推给蓝牙侧（不只搭政策广播的便车），
      * 因为状态变化（iPad 开始/停止播放）与下一次政策广播之间可能隔很久。
      */
-    fun announcePeerHoldsAudio(context: Context, address: String?, holds: Boolean, passive: Boolean = false) {
+    @JvmOverloads
+    fun announcePeerHoldsAudio(context: Context, address: String?, holds: Boolean, passive: Boolean = false,
+                                sharedIdle: Boolean = false) {
         val support = DeviceSupportChannel.token(address) ?: run {
             // Disabling still clears local memory when the session no longer has an address.
             if (!holds) peerHoldSupport = null
@@ -70,6 +72,7 @@ object AudioProfileControl {
                     putExtra(BluetoothA2dpBridge.EXTRA_CONNECT, false)
                     putExtra(BluetoothA2dpBridge.EXTRA_PEER_HOLDS_AUDIO, holds)
                     putExtra(BluetoothA2dpBridge.EXTRA_PASSIVE_CONTROL, passive)
+                    putExtra(BluetoothA2dpBridge.EXTRA_SHARED_IDLE, sharedIdle)
                     support.attachTo(this)
                 }
                 // Receiver authenticates our signature permission; Bluetooth itself need not hold it.

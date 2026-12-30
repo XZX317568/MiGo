@@ -58,10 +58,14 @@ object BluetoothA2dpBridge {
      * 为什么需要：实测（2026-10-06）"一进设置页就把 iPad 的音频抢过来"，最终拿下音频的是
      * **A2DP connect**（耳机规则是"最后发声的设备赢"）。把 `connectAudio` 掐掉后仍会抢，
      * 因为**蓝牙侧 watchdog 自己会把掉线的 A2DP 重连回来**。所以这个开关让 watchdog 在
-     * 对端持有音频时**只重连 HFP（保电话信号）、不碰 A2DP（媒体链路留给对端）**。
+     * 对端占用或双连待机时不主动重拨。保留已连接的 HFP，系统来电和用户操作不受限。
      */
     const val EXTRA_PEER_HOLDS_AUDIO = "peer_holds_audio"
     const val EXTRA_PASSIVE_CONTROL = "passive_control"
+    const val EXTRA_SHARED_IDLE = "shared_idle"
+    // An idle second host has no AUDIO_SOURCE. Paging even just HEADSET can
+    // re-establish the entire Bluetooth link while the tablet is connecting.
+    @Volatile private var sharedIdleAtMs = 0L
     /**
      * 「控制通道被动」的最后确认时刻（uptime）；0 = 不是被动。
      * 与 [peerHoldsAudioAtMs] 共用 [PEER_AUDIO_TTL_MS]。以前这是一枚没有过期的布尔，
@@ -214,6 +218,11 @@ object BluetoothA2dpBridge {
     /** 给快连弹窗守卫用：当前是否已把音频让给对端（多设备场景）。 */
     internal fun peerHoldsAudioActive(): Boolean = peerHoldsAudioNow()
 
+    /** Suppress only our own outgoing repairs. Never disconnect or forbid an existing profile. */
+    internal fun deferSharedReconnect(): Boolean = peerAudioReportedActive() ||
+        PeerAudioHold.suppressesA2dpReclaim(0L, sharedIdleAtMs,
+            android.os.SystemClock.elapsedRealtime(), PEER_AUDIO_TTL_MS)
+
     /** A real lid opening is not watchdog reclaim: idle/passive control is not a peer claim. */
     internal fun peerAudioReportedActive(): Boolean = PeerAudioHold.suppressesA2dpReclaim(
         peerAtMs = peerHoldsAudioAtMs,
@@ -291,7 +300,7 @@ object BluetoothA2dpBridge {
             val app = at.getMethod("currentApplication").invoke(null) as? Context
             if (app != null) {
                 register(app)
-                return
+                if (installed) return
             }
         } catch (t: Throwable) {
             Log.w(TAG, "installFromModule: ${t.message}")
@@ -301,26 +310,20 @@ object BluetoothA2dpBridge {
 
     private fun scheduleRegister(attempt: Int = 0) {
         Handler(Looper.getMainLooper()).postDelayed({
+            if (installed) return@postDelayed
             try {
                 val at = Class.forName("android.app.ActivityThread")
                 val app = at.getMethod("currentApplication").invoke(null) as? Context
                 if (app != null) register(app)
-                else {
-                    // 冷启动/刚重装时蓝牙进程的 Application 可能晚于 1.5s。原来只试一次，
-                    // 而入口只在进程启动时调一次 installFromModule() —— 那一次错过，桥接收器、
-                    // 看门狗、本进程 profile 状态记录器在这个进程里就再也不会装（界面照旧、
-                    // 让出与重连静默失效）。改成有限次退避重试。
-                    XposedBridge.log("$TAG: no Application yet (attempt ${attempt + 1})")
-                    if (attempt + 1 < REGISTER_MAX_ATTEMPTS) scheduleRegister(attempt + 1)
-                }
             } catch (t: Throwable) {
-                XposedBridge.log("$TAG: delayed register failed: $t")
-                if (attempt + 1 < REGISTER_MAX_ATTEMPTS) scheduleRegister(attempt + 1)
+                Log.w(TAG, "delayed register failed", t)
             }
+            if (!installed && attempt + 1 < REGISTER_MAX_ATTEMPTS) scheduleRegister(attempt + 1)
         }, if (attempt == 0) 1500L else REGISTER_RETRY_MS)
     }
 
-    private fun register(context: Context) {
+    @Synchronized private fun register(context: Context) {
+        if (installed) return
         DeviceSupport.install(context)
         AudioReturnRouteGate.install(context)
         if (supportListener == null) {
@@ -342,9 +345,10 @@ object BluetoothA2dpBridge {
         }
         runCatching { PeerMediaSessionBridge.install(context) }
             .onFailure { Log.w(TAG, "peer media bridge unavailable", it) }
-        if (installed) return
-        installed = true
-        WearAudioRouting.install(context.applicationContext)
+        // Optional wear integration must not strand the process without the
+        // signed command receiver, nor mark that receiver ready before it is.
+        runCatching { WearAudioRouting.install(context.applicationContext) }
+            .onFailure { Log.w(TAG, "wear routing unavailable", it) }
         val filter = IntentFilter().apply {
             addAction(ACTION)
             addAction(ACTION_HFP)
@@ -406,6 +410,10 @@ object BluetoothA2dpBridge {
                 val doDisconnect = intent.getBooleanExtra(EXTRA_DISCONNECT, policy == 0)
                 val doConnect = intent.getBooleanExtra(EXTRA_CONNECT, policy == 100)
                 if (intent.hasExtra(EXTRA_PASSIVE_CONTROL)) {
+                    sharedIdleAtMs = PeerAudioHold.stamp(
+                        intent.getBooleanExtra(EXTRA_SHARED_IDLE, false),
+                        android.os.SystemClock.elapsedRealtime()
+                    )
                     // 每条断言为真的广播都重新盖戳，活着的 App 不会被 TTL 提前打断。
                     passiveControlAtMs = PeerAudioHold.stamp(
                         intent.getBooleanExtra(EXTRA_PASSIVE_CONTROL, false),
@@ -439,6 +447,8 @@ object BluetoothA2dpBridge {
                 val processName = android.app.Application.getProcessName()
                 if (processName.contains(":") ||
                     (ctx.packageName != "com.android.bluetooth" && ctx.packageName != "com.google.android.bluetooth")) return
+                // A yield can carry a legacy keep-alive, not an explicit return.
+                if (action == ACTION_HFP && doConnect && deferSharedReconnect()) return
                 // HFP keep-alive must not continually reset the flap breaker.
                 if (action == ACTION && (doConnect || doDisconnect)) clearFlapState()
                 if (doConnect || doDisconnect) cancelReconnects(address.uppercase())
@@ -472,12 +482,12 @@ object BluetoothA2dpBridge {
         }
         try {
             registerCompat(context.applicationContext, receiver, filter)
-            XposedBridge.log("$TAG: registered A2DP+HFP bridge in ${context.packageName}")
-            Log.i(TAG, "registered A2DP+HFP in ${context.packageName}")
         } catch (t: Throwable) {
-            installed = false
-            XposedBridge.log("$TAG: register failed: $t")
+            Log.w(TAG, "bridge receiver unavailable", t)
+            return // No watchdog until the host can also receive the app's veto.
         }
+        installed = true
+        Log.i(TAG, "registered A2DP+HFP in ${context.packageName}")
         registerWatchdog(context.applicationContext)
     }
 
@@ -689,14 +699,19 @@ object BluetoothA2dpBridge {
             ACTION_ACL_DISCONNECTED -> {
                 // 本进程事实先作废：链路已经没了，别等（可能永远不来的）profile 广播。
                 noteAclDown(addr)
+                if (deferSharedReconnect()) {
+                    cancelReconnects(addr)
+                    Log.i(TAG, "watch: shared link lost, leaving reconnection to the user or system")
+                    return
+                }
                 if (isQuiet(addr, "acl", now)) {
                     Log.i(TAG, "watch: acl down $addr (quiet)")
                     return
                 }
                 if (shouldBackOff(addr, "acl")) return
-                // OI-C12：对端持有音频时**不重连 A2DP**（那会把音频从 iPad 抢过来），只保 HFP。
+                // With no other host reported, passive control still allows HFP recovery.
                 val aclProfiles = if (peerHoldsAudioNow()) {
-                    Log.i(TAG, "watch: acl down $addr - peer holds audio, reconnect HFP only")
+                    Log.i(TAG, "watch: acl down $addr - passive control, reconnect HFP only")
                     intArrayOf(BluetoothProfile.HEADSET)
                 } else if (mediaGateBlocksHfp()) {
                     // 播放中 HFP 掉了不必抢：A2DP 媒体还在放，通话到来时系统自己会连 HFP。
@@ -726,6 +741,10 @@ object BluetoothA2dpBridge {
                     return
                 }
                 if (state != BluetoothProfile.STATE_DISCONNECTED) return
+                if (deferSharedReconnect()) {
+                    cancelReconnects(addr)
+                    return
+                }
                 val profile = stateProfile
                 if (isQuiet(addr, label, now)) {
                     Log.i(TAG, "watch: $label down $addr (quiet)")
@@ -1024,6 +1043,7 @@ object BluetoothA2dpBridge {
         targetLease = null
         peerHoldsAudioAtMs = 0L
         passiveControlAtMs = 0L
+        sharedIdleAtMs = 0L
         suppressUntilMs = 0L
         clearFlapState()
         restorePolicies()
@@ -1167,6 +1187,10 @@ object BluetoothA2dpBridge {
                             Log.i(TAG, "$label stale proxy command dropped: target changed")
                             return
                         }
+                        // A keep-alive may have reached the proxy queue before the
+                        // tablet joined. Only a scoped return may override that veto.
+                        if (positive && command.returnRoute == null && deferSharedReconnect() &&
+                            (command.automatic || profileId == BluetoothProfile.HEADSET)) return
                         if (command.automatic && (
                             command.epoch != (reconnectEpochs[address.uppercase()] ?: 0L) ||
                             isQuiet(address.uppercase(), label, android.os.SystemClock.elapsedRealtime()) ||

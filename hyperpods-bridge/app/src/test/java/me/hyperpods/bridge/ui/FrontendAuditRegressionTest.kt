@@ -42,7 +42,7 @@ class FrontendAuditRegressionTest {
 
     @Test
     fun buildMarkMatchesCurrentPreview() {
-        assertEquals("20261230-guidefix4", FeatureUiInjector.BUILD_MARK)
+        assertEquals("20261231-ipadfix1", FeatureUiInjector.BUILD_MARK)
     }
 
     @Test

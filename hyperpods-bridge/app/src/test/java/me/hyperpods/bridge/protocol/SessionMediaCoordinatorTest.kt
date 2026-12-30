@@ -130,7 +130,10 @@ class SessionMediaCoordinatorTest {
         }
         override fun connectAudio() { events += "route:connect" }
         override fun ensurePhoneSignal() { events += "route:hfp" }
-        override fun announcePeerHoldsAudio(address: String?, holds: Boolean, passive: Boolean) { events += "peer:$holds:$passive" }
+        override fun announcePeerHoldsAudio(address: String?, holds: Boolean, passive: Boolean, sharedIdle: Boolean) {
+            events += "peer:$holds:$passive"
+            if (sharedIdle) events += "shared:idle"
+        }
         override fun publishWear(address: String, enabled: Boolean, worn: Boolean, peer: Boolean,
             select: Boolean, inCase: Boolean, bothOut: Boolean) {
             events += "wear:$worn:$bothOut:$select"

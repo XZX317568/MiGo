@@ -366,7 +366,7 @@ internal object NativeFastConnectRepair {
     internal fun lidConnectionBlocked(context: Context?): Boolean {
         val playingOrCalling = playbackOrCall(context)
         val profiles = profilesConnected(context)
-        val peer = BluetoothA2dpBridge.peerAudioReportedActive()
+        val peer = BluetoothA2dpBridge.deferSharedReconnect()
         if (playingOrCalling || profiles || peer) {
             Log.i(TAG, "lid connect blocked: playbackOrCall=$playingOrCalling profiles=$profiles reportedPeer=$peer")
         }

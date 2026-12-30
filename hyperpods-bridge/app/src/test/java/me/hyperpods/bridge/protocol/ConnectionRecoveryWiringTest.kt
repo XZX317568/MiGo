@@ -45,9 +45,13 @@ class ConnectionRecoveryWiringTest {
         assertTrue(loop.contains("connectionPolicy.canOpen("))
         // inUse 只由 observeInUse 维护，canOpen 不再收同义形参（两份输入迟早不一致）。
         assertTrue(
-            "canOpen 只收 (multiDevice, localPlayback, nowMs)",
-            loop.contains("multiDeviceDesired, mediaActions.isMusicActive(),")
+            "canOpen must use the same multipoint playback policy as the foreground check",
+            loop.contains("multiDeviceDesired, mediaCoordinator.playbackRequestsControl(),")
         )
+        val surface = body(text, "private fun isSurfaceInUse()", "fun requestBatteryProbe(")
+        assertTrue(surface.contains("mediaCoordinator.playbackRequestsControl()"))
+        assertTrue(body(text, "private fun publishSupportLease()", "private fun tryControlAdmission(")
+            .contains("mediaCoordinator.onSupportLeaseRenewed()"))
     }
 
     @Test

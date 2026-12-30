@@ -144,7 +144,7 @@ internal interface SessionMediaRoutes {
         connectAudio()
         ensurePhoneSignal()
     }
-    fun announcePeerHoldsAudio(address: String?, holds: Boolean, passive: Boolean)
+    fun announcePeerHoldsAudio(address: String?, holds: Boolean, passive: Boolean, sharedIdle: Boolean = false)
     fun publishWear(address: String, enabled: Boolean, worn: Boolean, peer: Boolean,
         select: Boolean, inCase: Boolean, bothOut: Boolean)
     fun traceWear(detail: String) = Unit
@@ -183,8 +183,10 @@ internal class AndroidSessionMediaRoutes(private val context: () -> Context,
     override fun resumePeer(token: String) { if (available()) PeerAudioBridge.send(context(), "resume", token, device()?.address) }
     override fun connectAudio() { if (available()) AudioProfileControl.connectAudio(context(), device()) }
     override fun ensurePhoneSignal() { if (available()) AudioProfileControl.ensurePhoneSignal(context(), device()) }
-    override fun announcePeerHoldsAudio(address: String?, holds: Boolean, passive: Boolean) =
-        if (available()) AudioProfileControl.announcePeerHoldsAudio(context(), address, holds, passive) else Unit
+    override fun announcePeerHoldsAudio(address: String?, holds: Boolean, passive: Boolean, sharedIdle: Boolean) {
+        if (available() || (passive && sharedIdle && !holds))
+            AudioProfileControl.announcePeerHoldsAudio(context(), address, holds, passive, sharedIdle)
+    }
     override fun publishWear(address: String, enabled: Boolean, worn: Boolean, peer: Boolean,
         select: Boolean, inCase: Boolean, bothOut: Boolean) =
         if (available()) WearRouteState.publish(context(), address, enabled, worn, peer, select, inCase, bothOut, headsetCall()) else Unit
