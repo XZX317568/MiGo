@@ -106,6 +106,7 @@ internal object CirculateInjector {
     private val admissionCommits = java.util.WeakHashMap<View, Long>()
     private var nextAdmissionRead = 0L
     private val peerCards = java.util.WeakHashMap<View, NativeHubPeerAudio>()
+    private val controlCards = java.util.WeakHashMap<View, java.lang.ref.WeakReference<NativeHubCardMount>>()
     private var peerSnapshotReader = NativeUiSnapshotReader.shared
     private val pendingRootTasks = java.util.WeakHashMap<View, MutableSet<Runnable>>()
     private fun postForRoot(root: View, delay: Long, action: () -> Unit) {
@@ -160,6 +161,7 @@ internal object CirculateInjector {
     private fun withdraw(root: View) {
         // Drop authority before restoring host views: reentrant hooks and old clicks stay inert.
         ownedRoots.remove(root); ownershipEpochs.remove(root)
+        controlCards.remove(root)?.get()?.close()
         peerCards.remove(root)?.close()
         modeTapGeneration++; lastKnownMode = -1
         pendingRootTasks.remove(root)?.forEach(handler::removeCallbacks)
@@ -697,13 +699,17 @@ internal object CirculateInjector {
         val support = admission.support
         if (ownedRoots[root] != null && ownedRoots[root] != support) withdraw(root)
         HostViewRestore.capture(root)
+        if (controlCards[root]?.get()?.current() != true) HostViewRestore.captureFresh(root)
         if (ownedRoots[root] == null) ownershipEpochs[root] = ++nextOwnershipEpoch
         ownedRoots[root] = support
         val epoch = ownershipEpochs[root]
         ensurePeerCard(root, support)
         // Peer audio is independent of ANC; non-ANC AirPods keep the host's mode row unchanged.
         if (!me.hyperpods.bridge.protocol.AirPodsModels.of(support.model).supports(
-                me.hyperpods.bridge.protocol.Capability.LISTENING_MODE)) return
+                me.hyperpods.bridge.protocol.Capability.LISTENING_MODE)) {
+            ensureControlCard(root, admission.snapshot, emptyList())
+            return
+        }
         HubTwoModeRow.restore(root)
         // 我们自己补的那一行里也有「噪声控制」标题，别把它当成宿主画的（否则会先删再补）。
         val title = findSectionTitle(root)
@@ -758,6 +764,19 @@ internal object CirculateInjector {
             mirrorSelection(cells, initial)
         }
         startMirrorPoll(root)
+        ensureControlCard(root, admission.snapshot, cells)
+    }
+
+    private fun ensureControlCard(root: View, snapshot: me.hyperpods.bridge.backend.ControlUiSnapshot,
+        cells: List<Pair<String, View>>) {
+        val epoch = ownershipEpochs[root] ?: return
+        val previous = controlCards[root]?.get()
+        if (previous?.current() == true) { previous.show(snapshot); return }
+        previous?.close(restore = false)
+        NativeHubCardMount.create(root, snapshot, cells,
+            owns = { view -> ownershipEpochs[view] == epoch && owns(view) })?.let {
+            controlCards[root] = java.lang.ref.WeakReference(it)
+        }
     }
 
     private fun ensurePeerCard(root: View, support: DeviceSupportRegistry.Lease) {
@@ -844,6 +863,7 @@ internal object CirculateInjector {
 
     private fun applyCellIcon(context: Context, label: String, cell: View) {
         val image = imageViewOf(cell) ?: return
+        NoiseRowLabels.modeFor(label)?.let { if (NativeHubControlCard.repairOwnedNoiseIcon(cell, it)) return }
         when (NoiseRowLabels.modeFor(label)) {
             NoiseMode.OFF -> runCatching {
                 image.setImageDrawable(moduleContext(context).getDrawable(R.drawable.ic_mode_off))
@@ -1113,6 +1133,7 @@ internal object CirculateInjector {
         val since = android.os.SystemClock.elapsedRealtime() - (lastTapAt[root] ?: 0L)
         if (snapshot == null) NativeDeviceArt.restoreHub(root)
         else NativeDeviceArt.hub(root, api, verified = support)
+        if (snapshot != null) controlCards[root]?.get()?.show(snapshot)
         if (control !== api || ownershipEpochs[root] != epoch || !owns(root) || !isVisible(root)) return
         val feedback = modeOperations.getOrPut(root) { me.hyperpods.bridge.ui.ModeOperationFeedback() }
         val shared = feedback.observe(snapshot, android.os.SystemClock.uptimeMillis())
@@ -1468,7 +1489,10 @@ internal fun loadHubAdaptiveIcon(
     moduleContext: Context,
     night: Boolean = NightMode.isNight(moduleContext)
 ): Drawable? =
-    moduleContext.getDrawable(R.drawable.hp_hub_adaptive_selector)?.mutate()?.apply {
+    moduleContext.getDrawable(requireNotNull(moduleContext.resources.getIdentifier(
+        "hp_hub_adaptive_selector", "drawable", BuildConfig.APPLICATION_ID).takeIf { it != 0 }) {
+        "Missing native hub adaptive selector"
+    })?.mutate()?.apply {
         if (!night) setTintList(ColorStateList(
             arrayOf(intArrayOf(android.R.attr.state_selected), intArrayOf()),
             intArrayOf(HUB_ADAPTIVE_SELECTED_COLOR, hubAdaptiveUnselectedColor(night))

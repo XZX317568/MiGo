@@ -11,6 +11,7 @@ import java.util.WeakHashMap
 internal object HostViewRestore {
     private class State(view: View, restoreChildOrder: Boolean) {
         private val ref = java.lang.ref.WeakReference(view)
+        fun view(): View? = ref.get()
         val visible = view.visibility
         val selected = view.isSelected
         val activated = view.isActivated
@@ -41,6 +42,10 @@ internal object HostViewRestore {
             val info = XposedHelpers.getObjectField(view, "mListenerInfo") ?: return@runCatching null
             XposedHelpers.getObjectField(info, "mOnClickListener") as? View.OnClickListener
         }.getOrNull()
+        val longListener = runCatching {
+            val info = XposedHelpers.getObjectField(view, "mListenerInfo") ?: return@runCatching null
+            XposedHelpers.getObjectField(info, "mOnLongClickListener") as? View.OnLongClickListener
+        }.getOrNull()
         fun restore() {
             val view = ref.get() ?: return
             view.visibility = visible; view.isSelected = selected; view.isEnabled = enabled; view.alpha = alpha
@@ -61,6 +66,7 @@ internal object HostViewRestore {
             }
             if (view is ImageView) { view.setImageDrawable(drawable); view.imageTintList = tint }
             view.setOnClickListener(listener)
+            view.setOnLongClickListener(longListener)
             view.isClickable = clickable; view.isLongClickable = longClickable
         }
         private fun restoreLayout(view: View) {
@@ -96,6 +102,13 @@ internal object HostViewRestore {
             // remain under their adapter's control, even when the root opts in.
             State(it, restoreChildOrder && it === root)
         }
+    }
+    /** A rebuilt native card has new host controls. Never replace a saved original's contract. */
+    fun captureFresh(root: View) {
+        capture(root)
+        val original = saved[root] ?: return
+        val known = original.mapNotNull { it.view() }.toSet()
+        saved[root] = original + descendants(root).filter { it !in known }.map { State(it, false) }
     }
     fun restore(root: View) {
         val states = saved.remove(root) ?: return
