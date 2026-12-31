@@ -102,4 +102,69 @@ class AutomaticReturnExportReplayTest {
         LocalPreferenceStore(target).apply(document, null)
         assertFalse(sessionPolicy(target))
     }
+
+    @Test fun concurrentManualImportCannotInventAnAutomaticChoiceInAFreshExport() {
+        exportDuringManualImport(null)
+    }
+
+    @Test fun concurrentManualImportKeepsLegacyPolicyAndMultipointFromTheSameSnapshot() {
+        exportDuringManualImport(false)
+    }
+
+    private fun exportDuringManualImport(initialMultipoint: Boolean?) {
+        val source = installation("interleaved_$initialMultipoint")
+        val actual = phone(source)
+        initialMultipoint?.let { assertTrue(actual.edit().putBoolean("multi_device", it).commit()) }
+        var imports = 0
+        val intercepted = object : SharedPreferences by actual {
+            override fun getAll(): Map<String, *> {
+                val captured = actual.all
+                if (imports++ == 0) {
+                    val result = LocalPreferenceStore(source).apply(LocalPreferenceTransfer("test",
+                        phone = PhonePreferences(multiDevice = true, automaticAudioReturn = false)), null)
+                    assertEquals(PreferenceWrite.SAVED, result.sections[PreferenceSection.PHONE])
+                }
+                return captured
+            }
+        }
+        val exporting = object : ContextWrapper(source) {
+            override fun getApplicationContext(): Context = this
+            override fun getSharedPreferences(candidate: String, mode: Int): SharedPreferences =
+                if (candidate == "hyperpods_session") intercepted else super.getSharedPreferences(candidate, mode)
+        }
+        val document = LocalPreferenceCodec.read(
+            LocalPreferenceCodec.encode(LocalPreferenceStore(exporting).snapshot()).byteInputStream())
+        assertEquals(1, imports)
+        assertFalse("the atomic import explicitly chose manual", actual.getBoolean("automatic_audio_return", true))
+        assertTrue(actual.getBoolean("multi_device", false))
+        println("interleaved manual import: initial=$initialMultipoint, exported=${document.phone?.automaticAudioReturn}")
+        assertEquals("neither source state chose automatic return", initialMultipoint, document.phone?.automaticAudioReturn)
+        assertEquals("multipoint must come from that same captured map", initialMultipoint ?: true, document.phone?.multiDevice)
+        assertNull(shadowOf(app).nextStartedService)
+    }
+
+    @Test fun malformedAutomaticChoiceStillFallsBackToTheLegacyToggle() {
+        val source = installation("malformed_automatic")
+        assertTrue(phone(source).edit().putString("automatic_audio_return", "manual")
+            .putBoolean("multi_device", false).commit())
+        assertEquals(false, export(source).phone?.automaticAudioReturn)
+    }
+
+    @Test fun malformedMultipointStillFailsEvenWithAnExplicitAutomaticChoice() {
+        val source = installation("malformed_multipoint")
+        assertTrue(phone(source).edit().putString("multi_device", "true")
+            .putBoolean("automatic_audio_return", false).commit())
+        assertTrue(runCatching { LocalPreferenceStore(source).snapshot() }.exceptionOrNull() is ClassCastException)
+    }
+
+    @Test fun malformedDeviceMarkerFailsOnlyWhenTheLegacyFallbackNeedsIt() {
+        val invalid = installation("malformed_device")
+        assertTrue(phone(invalid).edit().putInt("device_mac", 1).commit())
+        assertTrue(runCatching { LocalPreferenceStore(invalid).snapshot() }.exceptionOrNull() is ClassCastException)
+        for (key in listOf("automatic_audio_return", "multi_device")) {
+            val source = installation("ignored_device_$key")
+            assertTrue(phone(source).edit().putInt("device_mac", 1).putBoolean(key, false).commit())
+            assertEquals(false, export(source).phone?.automaticAudioReturn)
+        }
+    }
 }
