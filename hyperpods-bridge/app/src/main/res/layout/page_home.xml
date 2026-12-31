@@ -88,11 +88,16 @@
             
         </me.hyperpods.bridge.ui.IosCard>
 
-        <TextView
-            android:id="@+id/volumeSectionHeader"
-            style="@style/HpText.SectionHeader"
-            android:tag="hp_header"
-            android:text="@string/row_volume" />
+        <LinearLayout android:id="@+id/volumeSectionHeader" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+            <TextView style="@style/HpText.SectionHeader" android:layout_width="0dp" android:layout_weight="1"
+                android:tag="hp_header" android:text="@string/row_volume" />
+            <TextView android:id="@+id/volumePercent" style="@style/HpText.Body.Secondary"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium" android:fontFeatureSettings="tnum"
+                android:paddingTop="@dimen/hp_header_top_gap" android:paddingBottom="@dimen/hp_header_bottom_gap"
+                android:paddingEnd="@dimen/hp_row_h_padding" android:visibility="gone" />
+        </LinearLayout>
 
         <me.hyperpods.bridge.ui.IosCard
             android:id="@+id/volumeCard"

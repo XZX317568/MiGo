@@ -85,6 +85,12 @@ class IosSubpageScaffold(context: Context) : LinearLayout(context) {
                 FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT
             ).apply { gravity = android.view.Gravity.CENTER }
             setPadding(paddingLeft, navTitleVPad, paddingRight, navTitleVPad)
+            if (resources.configuration.fontScale > 1.2f) {
+                setSingleLine(false)
+                maxLines = 2
+                ellipsize = null
+                breakStrategy = android.graphics.text.LineBreaker.BREAK_STRATEGY_BALANCED
+            }
         }
 
         hairline = View(context).apply {

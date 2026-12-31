@@ -351,7 +351,7 @@ internal class SupportCard(
         body.addView(label(R.style.HpText_Subheadline).apply {
             val baseText = text(R.string.about_support_text)
             text = if (hasHome) baseText else "$baseText\n\n${text(R.string.about_github_pending)}"
-            setLineSpacing(0f, 1.28f)
+            setLineSpacing(0f, 1.15f)
         }, LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(8) })
 
         if (channels.isNotEmpty()) {
@@ -408,7 +408,7 @@ internal class SupportCard(
                 }, LayoutParams(MATCH_PARENT, WRAP_CONTENT))
                 addView(TextView(context, null, 0, R.style.HpText_Subheadline).apply {
                     setText(R.string.about_support_tip_body)
-                    setLineSpacing(0f, 1.28f)
+                    setLineSpacing(0f, 1.15f)
                 }, LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(6) })
             }
             body.addView(tipCard, LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(16) })

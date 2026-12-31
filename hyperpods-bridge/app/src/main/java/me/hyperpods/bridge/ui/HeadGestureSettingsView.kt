@@ -246,11 +246,12 @@ class HeadGestureSettingsView @JvmOverloads constructor(
         scopeStatus.text = state?.getString("scope_setup_status").orEmpty()
         scopeStatus.visibility = if (scopeStatus.text.isBlank()) GONE else VISIBLE
         availability.visibility = if (ready) GONE else VISIBLE
-        writable.forEach { it.isEnabled = ready; it.alpha = if (ready) 1f else 0.45f }
+        writable.forEach { it.isEnabled = ready; it.alpha = if (ready || it is IosOptionRow) 1f else .45f }
         switches.forEach { (key, pair) ->
             pair.first.isEnabled = ready
-            pair.first.alpha = if (ready) 1f else 0.45f
+            pair.first.alpha = 1f
             pair.second.isEnabled = ready
+            pair.second.alpha = if (ready) 1f else .45f
             pair.second.setCheckedSilently(state?.getBoolean(key) == true)
         }
         maps.forEachIndexed { index, row -> row.bind(context.getString(if (index == 0)
@@ -340,9 +341,11 @@ class HeadGestureSettingsView @JvmOverloads constructor(
     private fun text(value: String, style: Int) = TextView(context, null, 0, style).apply { text = value }
     private fun card() = IosCard(context).also { addView(it, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)) }
     private fun section(title: Int) = text(context.getString(title), R.style.HpText_SectionHeader).also {
+        it.setPadding(dp(16), 0, dp(16), 0)
         addView(it, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(24); bottomMargin = dp(8) })
     }
     private fun note(title: Int) = text(context.getString(title), R.style.HpText_Footnote).also {
+        it.setLineSpacing(0f, 1.15f)
         it.setPadding(dp(16), dp(8), dp(16), dp(8))
         addView(it, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
     }

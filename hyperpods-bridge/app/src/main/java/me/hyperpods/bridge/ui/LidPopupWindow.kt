@@ -446,14 +446,17 @@ object LidPopupWindow {
             gravity = Gravity.CENTER_HORIZONTAL
             isSingleLine = true
             maxLines = 1
+            fontFeatureSettings = "tnum"
+            includeFontPadding = false
             TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(this, 10, 15, 1, TypedValue.COMPLEX_UNIT_SP)
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         box.addView(text(context, label, 12f, secondary, false).apply {
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            gravity = Gravity.CENTER_HORIZONTAL
             isSingleLine = true
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
-        })
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         return box
     }
 

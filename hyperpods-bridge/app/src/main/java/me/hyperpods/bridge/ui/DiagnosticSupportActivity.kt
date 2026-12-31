@@ -121,8 +121,8 @@ class DiagnosticSupportActivity : AppCompatActivity() {
         }
         content.addView(label(getString(R.string.support_device_section), R.style.HpText_SectionHeader).apply {
             isAccessibilityHeading = true
-        }, params(R.dimen.hp_header_top_gap))
-        card(padded = false, gap = R.dimen.hp_header_bottom_gap) {
+        }, params())
+        card(padded = false, gap = null) {
             infoRow(R.string.support_phone_label, getString(R.string.support_phone_value_fmt,
                 DiagnosticExport.safeMetadata(snapshot.phoneManufacturer), DiagnosticExport.safeMetadata(snapshot.phoneModel)))
             infoRow(R.string.support_android_label, getString(R.string.support_android_value_fmt,
@@ -135,8 +135,8 @@ class DiagnosticSupportActivity : AppCompatActivity() {
         }
         content.addView(label(getString(R.string.support_runtime_section), R.style.HpText_SectionHeader).apply {
             isAccessibilityHeading = true
-        }, params(R.dimen.hp_header_top_gap))
-        card(padded = false, gap = R.dimen.hp_header_bottom_gap) {
+        }, params())
+        card(padded = false, gap = null) {
             for (capability in snapshot.capabilities) capabilityRow(capability)
         }
         content.addView(button(R.string.diag_rescan, !state.busy) { model.load() }, params(R.dimen.hp_card_gap))
@@ -154,23 +154,12 @@ class DiagnosticSupportActivity : AppCompatActivity() {
 
     /** Left title / right value row; stacks vertically on narrow screens or large text scales. */
     private fun LinearLayout.infoRow(titleRes: Int, value: String) {
-        val stacked = isNarrowOrLargeText()
-        addView(dividedRow().apply {
-            orientation = if (stacked) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
-            gravity = if (stacked) Gravity.START else Gravity.CENTER_VERTICAL
-            addView(label(getString(titleRes), R.style.HpText_Body).apply {
-                layoutParams = if (stacked) params()
-                    else LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 0.38f)
-            })
-            addView(label(value, R.style.HpText_Body_Secondary).apply {
-                gravity = if (stacked) Gravity.START else Gravity.END
-                layoutParams = if (stacked) params(R.dimen.hp_row_subtitle_gap)
-                    else LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 0.62f)
-                        .apply { marginStart = dimen(R.dimen.hp_row_trailing_gap) }
-            })
-        }, params())
+        val inset = dimen(R.dimen.hp_row_h_padding)
+        addView(MeasuredValueRow(context, label(getString(titleRes), R.style.HpText_Body),
+            label(value, R.style.HpText_Body_Secondary)).apply {
+                setPadding(inset, paddingTop, inset, paddingBottom)
+            }, params())
     }
-
     /** Capability name + short reason on the left, compact status pill on the right (or stacked below). */
     private fun LinearLayout.capabilityRow(capability: SupportCapabilityState) {
         val stacked = isNarrowOrLargeText()
@@ -376,6 +365,10 @@ class DiagnosticSupportActivity : AppCompatActivity() {
     }
     private fun label(text: CharSequence, style: Int = R.style.HpText_Subheadline) = TextView(this).apply {
         setTextAppearance(style); this.text = text
+        if (style == R.style.HpText_SectionHeader) {
+            val horizontal = dimen(R.dimen.hp_row_h_padding)
+            setPadding(horizontal, dimen(R.dimen.hp_review_section_top_gap), horizontal, dimen(R.dimen.hp_header_bottom_gap))
+        }
     }
     private fun button(text: Int, enabled: Boolean = true, primary: Boolean = false, action: () -> Unit) = AppCompatButton(this).apply {
         setText(text); isAllCaps = false; gravity = Gravity.CENTER

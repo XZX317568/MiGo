@@ -88,6 +88,7 @@ class IosSegmented private constructor(
     )
 
     private val segments = ArrayList<Segment>(4)
+    private val appAppearance = !forSettings
     private val segmentModes = ArrayList<Int>(4)
 
     private var includeOff = true
@@ -468,6 +469,8 @@ class IosSegmented private constructor(
             if (s.container.elevation != 0f) s.container.elevation = 0f
             val nextColor = labelColor(selected)
             if (s.label.currentTextColor != nextColor) s.label.setTextColor(nextColor)
+            if (appAppearance && hostAppearance == null) s.label.typeface = android.graphics.Typeface.create(
+                if (selected) "sans-serif-medium" else "sans-serif", android.graphics.Typeface.NORMAL)
             // 图标沿用选中配色；窄布局的标签由 labelColor 匹配胶囊前景色。
             val tint = if (selected) tintSelected else tintUnselected
             val appearance = hostAppearance
@@ -498,7 +501,8 @@ class IosSegmented private constructor(
     }
 
     private fun labelColor(selected: Boolean): Int = hostAppearance?.labelColor(selected)
-        ?: if (selected && stackedLayout) tintSelected
+        ?: if (appAppearance && selected) ContextCompat.getColor(context, R.color.hp_action_text)
+        else if (selected && stackedLayout) tintSelected
         else ContextCompat.getColor(context, if (selected) R.color.hp_label else R.color.hp_label2)
 
     private fun revealedStrengthFraction(fraction: Float): Float {

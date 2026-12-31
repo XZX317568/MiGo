@@ -341,7 +341,7 @@ internal fun showFloatingConfirmSheet(
         addView(TextView(context, null, 0, R.style.HpText_Subheadline).apply {
             setText(messageRes)
             gravity = Gravity.CENTER
-            setLineSpacing(0f, 1.28f)
+            setLineSpacing(0f, 1.15f)
         }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(8) })
     }
     val scroller = NestedScrollView(context).apply {

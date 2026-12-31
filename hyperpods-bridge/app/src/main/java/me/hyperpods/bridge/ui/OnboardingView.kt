@@ -104,6 +104,8 @@ class OnboardingView @JvmOverloads constructor(
     private var no: Button? = null
     private var detail: Button? = null
     private var summaryHeading: TextView? = null
+    private var summaryHero: FrameLayout? = null
+    private var summaryHeroIcon: ImageView? = null
     private var summaryBluetooth: TextView? = null
     private var summaryNotifications: TextView? = null
     private var summaryLocation: TextView? = null
@@ -212,7 +214,8 @@ class OnboardingView @JvmOverloads constructor(
         xiaomiChoiceSection = null; nonXiaomiNote = null; probeRow = null
         compatibilityLink = null
         autostartRow = null; autostartDivider = null
-        summaryHeading = null; summaryBluetooth = null; summaryNotifications = null; summaryLocation = null; summaryNext = null
+        summaryHeading = null; summaryHero = null; summaryHeroIcon = null
+        summaryBluetooth = null; summaryNotifications = null; summaryLocation = null; summaryNext = null
         advancedValue = null; advancedChevron = null; advancedDivider = null
         featureStatus = null; featureBlock = null; yes = null; no = null; detail = null
         compatRows = null; compatSummary = null; compatSummaryDevice = null; compatPills.clear()
@@ -223,8 +226,14 @@ class OnboardingView @JvmOverloads constructor(
         val index = OnboardingProgress.pages.indexOf(step)
         body.addView(progressBar(index), LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
             gravity = Gravity.CENTER_HORIZONTAL
-            topMargin = dimen(R.dimen.hp_onboarding_progress_top_gap)
+            topMargin = 0
         })
+        body.addView(label(0, R.style.HpText_Footnote).apply {
+            text = context.getString(R.string.ui_onboarding_step, index + 1, OnboardingProgress.pages.size)
+            gravity = Gravity.CENTER
+            setTextColor(color(R.color.hp_text_secondary))
+            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        }, rowParams().apply { topMargin = dp(8) })
         when (step) {
             OnboardingProgress.WELCOME -> welcome()
             OnboardingProgress.CONNECT -> checkPage()
@@ -1278,16 +1287,16 @@ class OnboardingView @JvmOverloads constructor(
         val heroCircle = FrameLayout(context).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(color(R.color.hp_pill_green_bg))
+                setColor(color(R.color.hp_pill_gray_bg))
             }
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
             addView(ImageView(context).apply {
-                setImageDrawable(ContextCompat.getDrawable(context, R.drawable.hp_ios_check)?.mutate()?.apply {
-                    setTint(color(R.color.hp_pill_green_text))
-                })
+                setImageDrawable(ContextCompat.getDrawable(context, R.drawable.hp_ios_ic_info)?.mutate())
                 scaleType = ImageView.ScaleType.FIT_CENTER
+                summaryHeroIcon = this
             }, FrameLayout.LayoutParams(dp(34), dp(34), Gravity.CENTER))
         }
+        summaryHero = heroCircle
         body.addView(heroCircle, LayoutParams(heroSize, heroSize).apply {
             gravity = Gravity.CENTER_HORIZONTAL
             topMargin = dp(if (compactHero) 16 else 30)
@@ -1411,6 +1420,14 @@ class OnboardingView @JvmOverloads constructor(
         notifications: OnboardingSetupChecks.Status,
         bleLocation: OnboardingSetupChecks.Status = OnboardingSetupChecks.Status.NOT_CHECKED
     ) {
+        summaryHero?.background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(color(if (granted) R.color.hp_pill_green_bg else R.color.hp_pill_gray_bg))
+        }
+        summaryHeroIcon?.setImageDrawable(ContextCompat.getDrawable(context,
+            if (granted) R.drawable.hp_ios_check else R.drawable.hp_ios_ic_info)?.mutate()?.apply {
+                if (granted) setTint(color(R.color.hp_pill_green_text))
+            })
         fun updateStatus(label: TextView?, res: Int, ready: Boolean) {
             if (label == null) return
             val target = context.getString(res)
@@ -1871,7 +1888,7 @@ class OnboardingView @JvmOverloads constructor(
                 background = GradientDrawable().apply {
                     cornerRadius = dimen(R.dimen.hp_onboarding_progress_radius).toFloat()
                     setColor(color(if (current) R.color.hp_enhancement_primary
-                        else R.color.hp_onboarding_progress_track))
+                        else R.color.hp_label2))
                 }
             }, LayoutParams(if (current) activeWidth else idleWidth, segmentHeight).apply {
                 if (index > 0) marginStart = gap

@@ -347,35 +347,16 @@ class PreferenceTransferActivity : AppCompatActivity() {
     private fun LinearLayout.bool(title: Int, value: Boolean?) {
         if (value != null) row(title, getString(if (value) R.string.transfer_on else R.string.transfer_off))
     }
-    private fun isNarrowOrLargeText(): Boolean =
-        resources.configuration.screenWidthDp < 360 || resources.configuration.fontScale > 1.2f
     /** Key-value line inside a preview card, with a divider for non-first rows. */
     private fun LinearLayout.row(title: Int, value: String) {
-        val stacked = isNarrowOrLargeText()
-        addView(object : LinearLayout(context) {
-            private val dividerPaint = IosDivider.newPaint(context)
-            override fun dispatchDraw(canvas: android.graphics.Canvas) {
-                IosDivider.draw(this, canvas, dividerPaint)
-                super.dispatchDraw(canvas)
+        addView(object : MeasuredValueRow(context, label(getString(title), R.style.HpText_Body),
+            label(value, R.style.HpText_Body_Secondary)) {
+            override fun configureOrientation(available: Int, required: Int, bounded: Boolean) {
+                val narrow = resources.configuration.screenWidthDp < 360 || resources.configuration.fontScale > 1.2f
+                // Keep the existing narrow/large-font first-measure policy; known widths use real text extents.
+                val stacked = if (bounded) required > available else narrow
+                orientation = if (stacked) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
             }
-        }.apply {
-            orientation = if (stacked) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
-            gravity = if (stacked) Gravity.START else Gravity.CENTER_VERTICAL
-            val padV = dimen(R.dimen.hp_row_v_padding)
-            setPadding(0, padV, 0, padV)
-            setWillNotDraw(false)
-            addView(label(getString(title), R.style.HpText_Body).apply {
-                layoutParams = if (stacked) params()
-                    else LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 0.38f)
-            })
-            addView(label(value, R.style.HpText_Body_Secondary).apply {
-                gravity = if (stacked) Gravity.START else Gravity.END
-                // Values get the wider share: a long value (app/device names) wraps inside
-                // its column instead of being measured at full text width and clipped.
-                layoutParams = if (stacked) params(R.dimen.hp_row_subtitle_gap)
-                    else LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 0.62f)
-                        .apply { marginStart = dimen(R.dimen.hp_row_trailing_gap) }
-            })
         }, params())
     }
     private fun compactCard(topGap: Int? = R.dimen.hp_card_gap, block: LinearLayout.() -> Unit) {
@@ -391,10 +372,14 @@ class PreferenceTransferActivity : AppCompatActivity() {
             val pad = dimen(R.dimen.hp_row_h_padding)
             setPadding(pad, pad, pad, pad)
             block()
-        }, params(R.dimen.hp_card_gap))
+        }, params())
     }
     private fun label(text: CharSequence, style: Int = R.style.HpText_Subheadline) = TextView(this).apply {
         setTextAppearance(style); this.text = text
+        if (style == R.style.HpText_SectionHeader) {
+            val horizontal = dimen(R.dimen.hp_row_h_padding)
+            setPadding(horizontal, dimen(R.dimen.hp_review_section_top_gap), horizontal, dimen(R.dimen.hp_header_bottom_gap))
+        }
     }
     private fun button(text: Int, enabled: Boolean = true, primary: Boolean = false, action: () -> Unit) = AppCompatButton(this).apply {
         setText(text); isAllCaps = false; gravity = Gravity.CENTER

@@ -78,6 +78,22 @@ class IosRow @JvmOverloads constructor(
     private val fallbackValue: String
 
     private var titleView: TextView? = null
+    private var headsetArt: ImageView? = null
+    private var headsetArtRes = 0
+
+    internal fun setHeadsetArt(resource: Int) {
+        if (kind != Kind.ACTION || headsetArtRes == resource) return
+        headsetArtRes = resource
+        if (resource == 0) { headsetArt?.visibility = View.GONE; return }
+        val image = headsetArt ?: ImageView(context).apply {
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            val size = res(R.dimen.hp_row_icon)
+            addView(this, 0, LayoutParams(size, size).apply { marginEnd = res(R.dimen.hp_row_icon_gap) })
+        }.also { headsetArt = it }
+        image.setImageResource(resource)
+        image.visibility = View.VISIBLE
+    }
     private var textColumn: LinearLayout? = null
     private var subtitleView: TextView? = null
     /** STATUS 行：详情文字（行名常驻在 [titleView]）与它前面的状态点。 */
@@ -462,7 +478,10 @@ class IosRow @JvmOverloads constructor(
             layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, res(R.dimen.hp_volume_row_min_height))
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
-                    if (fromUser) writeMediaVolume(progress)
+                    if (fromUser) {
+                        writeMediaVolume(progress)
+                        publishMediaPercent(progress.takeIf { mediaRangeKnown })
+                    }
                 }
 
                 override fun onStartTrackingTouch(sb: SeekBar?) { sliderDragging = true }
@@ -481,15 +500,33 @@ class IosRow @JvmOverloads constructor(
     private val audioManager: AudioManager?
         get() = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
 
-    private fun mediaMax(): Int =
-        (audioManager?.getStreamMaxVolume(AudioManager.STREAM_MUSIC) ?: 0).coerceAtLeast(1)
+    private var mediaRangeKnown = false
+    internal var displayedMediaVolumePercent: Int? = null
+        private set
+    internal var onMediaVolumeDisplayed: ((Int?) -> Unit)? = null
+
+    private fun mediaMax(): Int {
+        val maximum = audioManager?.getStreamMaxVolume(AudioManager.STREAM_MUSIC) ?: 0
+        mediaRangeKnown = maximum > 0
+        return maximum.coerceAtLeast(1)
+    }
+
+    private fun publishMediaPercent(current: Int?) {
+        val maximum = seekBar?.max ?: 0
+        val percent = current?.takeIf { mediaRangeKnown && maximum > 0 && it in 0..maximum }
+            ?.let { kotlin.math.round(it * 100.0 / maximum).toInt() }
+        displayedMediaVolumePercent = percent
+        onMediaVolumeDisplayed?.invoke(percent)
+    }
 
     private fun syncMediaVolume() {
         if (sliderDragging) return
         val max = mediaMax()
-        val current = audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 0
+        val observed = audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC)
+        val current = observed ?: 0
         seekBar?.max = max
         seekBar?.progress = current.coerceIn(0, max)
+        publishMediaPercent(observed)
     }
 
     /**
@@ -857,12 +894,16 @@ class IosRow @JvmOverloads constructor(
             (kind != Kind.SLIDER || readSlider() in rangeMin..rangeMax)
         isEnabled = enabled
         // A readable "未读取" replaces the thumb, so it needs no extra disabled wash.
-        alpha = if (enabled || (kind == Kind.SWITCH && !switchValueKnown)) 1f else DISABLED_ALPHA
+        alpha = 1f
+        if (kind == Kind.ACTION) titleView?.setTextColor(ContextCompat.getColor(context,
+            if (enabled) R.color.hp_action_text else R.color.hp_label2))
         // 开关是**子 View**,父布局置灰不会把点击一起收掉 —— 只改 isEnabled 的话,断连时开关
         // 看着是灰的,手指按下去 IosSwitch 仍会自己翻一次并回调 commitBool,留下一个"离线也能
         // 拨动"的假象。显式把子开关也置成不可用,视觉与可点性才一致。
         switchView?.isEnabled = enabled
         seekBar?.isEnabled = enabled
+        switchView?.alpha = if (enabled) 1f else DISABLED_ALPHA
+        seekBar?.alpha = if (enabled) 1f else DISABLED_ALPHA
         if (!enabled && kind == Kind.SLIDER) {
             discardPendingWrite()
             sliderDragging = false

@@ -25,7 +25,7 @@ open class SystemSurfacePreviewView @JvmOverloads protected constructor(
         orientation = VERTICAL
         setBackgroundResource(R.color.hp_bt_preview_bg)
         val margin = resources.getDimensionPixelSize(R.dimen.hp_page_margin)
-        setPaddingRelative(margin, dp(20), margin,
+        setPaddingRelative(margin, dp(12), margin,
             resources.getDimensionPixelSize(R.dimen.hp_page_bottom_padding))
         addView(label(headline, R.style.HpText_BluetoothPreviewHeadline).apply {
             isAccessibilityHeading = true
@@ -42,11 +42,11 @@ open class SystemSurfacePreviewView @JvmOverloads protected constructor(
             clipToOutline = true
             isClickable = false
             isFocusable = false
-        }, params(24))
+        }, params(16))
         addView(label(caption, R.style.HpText_BluetoothPreviewFootnote).apply {
             gravity = Gravity.CENTER
         }, params(smallGap))
-        if (detail != 0) addView(label(detail, R.style.HpText_BluetoothPreviewSecondary), params(22))
+        if (detail != 0) addView(label(detail, R.style.HpText_BluetoothPreviewSecondary), params(16))
         addView(AppCompatButton(context).apply {
             tag = "preview-support"
             setText(R.string.bt_preview_support_action)

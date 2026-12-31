@@ -246,15 +246,18 @@ class SystemEnhancementsView @JvmOverloads constructor(
         val items = EnhancementSetupChecklist.evaluate(snapshot, SystemClock.elapsedRealtime(),
             hostFacts.mapValues { it.value.installed }, paused = paused)
         setupItems = items
+        val readyCount = items.count { it.environmentReady }
         runtimeTitle.setText(if (paused) R.string.enhanced_setup_access_paused else R.string.enhanced_setup_access_on)
         runtimeDetail.text = if (paused) context.getString(R.string.enhanced_setup_paused_detail)
-            else context.getString(R.string.enhanced_setup_ready_count, items.count { it.environmentReady })
+            else context.getString(R.string.enhanced_setup_ready_count, readyCount)
         runtimeBadge.background = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
-            setColor(color(if (paused) R.color.hp_pill_gray_bg else R.color.hp_enhancement_success_bg))
+            setColor(color(if (paused || readyCount == 0) R.color.hp_pill_gray_bg else R.color.hp_enhancement_success_bg))
         }
-        runtimeBadgeIcon.setImageResource(if (paused) R.drawable.hp_ios_ic_status_pause else R.drawable.hp_ios_ic_status_ok)
-        runtimeBadgeIcon.setColorFilter(color(if (paused) R.color.hp_pill_gray_text else R.color.hp_enhancement_success))
+        runtimeBadgeIcon.setImageResource(when { paused -> R.drawable.hp_ios_ic_status_pause
+            readyCount == 0 -> R.drawable.hp_ios_ic_info; else -> R.drawable.hp_ios_ic_status_ok })
+        if (!paused && readyCount == 0) runtimeBadgeIcon.clearColorFilter()
+        else runtimeBadgeIcon.setColorFilter(color(if (paused) R.color.hp_pill_gray_text else R.color.hp_enhancement_success))
         runtimeAction.setText(if (paused) R.string.enhancement_resume_action else R.string.enhancement_pause_action)
         runtimeAction.setTextColor(color(if (paused) R.color.hp_text_tint else R.color.hp_red))
         val collapseUnsupported = items.count { it.state == EnhancementSetupChecklist.State.UNSUPPORTED } >= 2

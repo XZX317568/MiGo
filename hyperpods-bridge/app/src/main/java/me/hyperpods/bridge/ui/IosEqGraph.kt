@@ -38,15 +38,26 @@ class IosEqGraph @JvmOverloads constructor(
         strokeWidth = resources.displayMetrics.density * 0.33f
         color = ContextCompat.getColor(context, R.color.hp_separator)
     }
+    private val reference = Paint(grid).apply {
+        strokeWidth = resources.displayMetrics.density
+        color = ContextCompat.getColor(context, R.color.hp_label2)
+    }
+    private val nodeOutline = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 2f * resources.displayMetrics.density
+        color = ContextCompat.getColor(context, R.color.hp_card_bg)
+    }
     private val nodePaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textSize = resources.getDimension(R.dimen.hp_text_footnote)
-        color = ContextCompat.getColor(context, R.color.hp_label2)
+        color = ContextCompat.getColor(context, R.color.hp_text_primary)
         textAlign = Paint.Align.CENTER
     }
     private val messagePaint = TextPaint(labelPaint).apply {
         // StaticLayout handles ALIGN_CENTER internally; Paint.Align.LEFT avoids shifting off-center.
         textAlign = Paint.Align.LEFT
+        textSize = resources.getDimension(R.dimen.hp_text_body)
+        typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
     }
 
     private val labels = arrayOf(
@@ -61,6 +72,7 @@ class IosEqGraph @JvmOverloads constructor(
     private var unavailableLayout: StaticLayout? = null
     private var unavailableLayoutWidth = -1
     private var unavailableLayoutText: String? = null
+    private var knownLayoutHeight: Int? = null
 
     // Geometry and drawing objects are owned by the View, never allocated per frame.
     private val curvePath = Path()
@@ -112,7 +124,7 @@ class IosEqGraph @JvmOverloads constructor(
         set(value) {
             field = value
             if (!value) cancelDrag()
-            alpha = if (value) 1f else DISABLED_ALPHA
+            alpha = 1f
             invalidate()
         }
 
@@ -121,6 +133,9 @@ class IosEqGraph @JvmOverloads constructor(
         if (dragging >= 0) return
         unavailableMessage = null
         unavailableLayout = null
+        knownLayoutHeight?.let { original ->
+            layoutParams?.takeIf { it.height != original }?.let { it.height = original; layoutParams = it }
+        }
         bands[0] = low.coerceIn(0, 100); bands[1] = mid.coerceIn(0, 100); bands[2] = high.coerceIn(0, 100)
         invalidate()
         // 2026-10-20 审查 S3-1：读屏文本要跟着服务端回报的值走，否则从别处（另一台设备 / 页面重进）
@@ -133,6 +148,11 @@ class IosEqGraph @JvmOverloads constructor(
         unavailableMessage = message.toString()
         unavailableLayout = null
         graphEnabled = false
+        layoutParams?.takeIf { it.height > 0 }?.let { params ->
+            if (knownLayoutHeight == null) knownLayoutHeight = params.height
+            val compact = resources.getDimensionPixelSize(R.dimen.hp_eq_unread_height)
+            if (params.height != compact) { params.height = compact; layoutParams = params }
+        }
         // Keep the status text readable; only a known inactive curve is dimmed.
         alpha = 1f
         updateA11yDescription()
@@ -210,6 +230,7 @@ class IosEqGraph @JvmOverloads constructor(
             val x = bounds.xForBand(i)
             canvas.drawLine(x, bounds.top, x, bounds.bottom, grid)
         }
+        canvas.drawLine(bounds.left, bounds.yForValue(50), bounds.right, bounds.yForValue(50), reference)
 
         for (i in 0..2) {
             nodeXs[i] = bounds.xForBand(i)
@@ -223,12 +244,14 @@ class IosEqGraph @JvmOverloads constructor(
             val middle = (nodeXs[i] + nodeXs[i + 1]) / 2f
             curvePath.cubicTo(middle, nodeYs[i], middle, nodeYs[i + 1], nodeXs[i + 1], nodeYs[i + 1])
         }
+        curve.alpha = if (graphEnabled) 255 else (255 * DISABLED_ALPHA).toInt()
         canvas.drawPath(curvePath, curve)
 
         // 三个节点
         for (i in 0..2) {
             nodePaint.color = curve.color
             canvas.drawCircle(nodeXs[i], nodeYs[i], nodeRadius, nodePaint)
+            canvas.drawCircle(nodeXs[i], nodeYs[i], nodeRadius - nodeOutline.strokeWidth / 2f, nodeOutline)
         }
 
         // 频段标签

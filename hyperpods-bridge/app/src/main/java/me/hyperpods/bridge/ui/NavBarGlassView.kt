@@ -68,6 +68,7 @@ class NavBarGlassView @JvmOverloads constructor(
     private var cachedHeight = -1
     private var maskShader: Shader? = null
     private var veilShader: Shader? = null
+    private var fallbackShader: Shader? = null
     private var drawing = false
 
     init {
@@ -107,6 +108,13 @@ class NavBarGlassView @JvmOverloads constructor(
             floatArrayOf(0f, 0.50f, 0.70f, 0.88f, 1f),
             Shader.TileMode.CLAMP,
         )
+        // Software/unsupported blur must cover the title, not merely tint text behind it.
+        // Keep the same scroll ramp; only the final 26dp dissolves into the page.
+        val fadeStart = ((fh - resources.getDimension(R.dimen.hp_nav_fallback_fade)) / fh).coerceIn(0.001f, 0.999f)
+        fallbackShader = LinearGradient(0f, 0f, 0f, fh,
+            intArrayOf(ColorUtils.setAlphaComponent(baseTintColor, 255),
+                ColorUtils.setAlphaComponent(baseTintColor, 255), ColorUtils.setAlphaComponent(baseTintColor, 0)),
+            floatArrayOf(0f, fadeStart, 1f), Shader.TileMode.CLAMP)
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -148,8 +156,8 @@ class NavBarGlassView @JvmOverloads constructor(
 
             // Soft tint veil preserves sharp nav-title legibility over blurred content
             // and acts as the graceful fallback when RenderEffect blur is unavailable.
-            tintPaint.shader = veilShader
-            tintPaint.alpha = if (renderedBlur) layerAlpha else (layerAlpha * 1.0f).toInt().coerceIn(0, 255)
+            tintPaint.shader = if (renderedBlur) veilShader else fallbackShader
+            tintPaint.alpha = layerAlpha
             canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), tintPaint)
         } finally {
             drawing = false

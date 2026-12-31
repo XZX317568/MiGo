@@ -23,10 +23,10 @@
     <dimen name="hp_header_bottom_gap">8dp</dimen>
 
     <dimen name="hp_card_radius">24dp</dimen>
-    <dimen name="hp_card_gap">24dp</dimen>
+    <dimen name="hp_card_gap">18dp</dimen>
 
     <dimen name="hp_row_min_height">52dp</dimen>
-    <dimen name="hp_row_h_padding">20dp</dimen>
+    <dimen name="hp_row_h_padding">16dp</dimen>
     <dimen name="hp_row_v_padding">11dp</dimen>
     <dimen name="hp_separator_height">0.33dp</dimen>
     <dimen name="hp_eq_graph_height">240dp</dimen>
@@ -49,9 +49,9 @@
     <dimen name="hp_hero_case_gap">32dp</dimen>
     <dimen name="hp_detail_max_width">800dp</dimen>
     <dimen name="hp_hero_top_padding">16dp</dimen>
-    <dimen name="hp_hero_bottom_padding">24dp</dimen>
+    <dimen name="hp_hero_bottom_padding">10dp</dimen>
     <dimen name="hp_hero_battery_gap">10dp</dimen>
-    <dimen name="hp_hero_pct_gap">2dp</dimen>
+    <dimen name="hp_hero_pct_gap">4dp</dimen>
 
     <dimen name="hp_row_subtitle_gap">3dp</dimen>
     <dimen name="hp_row_icon">24dp</dimen>
@@ -87,7 +87,7 @@
     <dimen name="hp_battery_track_height">12dp</dimen>
     <dimen name="hp_battery_radius">3.5dp</dimen>
 
-    <dimen name="hp_volume_row_icon">16dp</dimen>
+    <dimen name="hp_volume_row_icon">20dp</dimen>
     <dimen name="hp_volume_row_icon_gap">12dp</dimen>
     <dimen name="hp_volume_row_min_height">52dp</dimen>
     <dimen name="hp_volume_row_slider_gap">8dp</dimen>
@@ -124,4 +124,7 @@
     <dimen name="hp_hero_product_width">200dp</dimen>
     <dimen name="hp_hero_product_height">140dp</dimen>
     <dimen name="hp_review_hero_art_height">92dp</dimen>
+    <dimen name="hp_eq_unread_height">120dp</dimen>
+    <dimen name="hp_review_section_top_gap">20dp</dimen>
+    <dimen name="hp_nav_fallback_fade">26dp</dimen>
 </resources>

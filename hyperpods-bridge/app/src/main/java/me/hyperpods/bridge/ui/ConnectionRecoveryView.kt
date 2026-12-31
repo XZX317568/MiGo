@@ -170,17 +170,17 @@ class ConnectionRecoveryView @JvmOverloads constructor(
         spinner.layoutParams = LayoutParams(spinSize, spinSize).apply { marginEnd = indicatorGap }
 
         title.gravity = Gravity.START
-        title.setTextSize(TypedValue.COMPLEX_UNIT_PX, resources.getDimension(R.dimen.hp_text_subheadline))
+        title.setTextSize(TypedValue.COMPLEX_UNIT_PX, resources.getDimension(R.dimen.hp_text_body))
         title.setTextColor(ContextCompat.getColor(context, R.color.hp_text_primary))
         title.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        title.maxLines = 1
-        title.ellipsize = TextUtils.TruncateAt.END
+        title.maxLines = 2
+        title.ellipsize = null
 
         detail.gravity = Gravity.START
         detail.setTextSize(TypedValue.COMPLEX_UNIT_PX, resources.getDimension(R.dimen.hp_text_footnote))
         detail.setTextColor(ContextCompat.getColor(context, R.color.hp_text_secondary))
         detail.maxLines = 2
-        detail.ellipsize = TextUtils.TruncateAt.END
+        detail.ellipsize = null
 
         textColumn.addView(title, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         textColumn.addView(detail, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {

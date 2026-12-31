@@ -53,7 +53,9 @@ class TransparencyTuningView(context: Context) : LinearLayout(context) {
         }
         val editable = state.canEdit && value.enabled
         card {
-            addView(label(R.string.transparency_gain_group, R.style.HpText_Body).apply { isAccessibilityHeading = true }, params())
+            addView(label(R.string.transparency_gain_group, R.style.HpText_Body).apply {
+                isAccessibilityHeading = true;typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+            }, params())
             slider(R.string.transparency_amplification, R.string.transparency_amplification_hint,
                 value.amplification, -value.amplificationLimit, value.amplificationLimit, editable) { TransparencyEdit.Amplification(it) }
             addView(divider(), params(R.dimen.hp_connection_action_gap))
@@ -63,7 +65,9 @@ class TransparencyTuningView(context: Context) : LinearLayout(context) {
         }
         for (ear in TransparencyEar.entries) card {
             addView(label(if (ear == TransparencyEar.LEFT) R.string.transparency_left else R.string.transparency_right,
-                R.style.HpText_Body).apply { isAccessibilityHeading = true }, params())
+                R.style.HpText_Body).apply {
+                    isAccessibilityHeading = true;typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+                }, params())
             slider(R.string.transparency_tone, R.string.transparency_tone_hint, value.tone(ear), -1f, 1f, editable,
                 earLabel = ear) { TransparencyEdit.Tone(ear, it) }
             addView(divider(), params(R.dimen.hp_connection_action_gap))
@@ -81,8 +85,11 @@ class TransparencyTuningView(context: Context) : LinearLayout(context) {
         val name = if (earLabel == null) context.getString(title) else context.getString(R.string.transparency_ear_control,
             context.getString(if (earLabel == TransparencyEar.LEFT) R.string.transparency_left else R.string.transparency_right), context.getString(title))
         var draft = current
-        val text = TextView(context).apply { setTextAppearance(R.style.HpText_Body); text = valueText(name, draft) }
-        addView(text, params(R.dimen.hp_card_gap))
+        val text = TextView(context).apply {
+            setTextAppearance(R.style.HpText_Body); text = valueText(name, draft)
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL);fontFeatureSettings = "tnum"
+        }
+        addView(text, params(R.dimen.hp_connection_action_gap))
         addView(label(hint), params(R.dimen.hp_footer_top_gap))
         val apply = button(R.string.transparency_apply, false) { onEdit?.invoke(edit(draft)) }.apply {
             contentDescription = context.getString(R.string.transparency_apply_control, name)
@@ -209,7 +216,7 @@ class TransparencyTuningView(context: Context) : LinearLayout(context) {
         elevation = 0f
         if (primary) setTextColor(context.getColor(android.R.color.white))
         else setTextColor(context.getColorStateList(R.color.hp_action_text))
-        val surface = if (primary) R.color.hp_enhancement_primary else R.color.hp_segment_bg
+        val surface = if (primary) R.color.hp_enhancement_primary else R.color.hp_card_bg
         val shape = { color: Int -> GradientDrawable().apply {
             cornerRadius = resources.getDimension(R.dimen.hp_pill_radius)
             setColor(context.getColor(color))
