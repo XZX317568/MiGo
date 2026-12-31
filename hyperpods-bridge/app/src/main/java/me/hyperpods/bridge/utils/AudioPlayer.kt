@@ -198,7 +198,6 @@ object AudioPlayer {
         // 灌进同一副耳机，而且 App 的 stopAll() 停不掉设置进程那条。起播前先请"对方"停掉。
         val startedAt = SystemClock.elapsedRealtimeNanos()
         ensurePeerStopReceiver(context)
-        askPeerToStop(context, startedAt)
 
         val player = try {
             AudioTrack.Builder()
@@ -287,6 +286,8 @@ object AudioPlayer {
                 stopAllLocked()
                 false
             } else {
+                // 只有受保护启动成功才接管对方；构建、指路或静音装载失败不能取消对方的查找。
+                askPeerToStop(context, startedAt)
                 true
             }
         } catch (_: Throwable) {
