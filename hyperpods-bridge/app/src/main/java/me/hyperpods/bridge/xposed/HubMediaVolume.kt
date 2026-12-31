@@ -100,7 +100,13 @@ internal class HubMediaVolume(root: View, slider: SeekBar, face: HubVolumeFace) 
             // A readback repaint is not a new host write. Native host updates still delegate.
             if (!synchronizing) original?.onProgressChanged(bar, progress, fromUser)
             if (fromUser && !closed) {
-                if (original == null) try { audio.setStreamVolume(AudioManager.STREAM_MUSIC, progress, 0) }
+                if (original == null) try {
+                    val min = audio.getStreamMinVolume(AudioManager.STREAM_MUSIC)
+                    val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                    val fraction = if (bar.max <= bar.min) 0f else
+                        (progress - bar.min).coerceIn(0, bar.max - bar.min).toFloat() / (bar.max - bar.min)
+                    audio.setStreamVolume(AudioManager.STREAM_MUSIC, min + (fraction * (max - min)).toInt(), 0)
+                }
                 catch (e: SecurityException) {
                     android.util.Log.w("HyperPods/HubVolume", "Host media volume write denied", e)
                     android.widget.Toast.makeText(context, "系统拒绝音量调节", android.widget.Toast.LENGTH_SHORT).show()
@@ -114,7 +120,10 @@ internal class HubMediaVolume(root: View, slider: SeekBar, face: HubVolumeFace) 
     }
     private val visibility = PageVisibilityWake(refresh = { start() }, hidden = { stop() })
 
-    init { style(slider); slider.setOnSeekBarChangeListener(wrapper); visibility.observe(root); sync() }
+    init {
+        try { style(slider); slider.setOnSeekBarChangeListener(wrapper); visibility.observe(root); sync() }
+        catch (e: RuntimeException) { close(); throw e }
+    }
 
     private fun style(bar: SeekBar) {
         bar.thumb = null; bar.tickMark = null; bar.progressDrawable = ColorDrawable(Color.TRANSPARENT)
@@ -136,9 +145,9 @@ internal class HubMediaVolume(root: View, slider: SeekBar, face: HubVolumeFace) 
         val value = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
         val state = HubVolumeState(value, min, max, audio.isStreamMute(AudioManager.STREAM_MUSIC))
         faceRef.get()?.state = state
-        if (original == null) { bar.min = min; bar.max = max }
-        // Preserve a host callback that uses 0..100 instead of stream steps.
-        val actualFraction = if (max <= min) 0f else (value - min).toFloat() / (max - min)
+        // Never borrow the stream's range, even without a listener: the ROM may install one later.
+        // Both our fallback writes and readback map through the host's live, valid range.
+        val actualFraction = if (max <= min) 0f else (value - min).coerceIn(0, max - min).toFloat() / (max - min)
         val position = bar.min + (actualFraction * (bar.max - bar.min)).toInt()
         if (bar.progress != position) {
             synchronizing = true
@@ -148,28 +157,37 @@ internal class HubMediaVolume(root: View, slider: SeekBar, face: HubVolumeFace) 
     private fun requestSync() { if (!closed) { handler.removeCallbacks(update); handler.post(update) } }
     private fun start() {
         if (closed || observing) return
-        val filter = IntentFilter("android.media.VOLUME_CHANGED_ACTION").apply { addAction("android.media.STREAM_MUTE_CHANGED_ACTION") }
-        if (android.os.Build.VERSION.SDK_INT >= 33) context.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED)
-        else context.registerReceiver(receiver, filter)
-        observing = true
-        context.contentResolver.registerContentObserver(Settings.System.CONTENT_URI, true, observer)
-        sync()
+        try {
+            val filter = IntentFilter("android.media.VOLUME_CHANGED_ACTION").apply { addAction("android.media.STREAM_MUTE_CHANGED_ACTION") }
+            if (android.os.Build.VERSION.SDK_INT >= 33) context.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED)
+            else context.registerReceiver(receiver, filter)
+            observing = true
+            context.contentResolver.registerContentObserver(Settings.System.CONTENT_URI, true, observer)
+            sync()
+        } catch (e: RuntimeException) {
+            runCatching { stop() }.onFailure { android.util.Log.w("HyperPods/HubVolume", "Volume observation cleanup failed", it) }
+            android.util.Log.w("HyperPods/HubVolume", "Volume observation unavailable", e)
+        }
     }
     private fun stop() {
         handler.removeCallbacks(update)
         if (!observing) return
-        context.unregisterReceiver(receiver); context.contentResolver.unregisterContentObserver(observer)
         observing = false
+        try { context.unregisterReceiver(receiver) }
+        finally { context.contentResolver.unregisterContentObserver(observer) }
     }
     fun close() {
         if (closed) return
-        closed = true; stop(); visibility.clear()
-        sliderRef.get()?.let { bar ->
-            if (listener(bar) === wrapper) bar.setOnSeekBarChangeListener(original)
-            bar.thumb = thumb; bar.tickMark = tick; bar.progressDrawable = progressDrawable; bar.background = background
-            bar.setPadding(padding[0], padding[1], padding[2], padding[3]); bar.thumbOffset = thumbOffset
+        closed = true
+        try { stop() } finally {
+            visibility.clear()
+            sliderRef.get()?.let { bar ->
+                if (listener(bar) === wrapper) bar.setOnSeekBarChangeListener(original)
+                bar.thumb = thumb; bar.tickMark = tick; bar.progressDrawable = progressDrawable; bar.background = background
+                bar.setPadding(padding[0], padding[1], padding[2], padding[3]); bar.thumbOffset = thumbOffset
+            }
+            original = null
         }
-        original = null
     }
     private fun listener(bar: SeekBar): SeekBar.OnSeekBarChangeListener? =
         XposedHelpers.getObjectField(bar, "mOnSeekBarChangeListener") as? SeekBar.OnSeekBarChangeListener

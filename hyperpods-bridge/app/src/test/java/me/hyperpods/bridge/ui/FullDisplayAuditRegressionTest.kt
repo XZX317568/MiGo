@@ -118,7 +118,7 @@ class FullDisplayAuditRegressionTest {
 
     @Test
     fun buildMarkMatchesCurrentPreview() {
-        assertEquals("20261231-islandart1", FeatureUiInjector.BUILD_MARK)
+        assertEquals("20270101-hubfix1", FeatureUiInjector.BUILD_MARK)
     }
 
     @Test

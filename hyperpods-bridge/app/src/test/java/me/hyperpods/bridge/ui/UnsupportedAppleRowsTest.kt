@@ -24,7 +24,9 @@ import java.io.File
  *   并且**用合成样例自测这两个剥除器**（见文件末的守卫自测），确保它没在"把所有东西都剥光"
  *   从而让主断言空转。
  *
- * 用户可见文案没有豁免；能力说明不能承诺尚未实现的听力测试。
+ * Apple 设置页及全局布局仍无可见入口豁免；能力说明不能承诺尚未实现的听力测试。
+ * 原生融合卡片的 Android 系统空间控制只允许下列精确用途：卡片标题与真实能力/回读提示。
+ * 白名单同时钉住文件、作用域、完整表达式与出现次数；不放行整个文件或同词的其它入口。
  * `FeatureUiInjector.SECTION_APPLE_SOURCE` 的出处登记属于代码文档，
  * 以 `Apple：` / `自有：` 开头，并单独约束数量，不作为可见入口检查。
  */
@@ -80,6 +82,61 @@ class UnsupportedAppleRowsTest {
      * 数字钉死：以后谁再加一条提到"头部动作"的出处串，这里先红，逼人来做决定。
      */
     private val allowedProvenanceHits = 0 // review-01 的用途归组不再重复已淘汰功能名。
+
+    private data class NativeSpatialUse(val file: String, val scope: String, val expression: String, val count: Int = 1)
+    private val nativeSpatialUses = listOf(
+        NativeSpatialUse("NativeHubControlCard.kt", "class NativeHubControlCard(",
+            """val spatial = section(local("空间音频", "Spatial audio"), "hub_spatial_section")"""),
+        NativeSpatialUse("HubSpatialAudio.kt", "override fun read(): HubSpatialState", """HubSpatialState(null, false, false, "此系统不支持可核实的空间音频控制")"""),
+        NativeSpatialUse("HubSpatialAudio.kt", "override fun read(): HubSpatialState", """HubSpatialState(null, false, false, "宿主缺少空间音频控制权限")"""),
+        NativeSpatialUse("HubSpatialAudio.kt", "override fun read(): HubSpatialState", """"系统空间音频引擎不支持此耳机""""),
+        NativeSpatialUse("HubSpatialAudio.kt", "override fun read(): HubSpatialState", """HubSpatialState(null, false, false, "宿主空间音频接口不可用：${'$'}{e.cause?.javaClass?.simpleName ?: e.javaClass.simpleName}")"""),
+        NativeSpatialUse("HubSpatialAudio.kt", "override fun read(): HubSpatialState", """HubSpatialState(null, false, false, "宿主空间音频调用被系统拒绝")"""),
+        NativeSpatialUse("HubSpatialAudio.kt", "override fun read(): HubSpatialState", """HubSpatialState(null, false, false, "宿主空间音频回读失败：${'$'}{e.javaClass.simpleName}")"""),
+        NativeSpatialUse("HubSpatialAudio.kt", "override fun read(): HubSpatialState", """HubSpatialState(null, false, false, "宿主空间音频接口不可用：${'$'}{e.javaClass.simpleName}")"""),
+        NativeSpatialUse("HubSpatialAudio.kt", "override fun write(mode: HubSpatialMode)", """throw UnsupportedOperationException("此系统不支持可核实的空间音频控制")"""),
+        NativeSpatialUse("HubSpatialAudio.kt", "override fun write(mode: HubSpatialMode)", """check(state.writable && (mode != HubSpatialMode.TRACKED || state.trackingSupported)) { state.reason ?: "空间音频不可用" }"""),
+        NativeSpatialUse("HubSpatialAudio.kt", "override fun observe(changed: () -> Unit)", """throw IllegalStateException("空间音频状态监听不可用", e)""", 2),
+        NativeSpatialUse("HubSpatialAudio.kt", "private val confirm = Runnable", """message("空间音频未生效，请检查系统能力与播放内容")"""),
+        NativeSpatialUse("HubSpatialAudio.kt", "private fun read(): HubSpatialState", """HubSpatialState(null, false, false, "宿主空间音频回读失败：${'$'}{e.javaClass.simpleName}")"""),
+        NativeSpatialUse("HubSpatialAudio.kt", "private fun read(): HubSpatialState", """HubSpatialState(null, false, false, "宿主空间音频接口不可用：${'$'}{e.javaClass.simpleName}")"""),
+        NativeSpatialUse("HubSpatialAudio.kt", "private fun select(mode: HubSpatialMode)", """message(e.cause?.message ?: e.message ?: "空间音频控制失败")""", 2),
+        NativeSpatialUse("HubSpatialAudio.kt", "private fun start()", """message(e.message ?: "空间音频监听失败")""", 2)
+    )
+
+    private fun scopeRange(source: String, marker: String): IntRange? {
+        val start = source.indexOf(marker).takeIf { it >= 0 } ?: return null
+        // Expression-bodied read() includes its catch clauses; it ends at the next function.
+        if (marker == "private fun read(): HubSpatialState") {
+            val end = source.indexOf("fun refresh()", start).takeIf { it >= 0 } ?: return null
+            return start until end
+        }
+        val brace = source.indexOf('{', start).takeIf { it >= 0 } ?: return null
+        var depth = 0
+        for (i in brace until source.length) {
+            when (source[i]) { '{' -> depth++; '}' -> if (--depth == 0) return start..i }
+        }
+        return null
+    }
+
+    private fun nativeSpatialRanges(file: String, source: String): List<IntRange> =
+        nativeSpatialUses.filter { it.file == file }.flatMap { use ->
+            val scope = scopeRange(source, use.scope) ?: return@flatMap emptyList()
+            val matches = Regex(Regex.escape(use.expression)).findAll(source).filter { it.range.first in scope && it.range.last in scope }.toList()
+            if (matches.size != use.count) emptyList() else matches.map { it.range }
+        }
+
+    private fun nativeSpatialAllowed(term: String, literal: IntRange, ranges: List<IntRange>): Boolean =
+        term == "空间音频" && ranges.any { literal.first in it && literal.last in it }
+
+    private fun injectedViolations(file: String, source: String): List<String> {
+        val stripped = stripKotlinComments(source)
+        val ranges = nativeSpatialRanges(file, stripped)
+        return Regex("\"([^\"\n]*)\"").findAll(stripped).flatMap { literal ->
+            forbidden.filter { literal.groupValues[1].contains(it) && !isProvenanceRecord(literal.groupValues[1]) &&
+                !nativeSpatialAllowed(it, literal.range, ranges) }
+        }.toList()
+    }
 
     // ── 三个扫描面 ────────────────────────────────────────────────────────────
 
@@ -152,10 +209,14 @@ class UnsupportedAppleRowsTest {
         val provenanceHits = linkedSetOf<String>()
         var literals = 0
         for (file in files) {
-            for (literal in stringLiterals(stripKotlinComments(file.readText()))) {
+            val stripped = stripKotlinComments(file.readText())
+            val ranges = nativeSpatialRanges(file.name, stripped)
+            for (match in Regex("\"([^\"\n]*)\"").findAll(stripped)) {
+                val literal = match.groupValues[1]
                 literals++
                 for (term in forbidden) {
                     if (!literal.contains(term)) continue
+                    if (nativeSpatialAllowed(term, match.range, ranges)) continue
                     if (isProvenanceRecord(literal)) {
                         provenanceHits += "${file.name}: $literal"
                     } else {
@@ -174,6 +235,24 @@ class UnsupportedAppleRowsTest {
                 "要放新的出处串就同时更新 allowedProvenanceHits 并写清理由：",
             allowedProvenanceHits, provenanceHits.size
         )
+        for (file in files.filter { f -> nativeSpatialUses.any { it.file == f.name } }) {
+            assertEquals("精确原生卡片用途白名单必须全部命中且没有增量", nativeSpatialUses.filter { it.file == file.name }.sumOf { it.count },
+                nativeSpatialRanges(file.name, stripKotlinComments(file.readText())).size)
+        }
+    }
+
+    @Test fun nativeCardAllowanceRejectsApplePagesPersonalizationAndOtherUses() {
+        val section = """val spatial = section(local("空间音频", "Spatial audio"), "hub_spatial_section")"""
+        val card = "class NativeHubControlCard(context: Context) { init { $section } }"
+        assertEquals(emptyList<String>(), injectedViolations("NativeHubControlCard.kt", card))
+        assertEquals(listOf("空间音频"), injectedViolations("FeatureUiInjector.kt", card))
+        assertEquals(listOf("空间音频"), injectedViolations("NativeHubControlCard.kt", "class NativeHubControlCard() { val unrelated = \"空间音频\" }"))
+        assertEquals(listOf("空间音频", "个性化空间音频"), injectedViolations("NativeHubControlCard.kt", card.replace("\"空间音频\"", "\"个性化空间音频\"")))
+        assertEquals(listOf("空间音频", "空间音频"), injectedViolations("NativeHubControlCard.kt", "class NativeHubControlCard() { $section; $section }"))
+        for (term in forbidden.filter { it != "空间音频" }) {
+            assertTrue("其它全局禁项仍要拦截：$term", injectedViolations("NativeHubControlCard.kt", "class NativeHubControlCard() { val row = \"$term\" }").contains(term))
+        }
+        assertEquals(listOf("空间音频"), injectedViolations("HubSpatialAudio.kt", "fun appleSettings() { message(\"空间音频控制失败\") }"))
     }
 
     // ── 守卫自测：证明上面的剥除器真的在工作（否则主断言可能是空转）─────────────

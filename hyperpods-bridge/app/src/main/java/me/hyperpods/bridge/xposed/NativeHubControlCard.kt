@@ -204,26 +204,34 @@ internal class NativeHubControlCard(context: Context, private val module: Contex
 /** Saves the host's real callbacks and slots, and restores them only to the same unrebuilt card. */
 internal class NativeHubCardMount private constructor(root: View, parent: ViewGroup, body: NativeHubControlCard,
     private val originals: List<View>, private val slots: List<Slot>, private val owns: (View) -> Boolean,
-    slider: SeekBar, spatialEngine: HubSpatialEngine) {
+    private val restoreContent: () -> Unit) {
     private val rootRef = WeakReference(root)
     private val parentRef = WeakReference(parent)
     private val bodyRef = WeakReference(body)
-    private val volume = HubMediaVolume(root, slider, body.volumeFace)
-    private val spatial = HubSpatialAudio(root, body.spatialCells, spatialEngine) { rootRef.get()?.let(owns) == true }
+    private var volume: HubMediaVolume? = null
+    private var spatial: HubSpatialAudio? = null
     private var closed = false
+    private fun initialize(root: View, slider: SeekBar, engine: HubSpatialEngine) {
+        val body = requireNotNull(bodyRef.get())
+        volume = HubMediaVolume(root, slider, body.volumeFace)
+        spatial = HubSpatialAudio(root, body.spatialCells, engine) { rootRef.get()?.let(owns) == true }
+    }
     fun current() = !closed && bodyRef.get()?.parent === parentRef.get()
     fun show(snapshot: ControlUiSnapshot) {
         if (closed || rootRef.get()?.let(owns) != true) return
-        bodyRef.get()?.show(snapshot); volume.refresh(); spatial.refresh()
+        bodyRef.get()?.show(snapshot); volume?.refresh(); spatial?.refresh()
     }
     fun close(restore: Boolean = true) {
         if (closed) return
-        closed = true; volume.close(); spatial.close()
+        closed = true
+        runCatching { volume?.close() }.onFailure { android.util.Log.w("HyperPods/HubCard", "Volume cleanup failed", it) }
+        runCatching { spatial?.close() }.onFailure { android.util.Log.w("HyperPods/HubCard", "Spatial cleanup failed", it) }
+        volume = null; spatial = null
         val body = bodyRef.get()
         val parent = parentRef.get()
         val canRestore = restore && body?.parent === parent && parent != null &&
             (0 until parent.childCount).all { parent.getChildAt(it) === body || parent.getChildAt(it).tag == NativeHubPeerAudio.TAG }
-        if (canRestore) slots.forEach { it.restore() }
+        if (canRestore) { slots.forEach { it.restore() }; restoreContent() }
         (body?.parent as? ViewGroup)?.removeView(body)
         if (canRestore) originals.forEachIndexed { i, v ->
             // Slider and More Settings were restored out of the body first. Put those same
@@ -255,23 +263,40 @@ internal class NativeHubCardMount private constructor(root: View, parent: ViewGr
             if (!knownTitle || !product) return null
             val originals = (0 until parent.childCount).map { parent.getChildAt(it) }.filter { it.tag != NativeHubPeerAudio.TAG }
             val slots = (listOf(slider, moreBranch) + cells.map { it.second }).map(::Slot)
-            val module = if (root.context.packageName == BuildConfig.APPLICATION_ID) root.context
-                else root.context.createPackageContext(BuildConfig.APPLICATION_ID, 0)
-            val body = NativeHubControlCard(root.context, module, slider, moreBranch, cells)
-            // Only this card's old find-sound views are disarmed; protocol and other pages remain.
-            originals.flatMap { NativeHubControlCard.walk(it) }.filterIsInstance<TextView>().filter {
-                it.text?.toString()?.trim() in setOf("响铃查找", "Ring to find", "Find by sound")
-            }.forEach { label ->
-                var v: View = label
-                while (!v.isClickable && v.parent is View && v.parent !== parent) v = v.parent as View
-                NativeHubControlCard.walk(v).forEach { it.setOnClickListener(null); it.setOnLongClickListener(null) }
+            val restoreContent = HostViewRestore.checkpoint(originals.flatMap(NativeHubControlCard::walk))
+            var body: NativeHubControlCard? = null
+            var mount: NativeHubCardMount? = null
+            try {
+                val module = if (root.context.packageName == BuildConfig.APPLICATION_ID) root.context
+                    else root.context.createPackageContext(BuildConfig.APPLICATION_ID, 0)
+                body = NativeHubControlCard(root.context, module, slider, moreBranch, cells)
+                // Only this card's old find-sound views are disarmed; protocol and other pages remain.
+                originals.flatMap { NativeHubControlCard.walk(it) }.filterIsInstance<TextView>().filter {
+                    it.text?.toString()?.trim() in setOf("响铃查找", "Ring to find", "Find by sound")
+                }.forEach { label ->
+                    var v: View = label
+                    while (!v.isClickable && v.parent is View && v.parent !== parent) v = v.parent as View
+                    NativeHubControlCard.walk(v).forEach { it.setOnClickListener(null); it.setOnLongClickListener(null) }
+                }
+                originals.forEach { if (it.parent === parent) parent.removeView(it) }
+                parent.addView(body, 0, ViewGroup.LayoutParams(-1, -2))
+                mount = NativeHubCardMount(root, parent, body, originals, slots, owns, restoreContent)
+                mount.initialize(root, slider, engine ?: AndroidHubSpatialEngine(root.context, snapshot.deviceAddress))
+                body.mount = mount; mount.show(snapshot)
+                return mount
+            } catch (e: Exception) {
+                if (mount != null) mount.close()
+                else {
+                    slots.forEach { it.restore() }; restoreContent()
+                    (body?.parent as? ViewGroup)?.removeView(body)
+                    originals.forEachIndexed { i, view ->
+                        if (view.parent === parent && parent.indexOfChild(view) != i) parent.removeView(view)
+                        if (view.parent == null) parent.addView(view, i.coerceAtMost(parent.childCount))
+                    }
+                }
+                android.util.Log.w("HyperPods/HubCard", "Native control card mount rolled back", e)
+                return null
             }
-            originals.forEach { if (it.parent === parent) parent.removeView(it) }
-            parent.addView(body, 0, ViewGroup.LayoutParams(-1, -2))
-            val mount = NativeHubCardMount(root, parent, body, originals, slots, owns, slider,
-                engine ?: AndroidHubSpatialEngine(root.context, snapshot.deviceAddress))
-            body.mount = mount; mount.show(snapshot)
-            return mount
         }
     }
 }
