@@ -63,6 +63,15 @@ class UpdateChannelReplayTest {
 
     private fun list(vararg releases: JSONObject) = JSONArray(releases.toList()).toString()
 
+    private fun nonStablePage(page: Int) = JSONArray((0 until 10).map {
+        val tag = "v2.${40 - page * 10 - it}.0"
+        when (it % 3) {
+            0 -> release("$tag-preview")
+            1 -> release(tag, prerelease = true)
+            else -> release(tag, draft = true)
+        }
+    }).toString()
+
     @Test fun publishedPreviewDoesNotBlockTheAlreadyInstalledStableRelease() {
         // Public repository shape: v0.3.0-preview is not marked prerelease; v0.2.0 has a release APK.
         val preview = release("v0.3.0-preview", debug = false)
@@ -102,6 +111,71 @@ class UpdateChannelReplayTest {
         assertEquals(UpdatePhase.AVAILABLE, update.current.phase)
         assertEquals("v1.10.0", update.current.release?.tag)
         assertEquals(listOf("$api/latest", "$api?per_page=10", "$api?per_page=10&page=2"), calls)
+    }
+
+    @Test fun threeFullNonStablePagesStopWithoutFetchingTheFourthAndAllowExplicitRetry() {
+        answers += Response(200, release("v2.0.0-preview").toString())
+        for (page in 1..3) answers += Response(200, nonStablePage(page))
+        val fourthPage = Response(200, list(release("v1.10.0")))
+        answers += fourthPage
+        val update = session()
+        update.check(); update.check(); drain()
+        val boundedCalls = listOf("$api/latest", "$api?per_page=10", "$api?per_page=10&page=2",
+            "$api?per_page=10&page=3")
+        assertEquals("Three full pages must not trigger a fourth list request", boundedCalls, calls)
+        assertEquals(UpdatePhase.FAILED, update.current.phase)
+        assertEquals(UpdateIssue.METADATA, update.current.issue)
+        assertNull(update.current.release)
+        assertEquals("The unused fourth-page fixture must remain unconsumed", fourthPage, answers.removeFirst())
+        assertTrue(answers.isEmpty())
+
+        answers += Response(200, release("v1.10.0").toString())
+        update.check(); update.check(); drain()
+        assertEquals(UpdatePhase.AVAILABLE, update.current.phase)
+        assertEquals("v1.10.0", update.current.release?.tag)
+        assertNull(update.current.issue)
+        assertEquals(boundedCalls + "$api/latest", calls)
+    }
+
+    @Test fun aStableReleaseInTheLastSlotOfTheLastAllowedPageIsStillFound() {
+        answers += Response(200, release("v2.0.0-preview").toString())
+        answers += Response(200, nonStablePage(1))
+        answers += Response(200, nonStablePage(2))
+        val lastPage = JSONArray(nonStablePage(3)).put(9, release("v1.10.0"))
+        answers += Response(200, lastPage.toString())
+        val update = session()
+        update.check(); drain()
+        assertEquals(UpdatePhase.AVAILABLE, update.current.phase)
+        assertEquals("v1.10.0", update.current.release?.tag)
+        assertNull(update.current.issue)
+        assertEquals(listOf("$api/latest", "$api?per_page=10", "$api?per_page=10&page=2",
+            "$api?per_page=10&page=3"), calls)
+    }
+
+    @Test fun aConfirmedListEndOnTheLastAllowedPageCanReturnEmpty() {
+        answers += Response(200, release("v2.0.0-preview").toString())
+        answers += Response(200, nonStablePage(1))
+        answers += Response(200, nonStablePage(2))
+        val lastPage = JSONArray(nonStablePage(3)).apply { remove(9) }
+        answers += Response(200, lastPage.toString())
+        val update = session()
+        update.check(); drain()
+        assertEquals(UpdatePhase.EMPTY, update.current.phase)
+        assertNull(update.current.release)
+        assertNull(update.current.issue)
+        assertEquals(listOf("$api/latest", "$api?per_page=10", "$api?per_page=10&page=2",
+            "$api?per_page=10&page=3"), calls)
+    }
+
+    @Test fun fallbackDoesNotSkipAnUnknownTagToOfferALaterStableRelease() {
+        answers += Response(200, release("v2.0.0-preview").toString())
+        answers += Response(200, list(release("v2.0.0-preview"), release("unknown-tag"), release("v1.10.0")))
+        val update = session()
+        update.check(); drain()
+        assertEquals(UpdatePhase.FAILED, update.current.phase)
+        assertEquals(UpdateIssue.METADATA, update.current.issue)
+        assertNull(update.current.release)
+        assertEquals(listOf("$api/latest", "$api?per_page=10"), calls)
     }
 
     @Test fun aRepositoryWithOnlyPreviewReleasesHasNoStableUpdate() {
