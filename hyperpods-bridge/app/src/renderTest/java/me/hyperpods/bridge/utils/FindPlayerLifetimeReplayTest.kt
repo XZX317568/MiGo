@@ -98,6 +98,8 @@ class FindPlayerLifetimeReplayTest {
         companion object {
             var route: AudioDeviceInfo? = null
             var reads = 0
+            var preferredAccepted = true
+            var writeAccepted = true
             val created = mutableListOf<Track>()
         }
         var releases = 0
@@ -106,9 +108,10 @@ class FindPlayerLifetimeReplayTest {
         val listeners = mutableListOf<AudioRouting.OnRoutingChangedListener>()
         val removed = mutableListOf<AudioRouting.OnRoutingChangedListener>()
         init { created += this }
-        @Implementation fun setPreferredDevice(device: AudioDeviceInfo?): Boolean = true
+        @Implementation fun setPreferredDevice(device: AudioDeviceInfo?): Boolean = preferredAccepted
         @Implementation fun setVolume(value: Float): Int { gain = value; return AudioTrack.SUCCESS }
-        @Implementation fun write(data: ShortArray, offset: Int, size: Int, mode: Int): Int = size
+        @Implementation fun write(data: ShortArray, offset: Int, size: Int, mode: Int): Int =
+            if (writeAccepted) size else AudioTrack.ERROR_INVALID_OPERATION
         @Implementation fun setLoopPoints(start: Int, end: Int, count: Int): Int = AudioTrack.SUCCESS
         @Implementation public override fun play() {}
         @Implementation fun stop() { stops++ }
@@ -146,12 +149,15 @@ class FindPlayerLifetimeReplayTest {
 
     private class ControlledContext(base: Context) : ContextWrapper(base) {
         val sent = mutableListOf<Intent>()
+        var peerPlaying = true
         var receiver: BroadcastReceiver? = null
         var registeredBeforeSend = true
         override fun getApplicationContext(): Context = this
         override fun sendBroadcast(intent: Intent) {
             registeredBeforeSend = registeredBeforeSend && receiver != null
             sent += Intent(intent)
+            // Offline peer endpoint: the real receiver ends its active session on this action.
+            if (intent.action == "me.hyperpods.bridge.action.STOP_FIND_TONE") peerPlaying = false
         }
         override fun registerReceiver(receiver: BroadcastReceiver?, filter: IntentFilter, flags: Int): Intent? {
             this.receiver = requireNotNull(receiver)
@@ -166,6 +172,7 @@ class FindPlayerLifetimeReplayTest {
         AudioPlayer.stopAll()
         ShadowProcess.setPid(42_000)
         Track.created.clear(); Track.reads = 0; Track.route = null
+        Track.preferredAccepted = true; Track.writeAccepted = true
         Manager.callbacks.clear(); Manager.removes = 0; Manager.modeUnavailable = false
         AudioPlayer::class.java.getDeclaredField("peerReceiverRegistered").apply { isAccessible = true }
             .setBoolean(AudioPlayer, false)
@@ -178,6 +185,42 @@ class FindPlayerLifetimeReplayTest {
     }
 
     @After fun cleanup() { AudioPlayer.stopAll() }
+
+    @Test fun rejectedPreferredRouteCannotStopThePeersExistingFind() {
+        // The output was enumerated, but Android rejects it when assigning the new track.
+        Track.preferredAccepted = false
+        assertNull(AudioPlayer.playFindMyToneSession(context, ADDRESS, 1f, 0f))
+        assertFalse(AudioPlayer.isPlaying)
+        assertEquals(1, Track.created.single().releases)
+        assertTrue(Manager.callbacks.isEmpty())
+        assertEquals("rejected route must publish no peer-stop broadcasts", 0, context.sent.size)
+        assertTrue("the other host's existing find must remain active", context.peerPlaying)
+    }
+
+    @Test fun failedMutedLoadCannotStopThePeersExistingFind() {
+        Track.writeAccepted = false
+        assertNull(AudioPlayer.playFindMyToneSession(context, ADDRESS, 1f, 0f))
+        assertFalse(AudioPlayer.isPlaying)
+        val player = Track.created.single()
+        assertEquals(0f, player.gain)
+        assertEquals(1, player.releases)
+        assertTrue(Manager.callbacks.isEmpty())
+        assertEquals("failed muted load must publish no peer-stop broadcasts", 0, context.sent.size)
+        assertTrue("the other host's existing find must remain active", context.peerPlaying)
+    }
+
+    @Test fun acceptedStartStillStopsThePeerBeforeItsOwnRouteCanUnmute() {
+        val token = start()
+        assertEquals(FindToneSession.Phase.PENDING, AudioPlayer.sessionPhase(token))
+        assertEquals(0f, Track.created.single().gain)
+        assertEquals(2, context.sent.size)
+        assertFalse(context.peerPlaying)
+        assertTrue(context.registeredBeforeSend)
+        Track.route = device
+        idle()
+        assertEquals(FindToneSession.Phase.PLAYING, AudioPlayer.sessionPhase(token))
+        assertEquals(1f, Track.created.single().gain)
+    }
 
     @Test fun unavailableCallStateRejectsFindBeforeTrackCreationOrPeerInterruption() {
         Manager.modeUnavailable = true
