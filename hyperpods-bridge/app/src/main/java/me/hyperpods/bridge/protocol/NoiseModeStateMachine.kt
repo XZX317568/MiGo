@@ -136,8 +136,18 @@ internal class NoiseModeStateMachine(
         return true
     }
 
+    /** A failed send restores the preceding intent, including an earlier accepted write's deadline. */
+    @Synchronized fun rejectRequest(requestGeneration: Long, previousMode: Int, previousPending: Pending?) {
+        // A real acknowledgement or a newer request must not be undone by this send's result.
+        if (pending?.generation != requestGeneration) return
+        desiredMode = previousMode
+        pending = previousPending
+        temporaryTransparency = conversationActive && confirmedMode == NoiseMode.TRANSPARENCY &&
+            desiredMode != NoiseMode.TRANSPARENCY
+    }
+
     /**
-     * Releases the pending request on send failure or link loss. Never touches [desiredMode] or
+     * Releases the pending request on link loss. Never touches [desiredMode] or
      * [confirmedMode]: the intent stays the user's, the physical truth stays whatever the wire
      * last said.
      */

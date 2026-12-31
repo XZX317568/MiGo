@@ -14,7 +14,7 @@ import org.junit.Test
  * 冻结的行为边界(2026-10-11):
  *  - 4 个模式各只对应一包,wire = mode + 1;
  *  - 非法值 → -3、断连 → -1、Off 但未允许 → -5:三者都在**零写**的前提下返回;
- *  - 写入返回 false 或抛异常 → -4,并且**释放** pending(不留下一个像"还在等回报"的窗口);
+ *  - 写入返回 false 或抛异常 → -4,撤销本次请求;之前已接受的意图和在途请求保持不变;
  *  - 成功只有一次 write + markSent;socket write 不是设备回读,没有真回报就不能 confirmed;
  *  - ACK 回报不会带来第二包,之后的 peer 主动切换同样不反写,也不 bump generation。
  */

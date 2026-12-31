@@ -13,10 +13,12 @@ internal class ListeningModeWriter(
         if (!connected) return AirPodsResult.ERR_NOT_CONNECTED
         if (mode == NoiseMode.OFF && allowOff == false) return AirPodsResult.ERR_UNSUPPORTED
 
-        state.request(mode, nowMs)
+        val previousMode = state.desiredMode
+        val previousPending = state.pending
+        val request = state.request(mode, nowMs)
         val sent = try { writeMode(mode + 1) } catch (_: Exception) { false }
         if (!sent) {
-            state.releasePending()
+            state.rejectRequest(request.generation, previousMode, previousPending)
             return AirPodsResult.ERR_PROTOCOL
         }
         state.markSent(nowMs)
