@@ -7,11 +7,13 @@ import java.util.*;
 public final class XposedHelpers {
     private static final Map<Object, Map<String, Object>> additional = new WeakHashMap<>();
     public static Class<?> findClass(String name, ClassLoader loader) {
-        try { return Class.forName(name, false, loader); }
+        // On Android a null loader resolves framework classes from the boot class path.
+        // Robolectric keeps those classes in its sandbox loader, not the JVM bootstrap loader.
+        try { return loader == null ? Class.forName(name) : Class.forName(name, false, loader); }
         catch (ClassNotFoundException failure) { throw new IllegalArgumentException(name, failure); }
     }
     public static Class<?> findClassIfExists(String name, ClassLoader loader) {
-        try { return Class.forName(name, false, loader); }
+        try { return loader == null ? Class.forName(name) : Class.forName(name, false, loader); }
         catch (ClassNotFoundException missing) { return null; }
     }
     private static Class<?>[] types(ClassLoader loader, Object[] values) {

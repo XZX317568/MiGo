@@ -34,12 +34,12 @@ class CirculateEntryStyleTest {
     }
 
     @Test
-    fun `the volume row is entirely the host's business`() {
-        val text = source("xposed/CirculateInjector.kt")
-        // 2026-10-19：给喇叭图标补分档的实验被用户否掉了 —— 宿主那张白色填充会把图标盖住，
-        // 观感反而更差。这里钉住"这一行我们不碰"，别再顺手加回去。
-        assertFalse("不得接管音量行", text.contains("wireVolumeRow"))
-        assertFalse("不得碰宿主的音量图标资源", text.contains("miplay_detail_volume"))
+    fun `volume readback paints the glyph without replacing native input`() {
+        val text = source("xposed/HubMediaVolume.kt")
+        assertTrue("保留宿主真实拖动回调", text.contains("original?.onProgressChanged(bar, progress, fromUser)"))
+        assertTrue("以实际静音源为准", text.contains("audio.isStreamMute(AudioManager.STREAM_MUSIC)"))
+        assertTrue("系统变化仅通知重新读取", text.contains("STREAM_MUTE_CHANGED_ACTION"))
+        assertTrue("离开时释放监听", text.contains("context.unregisterReceiver(receiver)"))
         assertFalse("不得接管触摸", text.contains("setOnTouchListener"))
         assertFalse("不得常驻轮询音量", text.contains("VOLUME_TICK_MS"))
     }
