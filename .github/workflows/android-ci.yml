@@ -16,6 +16,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Offline release metadata regression
+        shell: pwsh
+        run: ./tools/check-release-test.ps1
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -39,3 +42,8 @@ jobs:
           chmod +x gradlew
           . ./tools/_gradle.ps1
           exit (Invoke-HyperPodsGradle -Root $PWD.Path -Tasks @(':app:testDebugUnitTest', ':app:lintDebug', ':app:assembleDebug', '--max-workers=2'))
+      - name: Offline update channel replay
+        shell: pwsh
+        run: |
+          . ./tools/_gradle.ps1
+          exit (Invoke-HyperPodsGradle -Root $PWD.Path -Tasks @('-PhpUiRender', ':app:testDebugUnitTest', '--tests', 'me.hyperpods.bridge.ui.UpdateChannelReplayTest', '--tests', 'me.hyperpods.bridge.ui.UpdateReplayTest', '--max-workers=2'))

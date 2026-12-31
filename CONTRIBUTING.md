@@ -16,3 +16,27 @@ Invoke-HyperPodsGradle -Root $PWD.Path -Tasks @(':app:testDebugUnitTest', ':app:
 ```
 
 从自己的分支向 `main` 提 PR，一次解决一个问题。写清对应 Issue、改动原因、测试结果和未验证范围。请勿提交 APK 或签名配置。保留上游版权头并注明新增依赖来源与许可。
+
+## 发布前元数据检查
+
+在 `hyperpods-bridge` 的 PowerShell 7 中，传入待发 tag、GitHub 的预发布标记及**全部 APK 文件名**；失败返回非零。此入口只校验元数据，不读 APK，不鉴别实际包名或签名，也不发布。
+
+```powershell
+# 本次故障样本：必须失败（preview 被误标为正式）
+./tools/check-release.ps1 -Tag v0.3.0-preview -Prerelease false -ApkName MiGo-0.3.0-preview.apk
+# 正确预览与上一正式版：均通过
+./tools/check-release.ps1 -Tag v0.3.0-preview -Prerelease true -ApkName MiGo-0.3.0-preview.apk
+./tools/check-release.ps1 -Tag v0.2.0 -Prerelease false -ApkName MiGo-0.2.0.apk
+./tools/check-release-test.ps1
+```
+
+正式版只接受一个 `MiGo-X.Y.Z.apk`；预览只接受一个对应的 `MiGo-X.Y.Z-preview.apk` 或 `MiGo-X.Y.Z-preview-debug.apk`，必须显式预发布。debug 预览与正式包不是覆盖升级关系，不要引导旧客户端覆盖安装；改文件名不能改变真实包名、构建类型或签名。Android CI 离线回归这些输入，但发布前仍须对本次待发元数据运行检查。
+
+现有更新回放也在 Android CI 的正常构建**之后**单独运行，不向正常 APK 加测试资源。需要本地复跑时：
+
+```powershell
+. ./tools/_gradle.ps1
+Invoke-HyperPodsGradle -Root $PWD.Path -Tasks @('-PhpUiRender', ':app:testDebugUnitTest', '--tests', 'me.hyperpods.bridge.ui.UpdateChannelReplayTest', '--tests', 'me.hyperpods.bridge.ui.UpdateReplayTest', '--max-workers=2')
+```
+
+回放使用固定 HTTP/Android 边界，不访问真实 Releases 或设备；首次准备 Gradle/Robolectric 公开依赖仍需可用的依赖缓存或下载。
