@@ -4,6 +4,7 @@ import android.app.Activity
 import android.bluetooth.BluetoothAdapter
 import android.content.ContextWrapper
 import android.content.Intent
+import android.os.SystemClock
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.graphics.Bitmap
@@ -16,7 +17,10 @@ import com.xiaomi.bluetooth.peripheral.R
 import de.robv.android.xposed.XposedBridge
 import de.robv.android.xposed.XposedHelpers
 import me.hyperpods.bridge.ModuleContract
+import me.hyperpods.bridge.protocol.BatteryFreshness
 import me.hyperpods.bridge.protocol.BatteryPublishDecision
+import me.hyperpods.bridge.protocol.BatteryPushPolicy
+import me.hyperpods.bridge.protocol.DeviceSupportChannel
 import me.hyperpods.bridge.protocol.FastConnectBattery
 import org.junit.Assert.*
 import org.junit.Test
@@ -26,7 +30,9 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowSystemClock
 import java.lang.ref.WeakReference
+import java.time.Duration
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], manifest = Config.NONE)
@@ -167,6 +173,31 @@ class NativeFastConnectBatteryTest {
         assertTrue(ctx.sent.all { it.first.getIntExtra(FastConnectBattery.EXTRA_LEFT, -9) == 0 })
         assertEquals(BatteryPublishDecision.INVALID, send(true, -1, -1, -1))
         assertEquals(4, ctx.sent.size)
+        FastConnectBattery.forget()
+    }
+
+    @Test fun renewedControlLeaseCannotRepublishExpiredBatteryOnTickOrSheetRequest() {
+        val ctx = RecordingContext(activity)
+        FastConnectBattery.forget()
+        fun send(at: Long, force: Boolean = false) = FastConnectBattery.publish(
+            ctx, address, -1, 74, 18, false, false, true, force, "A3049", at, support)
+
+        val sampled = SystemClock.elapsedRealtime()
+        assertEquals(BatteryPublishDecision.SENT, send(sampled))
+        ShadowSystemClock.advanceBy(Duration.ofMillis(BatteryFreshness.STALE_AFTER_MS))
+        DeviceSupportChannel.publish(activity, address, "A3049", support.session, true)
+        assertEquals(BatteryPublishDecision.SENT, send(sampled))
+        ctx.sent.clear()
+
+        ShadowSystemClock.advanceBy(Duration.ofMillis(1))
+        assertEquals(BatteryPublishDecision.INVALID, send(sampled, force = true))
+        ShadowSystemClock.advanceBy(Duration.ofMillis(BatteryPushPolicy.KEEPALIVE_MS))
+        DeviceSupportChannel.publish(activity, address, "A3049", support.session, true)
+        assertEquals(BatteryPublishDecision.INVALID, send(sampled))
+        assertTrue(ctx.sent.isEmpty())
+
+        assertEquals(BatteryPublishDecision.SENT, send(SystemClock.elapsedRealtime()))
+        assertEquals(2, ctx.sent.size)
         FastConnectBattery.forget()
     }
 

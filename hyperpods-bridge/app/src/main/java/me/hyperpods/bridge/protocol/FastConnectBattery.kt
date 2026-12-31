@@ -111,6 +111,8 @@ internal object FastConnectBattery {
         val caseBattery = level(caseLevel)
         val charge = chargeMask(leftCharging, rightCharging, caseCharging)
         val now = SystemClock.elapsedRealtime()
+        // A lease renewal or forced sheet refresh cannot renew the sample. Legacy callers omit its timestamp.
+        if (readingAtMs != 0L && !BatteryFreshness.isFresh(readingAtMs, now)) return BatteryPublishDecision.INVALID
         val decision = FastConnectBatteryPolicy.decide(
             target, leftLevel, rightLevel, caseBattery, charge,
             if (force || support != lastSupport || modelNumber != lastModelNumber || readingAtMs > lastReadingAtMs) null else lastSignature, lastSentAtMs, now
