@@ -772,6 +772,7 @@ internal object CirculateInjector {
         val epoch = ownershipEpochs[root] ?: return
         val previous = controlCards[root]?.get()
         if (previous?.current() == true) { previous.show(snapshot); return }
+        controlCards.remove(root)
         previous?.close(restore = false)
         NativeHubCardMount.create(root, snapshot, cells,
             owns = { view -> ownershipEpochs[view] == epoch && owns(view) })?.let {

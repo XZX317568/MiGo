@@ -92,33 +92,33 @@ class NativeHubControlCardTest {
     }
     private data class Sample(val card: LinearLayout, val slider: SeekBar, val ring: TextView, val box: View,
         val more: TextView, val modes: List<Pair<String, View>>)
-    private fun sample(): Sample {
-        val card = LinearLayout(hostContext).apply {
+    private fun sample(context: Context = hostContext, seekBar: SeekBar = SeekBar(context)): Sample {
+        val card = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0x88538F9B.toInt(), 0x88787974.toInt())).apply {
                 cornerRadius = 36f; setStroke(1, 0x66E9FFFF)
             }
         }
-        val title = TextView(hostContext).apply { id = R.id.batteryLeft; text = "旧宿主标题" }
-        val hero = android.widget.ImageView(hostContext).apply { id = R.id.heroProductImage; setImageResource(R.drawable.pair_pro2) }
-        val box = android.widget.ImageView(hostContext).apply { tag = "large_case"; setImageResource(R.drawable.pair_pro2_case) }
+        val title = TextView(context).apply { id = R.id.batteryLeft; text = "旧宿主标题" }
+        val hero = android.widget.ImageView(context).apply { id = R.id.heroProductImage; setImageResource(R.drawable.pair_pro2) }
+        val box = android.widget.ImageView(context).apply { tag = "large_case"; setImageResource(R.drawable.pair_pro2_case) }
         card.addView(title); card.addView(hero, LinearLayout.LayoutParams(96, 96)); card.addView(box, LinearLayout.LayoutParams(96, 96))
-        val ring = TextView(hostContext).apply { text = "响铃查找"; setOnClickListener { error("Removed find sound must never execute") } }
+        val ring = TextView(context).apply { text = "响铃查找"; setOnClickListener { error("Removed find sound must never execute") } }
         card.addView(ring)
-        card.addView(TextView(hostContext).apply { text = "开启空间音频" })
-        card.addView(TextView(hostContext).apply { text = "音量" })
-        val slider = SeekBar(hostContext).apply { max = 100 }
+        card.addView(TextView(context).apply { text = "开启空间音频" })
+        card.addView(TextView(context).apply { text = "音量" })
+        val slider = seekBar.apply { max = 100 }
         card.addView(slider)
-        val modes = listOf("通透", "自适应", "降噪").map { label -> label to HeadsetSelectItemView(hostContext).apply { A.text = label; isClickable = true } }
-        val section = LinearLayout(hostContext).apply {
+        val modes = listOf("通透", "自适应", "降噪").map { label -> label to HeadsetSelectItemView(context).apply { A.text = label; isClickable = true } }
+        val section = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            addView(TextView(hostContext).apply { text = "噪声控制" })
-            val bar = LinearLayout(hostContext)
+            addView(TextView(context).apply { text = "噪声控制" })
+            val bar = LinearLayout(context)
             modes.forEach { bar.addView(it.second, LinearLayout.LayoutParams(0, 60, 1f)) }
             addView(bar)
         }
         card.addView(section)
-        val more = TextView(hostContext).apply { text = "更多设置"; isClickable = true }
+        val more = TextView(context).apply { text = "更多设置"; isClickable = true }
         card.addView(more)
         return Sample(card, slider, ring, box, more, modes)
     }
@@ -128,7 +128,7 @@ class NativeHubControlCardTest {
         activity.setContentView(screen)
     }
     private fun mount(sample: Sample, engine: HubSpatialEngine = FakeSpatial()): NativeHubCardMount {
-        show(sample)
+        if (sample.card.parent == null) show(sample)
         return requireNotNull(NativeHubCardMount.create(sample.card, snapshot(), sample.modes, { true }, engine)).also { mounts += it }
     }
     private fun body(sample: Sample) = requireNotNull(sample.card.findViewWithTag<NativeHubControlCard>(NativeHubControlCard.TAG))
@@ -159,9 +159,13 @@ class NativeHubControlCardTest {
         val writes = mutableListOf<HubSpatialMode>()
         var callback: (() -> Unit)? = null
         var subscriptions = 0
-        override fun read() = state
+        var readFailure: RuntimeException? = null
+        var removeFailure: RuntimeException? = null
+        override fun read(): HubSpatialState { readFailure?.let { throw it }; return state }
         override fun write(mode: HubSpatialMode) { writes += mode }
-        override fun observe(changed: () -> Unit): () -> Unit { callback = changed; subscriptions++; return { callback = null; subscriptions-- } }
+        override fun observe(changed: () -> Unit): () -> Unit { callback = changed; subscriptions++; return {
+            callback = null; subscriptions--; removeFailure?.let { throw it }
+        } }
     }
 
     @After fun release() {
@@ -254,6 +258,104 @@ class NativeHubControlCardTest {
         s.card.visibility = View.VISIBLE; s.card.viewTreeObserver.dispatchOnGlobalLayout(); idle()
         assertEquals(1, engine.subscriptions)
         m.close(); assertEquals(0, engine.subscriptions); assertNull(engine.callback)
+    }
+
+    @Test fun listenerlessPercentageSliderReturnsToNativeWithoutReadbackWrites() {
+        shadowOf(audio).setStreamMaxVolume(80); audio.setStreamVolume(AudioManager.STREAM_MUSIC, 40, 0)
+        val s = sample(); val thumb = s.slider.thumb; val progressDrawable = s.slider.progressDrawable
+        val m = mount(s); idle()
+        assertEquals(40, audio.getStreamVolume(AudioManager.STREAM_MUSIC))
+        m.close(); idle()
+        assertEquals(0, s.slider.min); assertEquals(100, s.slider.max); assertEquals(50, s.slider.progress)
+        assertNull(XposedHelpers.getObjectField(s.slider, "mOnSeekBarChangeListener"))
+        assertSame(thumb, s.slider.thumb); assertSame(progressDrawable, s.slider.progressDrawable)
+        assertEquals("Closing must not write the media stream", 40, audio.getStreamVolume(AudioManager.STREAM_MUSIC))
+        val next = mount(s); idle()
+        listener(s.slider).onProgressChanged(s.slider, s.slider.max, true); idle()
+        assertEquals(80, audio.getStreamVolume(AudioManager.STREAM_MUSIC))
+        next.close(); assertEquals(100, s.slider.max); assertEquals(100, s.slider.progress)
+    }
+
+    @Test fun hostReinstalledListenerAndRangeSurviveRefreshAndWithdrawal() {
+        shadowOf(audio).setStreamMaxVolume(80); audio.setStreamVolume(AudioManager.STREAM_MUSIC, 40, 0)
+        val s = sample(); val m = mount(s); idle(); var changes = 0
+        val host = object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(bar: SeekBar, value: Int, user: Boolean) { changes++ }
+            override fun onStartTrackingTouch(bar: SeekBar) = Unit
+            override fun onStopTrackingTouch(bar: SeekBar) = Unit
+        }
+        s.slider.setOnSeekBarChangeListener(host); s.slider.min = 10; s.slider.max = 210
+        changes = 0; m.show(snapshot()); idle()
+        assertEquals("Readback must not call a newly installed host listener", 0, changes)
+        assertEquals(110, s.slider.progress)
+        m.close(); assertSame(host, listener(s.slider)); assertEquals(10, s.slider.min); assertEquals(210, s.slider.max)
+        s.slider.progress = 150; assertEquals(1, changes)
+        assertEquals(40, audio.getStreamVolume(AudioManager.STREAM_MUSIC))
+    }
+
+    @Test fun missingSpatialDrawableRollsBackPartlyMovedHostViewsAndCallbacks() {
+        val base = activity.resources
+        val resources = object : Resources(base.assets, base.displayMetrics, base.configuration) {
+            override fun getDrawable(id: Int, theme: Theme?): android.graphics.drawable.Drawable {
+                if (id == R.drawable.hp_hub_spatial_tracking) throw Resources.NotFoundException("Injected missing spatial drawable")
+                return super.getDrawable(id, theme)
+            }
+        }
+        val module = object : ContextWrapper(activity) {
+            override fun getResources() = resources
+        }
+        val context = object : ContextWrapper(hostContext) {
+            override fun createPackageContext(name: String, flags: Int): Context = module
+        }
+        val s = sample(context); show(s)
+        val order = (0 until s.card.childCount).map { s.card.getChildAt(it) }
+        val parents = s.modes.map { it.second.parent }; val params = s.modes.map { it.second.layoutParams }
+        var clicks = 0; s.more.setOnClickListener { clicks++ }; val tag = Any(); s.more.tag = tag
+        assertNull(NativeHubCardMount.create(s.card, snapshot(), s.modes, { true }, FakeSpatial()))
+        idle(); assertEquals(order, (0 until s.card.childCount).map { s.card.getChildAt(it) })
+        s.modes.forEachIndexed { i, pair -> assertSame(parents[i], pair.second.parent); assertSame(params[i], pair.second.layoutParams) }
+        assertTrue(s.ring.hasOnClickListeners()); s.more.performClick(); assertEquals(1, clicks); assertSame(tag, s.more.tag)
+        assertNull(s.card.findViewWithTag<View>(NativeHubControlCard.TAG))
+    }
+
+    @Test fun failedInitialVolumeRepaintRestoresHostAndLeavesNoQueuedListener() {
+        shadowOf(audio).setStreamMaxVolume(80); audio.setStreamVolume(AudioManager.STREAM_MUSIC, 40, 0)
+        val slider = object : SeekBar(hostContext) {
+            var fail = false
+            override fun setProgress(value: Int) {
+                if (fail) { fail = false; throw IllegalStateException("Injected initial volume repaint failure") }
+                super.setProgress(value)
+            }
+        }
+        val s = sample(seekBar = slider); show(s)
+        val order = (0 until s.card.childCount).map { s.card.getChildAt(it) }
+        val thumb = slider.thumb; val engine = FakeSpatial(); slider.fail = true
+        assertNull(NativeHubCardMount.create(s.card, snapshot(), s.modes, { true }, engine))
+        idle(3000)
+        assertEquals(order, (0 until s.card.childCount).map { s.card.getChildAt(it) })
+        assertEquals(100, slider.max); assertSame(thumb, slider.thumb)
+        assertNull(XposedHelpers.getObjectField(slider, "mOnSeekBarChangeListener"))
+        assertEquals(0, engine.subscriptions); assertTrue(s.ring.hasOnClickListeners())
+        assertEquals(40, audio.getStreamVolume(AudioManager.STREAM_MUSIC))
+        val next = mount(s, engine); idle(); assertEquals(1, engine.subscriptions); next.close()
+    }
+
+    @Test fun spatialReadFailureDisablesOnlySpatialCellsAndRecoversOnReadback() {
+        val engine = FakeSpatial().apply { readFailure = IllegalArgumentException("Ambiguous ROM method") }
+        val s = sample(); val m = mount(s, engine); idle(); val cells = body(s).spatialCells
+        assertTrue(cells.all { !it.isEnabled && !it.isSelected })
+        s.modes.last().second.isSelected = true; m.show(snapshot()); assertTrue(s.modes.last().second.isSelected)
+        engine.readFailure = null; engine.callback!!(); idle()
+        assertTrue(cells[0].isSelected); assertTrue(cells[1].isEnabled)
+    }
+
+    @Test fun spatialRemovalFailureStillRestoresOriginalHostAndCanRemount() {
+        val s = sample(); val order = (0 until s.card.childCount).map { s.card.getChildAt(it) }
+        val engine = FakeSpatial().apply { removeFailure = IllegalStateException("ROM unregister failed") }
+        val m = mount(s, engine); idle(); m.close(); idle()
+        assertEquals(0, engine.subscriptions); assertEquals(order, (0 until s.card.childCount).map { s.card.getChildAt(it) })
+        assertTrue(s.ring.hasOnClickListeners()); assertNull(s.card.findViewWithTag<View>(NativeHubControlCard.TAG))
+        engine.removeFailure = null; val next = mount(s, engine); idle(); assertEquals(1, engine.subscriptions); next.close()
     }
 
     @Test fun realWindowHookMountsRebuildsAndKeepsNoiseBinderCallbacks() {

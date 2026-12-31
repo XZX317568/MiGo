@@ -96,6 +96,11 @@ internal object HostViewRestore {
         }
     }
     private val saved = WeakHashMap<View, List<State>>()
+    /** A mount transaction's private checkpoint; does not consume a caller's page restoration. */
+    internal fun checkpoint(views: List<View>): () -> Unit {
+        val states = views.distinct().map { State(it, false) }
+        return { states.forEach { it.restore() } }
+    }
     fun capture(root: View, restoreChildOrder: Boolean = false) {
         if (root !in saved) saved[root] = descendants(root).map {
             // Only a caller that reorders this root owns its order. Descendant lists
