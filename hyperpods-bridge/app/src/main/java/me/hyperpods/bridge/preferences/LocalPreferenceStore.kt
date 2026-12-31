@@ -43,11 +43,18 @@ internal class LocalPreferenceStore(
     fun snapshot(address: String? = null): LocalPreferenceTransfer {
         if (address != null) require(isBonded(address))
         val head = HeadSettings(context)
+        // Resolve an upgrade's effective choice without running the protocol owner's migration.
+        // A fresh install still has no choice to export; its default multipoint value is not consent.
+        val automaticReturn = phone.all["automatic_audio_return"] as? Boolean ?: run {
+            val legacy = phone.contains("multi_device") ||
+                !phone.getString("device_mac", "").isNullOrBlank()
+            if (legacy) phone.getBoolean("multi_device", true) else null
+        }
         return LocalPreferenceTransfer(
             sourceVersion = BuildConfig.VERSION_NAME,
             phone = PhonePreferences(LidPopupPreferences.enabled(context), LidIslandPreferences.enabled(context),
                 CaseBatteryAlertPreferences.enabled(context), phone.getBoolean("multi_device", true),
-                phone.all["automatic_audio_return"] as? Boolean, PeerIslandPreferences.enabled(context)),
+                automaticReturn, PeerIslandPreferences.enabled(context)),
             head = HeadPreferences(head.calls, head.notifications, head.reversed, head.lockMode, head.apps),
             device = address?.let(::readDevice)
         ).also(LocalPreferenceCodec::validate)
