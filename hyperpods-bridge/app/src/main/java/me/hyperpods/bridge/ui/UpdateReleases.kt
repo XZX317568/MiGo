@@ -35,6 +35,10 @@ internal object UpdateReleases {
     private val releaseAssetsPath = Regex("/github-production-release-asset/[0-9]+/[a-zA-Z0-9-]+")
     private val objectsAssetsPath = Regex("/github-production-release-asset(?:-[0-9a-fA-F]+)?/[0-9]+/[a-zA-Z0-9-]+")
 
+    // Repository previews can be marked as GitHub's latest non-prerelease entry.
+    fun isPreviewTag(tag: String): Boolean =
+        tag.endsWith("-preview") && tagPattern.matches(tag.removeSuffix("-preview"))
+
     fun compare(tag: String, installed: String): Int {
         fun components(raw: String): List<Int> {
             if (!tagPattern.matches(raw)) throw UpdateFailure(UpdateIssue.METADATA)
