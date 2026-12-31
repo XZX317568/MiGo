@@ -100,7 +100,8 @@ internal class LidOpeningTracker(
         val previous = seen.remove(key)
         seen[key] = open
         while (seen.size > addressLimit) seen.remove(seen.keys.first())
-        val verifiedEdge = trustedFirstSight && lastVerifiedOpen == false &&
+        val previousVerifiedOpen = lastVerifiedOpen
+        val verifiedEdge = trustedFirstSight && previousVerifiedOpen == false &&
             now - lastVerifiedAt in 0..quietMs
         val counter = lidOpenCounter?.takeIf { trustedFirstSight && it in 0..7 }
         // Any different 3-bit value includes 7 -> 0 and missed intermediate openings.
@@ -117,7 +118,8 @@ internal class LidOpeningTracker(
         lastAnyAt = now
         val opening = open && !repeatedVerifiedOpen && (counterChanged || verifiedEdge || when (previous) {
             null -> trustedFirstSight && !sameCounter && sinceAny >= quietMs
-            false -> true
+            // A cached close on this RPA may precede another verified RPA's opening.
+            false -> !trustedFirstSight || previousVerifiedOpen != true
             true -> false
         })
         if (!opening) return false
