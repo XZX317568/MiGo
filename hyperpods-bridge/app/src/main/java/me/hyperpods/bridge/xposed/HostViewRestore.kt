@@ -3,6 +3,7 @@ package me.hyperpods.bridge.xposed
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.TextView
 import de.robv.android.xposed.XposedHelpers
 import java.util.WeakHashMap
@@ -15,6 +16,7 @@ internal object HostViewRestore {
         val visible = view.visibility
         val selected = view.isSelected
         val activated = view.isActivated
+        val duplicateParentState = view.isDuplicateParentStateEnabled
         val clickable = view.isClickable
         val longClickable = view.isLongClickable
         val enabled = view.isEnabled
@@ -33,6 +35,9 @@ internal object HostViewRestore {
         val text = (view as? TextView)?.text
         val colors = (view as? TextView)?.textColors
         val textSize = (view as? TextView)?.textSize
+        val textGravity = (view as? TextView)?.gravity
+        val fontPadding = (view as? TextView)?.includeFontPadding
+        val groupGravity = (view as? LinearLayout)?.gravity
         val children = (view as? ViewGroup)?.takeIf { restoreChildOrder }?.let { group ->
             (0 until group.childCount).map { java.lang.ref.WeakReference(group.getChildAt(it)) }
         }
@@ -50,6 +55,7 @@ internal object HostViewRestore {
             val view = ref.get() ?: return
             view.visibility = visible; view.isSelected = selected; view.isEnabled = enabled; view.alpha = alpha
             view.isActivated = activated
+            view.isDuplicateParentStateEnabled = duplicateParentState
             view.background = background
             view.setPadding(padding[0], padding[1], padding[2], padding[3])
             restoreLayout(view)
@@ -61,9 +67,12 @@ internal object HostViewRestore {
             }
             if (view is TextView) {
                 view.text = text
+                if (textGravity != null) view.gravity = textGravity
+                if (fontPadding != null) view.includeFontPadding = fontPadding
                 if (colors != null) view.setTextColor(colors)
                 if (textSize != null) view.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, textSize)
             }
+            if (view is LinearLayout && groupGravity != null) view.gravity = groupGravity
             if (view is ImageView) { view.setImageDrawable(drawable); view.imageTintList = tint }
             view.setOnClickListener(listener)
             view.setOnLongClickListener(longListener)

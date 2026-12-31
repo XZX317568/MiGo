@@ -155,6 +155,7 @@ internal class HubSpatialAudio(root: View, cells: List<View>, private val engine
     private val cells = cells.map(::WeakReference)
     private val handler = Handler(Looper.getMainLooper())
     private var unsubscribe: (() -> Unit)? = null
+    private var observationAttempted = false
     private var pending: HubSpatialMode? = null
     private var closed = false
     private val refreshTask = Runnable { refresh() }
@@ -204,12 +205,15 @@ internal class HubSpatialAudio(root: View, cells: List<View>, private val engine
     }
     private fun message(text: String) { rootRef.get()?.let { Toast.makeText(it.context, text, Toast.LENGTH_SHORT).show() } }
     private fun start() {
-        if (closed || unsubscribe != null || !owns()) return
+        if (closed || observationAttempted || unsubscribe != null || !owns()) return
+        // Attempt registration once per visible period, even on failure; keep ordinary readback.
+        observationAttempted = true
         try { unsubscribe = engine.observe { handler.removeCallbacks(refreshTask); handler.post(refreshTask) } }
         catch (e: Exception) { message(e.message ?: "空间音频监听失败") }
         catch (e: LinkageError) { message(e.message ?: "空间音频监听失败") }
     }
     private fun stop() {
+        observationAttempted = false
         val remove = unsubscribe; unsubscribe = null
         try { remove?.invoke() }
         catch (e: Exception) { android.util.Log.w("HyperPods/HubSpatial", "Spatial observation cleanup failed", e) }

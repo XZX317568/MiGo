@@ -11,6 +11,7 @@ import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.media.AudioManager
 import android.os.Looper
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -38,6 +39,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.annotation.LooperMode
+import org.robolectric.shadows.ShadowToast
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], manifest = Config.NONE, qualifiers = "zh-rCN-w360dp-h720dp-mdpi")
@@ -134,6 +136,23 @@ class NativeHubControlCardTest {
     private fun body(sample: Sample) = requireNotNull(sample.card.findViewWithTag<NativeHubControlCard>(NativeHubControlCard.TAG))
     private fun texts(root: View) = NativeHubControlCard.walk(root).filterIsInstance<TextView>().map { it.text.toString() }
     private fun listener(bar: SeekBar) = XposedHelpers.getObjectField(bar, "mOnSeekBarChangeListener") as SeekBar.OnSeekBarChangeListener
+    private data class HostStyle(val textGravity: Int?, val fontPadding: Boolean?,
+        val groupGravity: Int?, val duplicateParentState: Boolean)
+    private fun styles(s: Sample) = NativeHubControlCard.walk(s.card).associateWith { view ->
+        HostStyle((view as? TextView)?.gravity, (view as? TextView)?.includeFontPadding,
+            (view as? LinearLayout)?.gravity, view.isDuplicateParentStateEnabled)
+    }
+    private fun nonDefaultStyles(s: Sample): Map<View, HostStyle> {
+        NativeHubControlCard.walk(s.card).forEach { view ->
+            if (view is TextView) { view.gravity = Gravity.END or Gravity.TOP; view.includeFontPadding = true }
+            if (view is LinearLayout) view.gravity = Gravity.START or Gravity.BOTTOM
+            view.isDuplicateParentStateEnabled = false
+        }
+        return styles(s)
+    }
+    private fun assertStyles(expected: Map<View, HostStyle>, s: Sample) {
+        assertEquals("Every original host View must regain its own style", expected, styles(s))
+    }
     private fun render(view: View, filename: String, width: Int = 320, height: Int? = null) {
         view.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(height ?: 700, if (height == null) View.MeasureSpec.AT_MOST else View.MeasureSpec.EXACTLY))
@@ -159,12 +178,18 @@ class NativeHubControlCardTest {
         val writes = mutableListOf<HubSpatialMode>()
         var callback: (() -> Unit)? = null
         var subscriptions = 0
+        var observeAttempts = 0
+        var removals = 0
+        var reads = 0
+        var observeFailure: Throwable? = null
         var readFailure: RuntimeException? = null
         var removeFailure: RuntimeException? = null
-        override fun read(): HubSpatialState { readFailure?.let { throw it }; return state }
+        override fun read(): HubSpatialState { reads++; readFailure?.let { throw it }; return state }
         override fun write(mode: HubSpatialMode) { writes += mode }
-        override fun observe(changed: () -> Unit): () -> Unit { callback = changed; subscriptions++; return {
-            callback = null; subscriptions--; removeFailure?.let { throw it }
+        override fun observe(changed: () -> Unit): () -> Unit {
+            observeAttempts++; observeFailure?.let { throw it }
+            callback = changed; subscriptions++; return {
+            callback = null; subscriptions--; removals++; removeFailure?.let { throw it }
         } }
     }
 
@@ -195,6 +220,27 @@ class NativeHubControlCardTest {
         m.close(); assertSame(s.card, s.box.parent); assertSame(s.card, s.more.parent)
         assertSame(hostTag, s.more.tag)
         assertEquals(originalOrder, (0 until s.card.childCount).map { s.card.getChildAt(it) })
+    }
+
+    @Test fun closeAndRemountRestoreActualNonDefaultHostStylesWithoutTouchingOtherCards() {
+        val s = sample(); val expected = nonDefaultStyles(s)
+        val other = sample(); val otherStyles = nonDefaultStyles(other)
+        show(s); render(s.card, "host-before.png")
+        repeat(2) { cycle ->
+            val m = mount(s); idle()
+            assertEquals(Gravity.CENTER, s.more.gravity)
+            s.modes.forEach { (_, view) ->
+                val cell = view as HeadsetSelectItemView
+                assertEquals(Gravity.CENTER, cell.gravity); assertEquals(Gravity.CENTER, cell.A.gravity)
+                assertFalse(cell.A.includeFontPadding)
+                assertTrue(cell.A.isDuplicateParentStateEnabled); assertTrue(cell.z.isDuplicateParentStateEnabled)
+            }
+            m.show(snapshot("刷新后设备名")); idle()
+            assertTrue(texts(body(s)).contains("刷新后设备名"))
+            assertStyles(otherStyles, other)
+            m.close(); idle(); assertStyles(expected, s); assertStyles(otherStyles, other)
+            render(s.card, "host-closed-$cycle.png")
+        }
     }
 
     @Test fun volumeUsesRealRangeMuteAndChainsHostDraggingAndSystemChanges() {
@@ -260,6 +306,64 @@ class NativeHubControlCardTest {
         m.close(); assertEquals(0, engine.subscriptions); assertNull(engine.callback)
     }
 
+    private fun replayFailedObservation(failure: Throwable) {
+        ShadowToast.reset()
+        val engine = FakeSpatial().apply { observeFailure = failure }
+        val s = sample(); var moreClicks = 0; s.more.setOnClickListener { moreClicks++ }
+        val m = mount(s, engine); idle(); val cells = body(s).spatialCells
+        assertEquals(1, engine.observeAttempts); assertEquals(1, ShadowToast.shownToastCount())
+        assertEquals(failure.message, ShadowToast.getTextOfLatestToast())
+        val initialReads = engine.reads
+        repeat(12) { index ->
+            val mode = HubSpatialMode.entries[index % 3]
+            engine.state = HubSpatialState(mode, true, true)
+            m.show(snapshot("同屏刷新 $index")); idle(1600)
+            assertTrue(cells[index % 3].isSelected)
+            assertEquals(1, cells.count { it.isSelected })
+            assertEquals(1, engine.observeAttempts); assertEquals(1, ShadowToast.shownToastCount())
+            assertEquals(0, engine.subscriptions); assertNull(engine.callback)
+        }
+        assertTrue("Polling must still read static spatial state", engine.reads >= initialReads + 12)
+        assertTrue(texts(body(s)).contains("同屏刷新 11"))
+        s.more.performClick(); assertEquals(1, moreClicks)
+        s.modes.last().second.isSelected = true; m.show(snapshot()); idle()
+        assertTrue(s.modes.last().second.isSelected)
+        shadowOf(audio).setStreamMaxVolume(80); audio.setStreamVolume(AudioManager.STREAM_MUSIC, 40, 0)
+        activity.sendBroadcast(Intent("android.media.VOLUME_CHANGED_ACTION")); idle()
+        assertEquals(0.5f, body(s).volumeFace.state.fraction, 0.001f)
+        fun reopen() {
+            s.card.visibility = View.GONE; s.card.viewTreeObserver.dispatchOnGlobalLayout(); idle()
+            assertEquals(0, engine.subscriptions); assertNull(engine.callback)
+            s.card.visibility = View.VISIBLE; s.card.viewTreeObserver.dispatchOnGlobalLayout(); idle()
+        }
+        reopen() // A still-missing ROM interface gets one new chance, not an endless retry loop.
+        repeat(4) { m.show(snapshot()); idle(1600) }
+        assertEquals(2, engine.observeAttempts); assertEquals(2, ShadowToast.shownToastCount())
+        engine.observeFailure = null
+        m.show(snapshot()); idle(); assertEquals(2, engine.observeAttempts)
+        reopen() // A later visible period may recover normally.
+        assertEquals(3, engine.observeAttempts); assertEquals(1, engine.subscriptions)
+        repeat(4) { m.show(snapshot()); idle(1600) }
+        assertEquals(3, engine.observeAttempts); assertEquals(1, engine.subscriptions)
+        assertEquals(2, ShadowToast.shownToastCount())
+        engine.state = HubSpatialState(HubSpatialMode.TRACKED, true, true); engine.callback!!(); idle()
+        assertTrue(cells[1].isSelected)
+        m.close(); idle()
+        assertEquals(0, engine.subscriptions); assertNull(engine.callback); assertEquals(1, engine.removals)
+        val readsAtClose = engine.reads
+        m.show(snapshot()); idle(3000)
+        assertEquals(readsAtClose, engine.reads); assertEquals(3, engine.observeAttempts)
+        assertEquals(2, ShadowToast.shownToastCount())
+    }
+
+    @Test fun missingObservationInterfaceRetriesOnlyAfterVisibilityEdgeAndRecovers() {
+        replayFailedObservation(NoSuchMethodException("ROM spatial listener missing"))
+    }
+
+    @Test fun brokenObservationLinkageRetriesOnlyAfterVisibilityEdgeAndRecovers() {
+        replayFailedObservation(NoClassDefFoundError("ROM spatial listener class missing"))
+    }
+
     @Test fun listenerlessPercentageSliderReturnsToNativeWithoutReadbackWrites() {
         shadowOf(audio).setStreamMaxVolume(80); audio.setStreamVolume(AudioManager.STREAM_MUSIC, 40, 0)
         val s = sample(); val thumb = s.slider.thumb; val progressDrawable = s.slider.progressDrawable
@@ -307,12 +411,13 @@ class NativeHubControlCardTest {
         val context = object : ContextWrapper(hostContext) {
             override fun createPackageContext(name: String, flags: Int): Context = module
         }
-        val s = sample(context); show(s)
+        val s = sample(context); val expected = nonDefaultStyles(s); show(s)
         val order = (0 until s.card.childCount).map { s.card.getChildAt(it) }
         val parents = s.modes.map { it.second.parent }; val params = s.modes.map { it.second.layoutParams }
         var clicks = 0; s.more.setOnClickListener { clicks++ }; val tag = Any(); s.more.tag = tag
         assertNull(NativeHubCardMount.create(s.card, snapshot(), s.modes, { true }, FakeSpatial()))
         idle(); assertEquals(order, (0 until s.card.childCount).map { s.card.getChildAt(it) })
+        assertStyles(expected, s)
         s.modes.forEachIndexed { i, pair -> assertSame(parents[i], pair.second.parent); assertSame(params[i], pair.second.layoutParams) }
         assertTrue(s.ring.hasOnClickListeners()); s.more.performClick(); assertEquals(1, clicks); assertSame(tag, s.more.tag)
         assertNull(s.card.findViewWithTag<View>(NativeHubControlCard.TAG))
@@ -327,17 +432,19 @@ class NativeHubControlCardTest {
                 super.setProgress(value)
             }
         }
-        val s = sample(seekBar = slider); show(s)
+        val s = sample(seekBar = slider); val expected = nonDefaultStyles(s); show(s)
         val order = (0 until s.card.childCount).map { s.card.getChildAt(it) }
         val thumb = slider.thumb; val engine = FakeSpatial(); slider.fail = true
         assertNull(NativeHubCardMount.create(s.card, snapshot(), s.modes, { true }, engine))
         idle(3000)
         assertEquals(order, (0 until s.card.childCount).map { s.card.getChildAt(it) })
+        assertStyles(expected, s)
         assertEquals(100, slider.max); assertSame(thumb, slider.thumb)
         assertNull(XposedHelpers.getObjectField(slider, "mOnSeekBarChangeListener"))
         assertEquals(0, engine.subscriptions); assertTrue(s.ring.hasOnClickListeners())
         assertEquals(40, audio.getStreamVolume(AudioManager.STREAM_MUSIC))
         val next = mount(s, engine); idle(); assertEquals(1, engine.subscriptions); next.close()
+        assertStyles(expected, s)
     }
 
     @Test fun spatialReadFailureDisablesOnlySpatialCellsAndRecoversOnReadback() {
