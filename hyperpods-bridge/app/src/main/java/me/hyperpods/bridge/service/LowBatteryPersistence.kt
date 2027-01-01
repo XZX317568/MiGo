@@ -14,7 +14,7 @@ internal object LowBatteryPersistence {
 
     fun shouldRestore(notified: Set<Int>, atMs: Long, nowMs: Long): Set<Int> {
         if (notified.isEmpty() || atMs <= 0L) return emptySet()
-        if (nowMs < atMs - CLOCK_TOLERANCE_MS) return notified
+        if (nowMs < atMs - CLOCK_TOLERANCE_MS) return emptySet()
         return if (nowMs - atMs <= TTL_MS) notified else emptySet()
     }
 
