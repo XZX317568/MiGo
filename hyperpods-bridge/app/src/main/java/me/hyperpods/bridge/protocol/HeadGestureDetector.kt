@@ -104,7 +104,10 @@ class HeadGestureDetector {
         if (key != identity) { reset(); identity = key }
         if (sample.timestampMs <= lastAt) return null
         if (abs(sample.horizontal.toLong()) > 6000 || abs(sample.vertical.toLong()) > 6000) {
-            clearMotion(); lastAt = sample.timestampMs; return null
+            clearMotion()
+            quietSince = -1
+            lastAt = sample.timestampMs
+            return null
         }
         if (lastAt >= 0 && sample.timestampMs - lastAt > MAX_SAMPLE_GAP_MS) {
             clearMotion(); quietSince = -1
