@@ -120,6 +120,52 @@ class PeerAudioReturnTest {
         f.run("peer-confirmed"); assertFalse(f.state.peerAudio.visible)
     }
 
+    @Test fun callSeenOnlyByRouteReplyRevokesTheInterruptedPlayerBeforeTheNextPoll() {
+        val f = SessionMediaCoordinatorTest.Fixture(); f.wearOne(); remote(f)
+        f.coordinator.onOwnershipChangeReceived(false)
+        val token = requireNotNull(f.state.peerAudio.interruption)
+        assertEquals(AirPodsResult.OK, request(f))
+        f.coordinator.onOwnershipChangeReceived(true)
+        f.activeRoute = true
+        f.routeQuery = { reply ->
+            f.routeQuery = null
+            f.onSleep = {
+                f.onSleep = {}
+                f.call = true
+                reply(true)
+                f.call = false
+            }
+        }
+        f.run("peer-return")
+
+        assertEquals("resume commands after the call", 0, f.resumedTokens.size)
+        assertTrue(token in f.cancelledTokens)
+        assertEquals("idle", f.state.peerAudio.phase)
+        assertEquals(1, f.routeAddresses.size)
+    }
+
+    @Test fun lateRouteReplyFromCancelledReturnCannotConfirmOrCancelItsReplacement() {
+        val f = SessionMediaCoordinatorTest.Fixture(); remote(f)
+        assertEquals(AirPodsResult.OK, request(f))
+        f.coordinator.onOwnershipChangeReceived(true)
+        lateinit var oldReply: (Boolean) -> Unit
+        f.routeQuery = { reply -> oldReply = reply; f.coordinator.onPlaybackPaused() }
+        f.run("peer-return")
+        assertEquals("idle", f.state.peerAudio.phase)
+
+        f.clock += 1_000L
+        assertEquals(AirPodsResult.OK, request(f))
+        f.coordinator.onOwnershipChangeReceived(true)
+        f.call = true
+        oldReply(true)
+        f.call = false
+        assertEquals("requesting", f.state.peerAudio.phase)
+        f.routeQuery = { it(true) }
+        f.run("peer-return")
+        assertEquals("confirmed", f.state.peerAudio.phase)
+        assertTrue(f.resumedTokens.isEmpty())
+    }
+
     @Test fun noResumeForOriginallyPausedUnobservedRemovedOrChangedSession() {
         for (change in listOf("paused", "unobserved", "ear", "session", "call")) {
             val f = SessionMediaCoordinatorTest.Fixture(); f.wearOne(); remote(f)

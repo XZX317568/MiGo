@@ -311,12 +311,18 @@ internal class SessionMediaCoordinator(
                     if (evidence != null) routes.queryActiveRoute(address) { active ->
                         synchronized(pendingControls) {
                             routeQueryInFlight = false
-                            if (current() && evidence == peerAudio.localEvidence && lastRouteResult != active) {
+                            if (!current() || evidence != peerAudio.localEvidence) return@synchronized
+                            if (lastRouteResult != active) {
                                 lastRouteResult = active
                                 Log.i(TAG, "peer return route id=$id active=$active elapsed=${now() - startedAt}ms")
                             }
-                            if (current() && evidence == peerAudio.localEvidence && !isCallAudioActive() &&
-                                peerAudio.confirm(id, active, now())) {
+                            // A short call can end before the next poll. Retire the request and
+                            // its exact-player resume now, rather than just skipping this reply.
+                            if (isCallAudioActive()) {
+                                endUnconfirmed("切回已取消，请重新操作", cancelled = true)
+                                return@synchronized
+                            }
+                            if (peerAudio.confirm(id, active, now())) {
                                 Log.i(TAG, "peer return confirmed id=$id elapsed=${now() - startedAt}ms")
                                 otherDeviceTookOver = false
                                 setPeerHoldsAudio(false, "return confirmed")
