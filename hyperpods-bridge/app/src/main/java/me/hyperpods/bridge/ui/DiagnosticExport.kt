@@ -82,8 +82,9 @@ internal object DiagnosticExport {
     private val secretHex = Regex("(?i)[0-9a-f]{24,}")
 
     /** Metadata comes only from app/package/system constants, never user-assigned device names. */
-    fun safeMetadata(value: String): String = value.trim().take(96)
+    fun safeMetadata(value: String): String = value.trim()
         .replace(address, "[redacted]").replace(secretHex, "[redacted]")
+        .take(96)
         .replace(Regex("[^\\p{L}\\p{N} ._+()\\[\\]/-]"), "_")
         .ifBlank { "unknown" }
 
