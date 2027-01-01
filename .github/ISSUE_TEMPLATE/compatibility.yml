@@ -1,0 +1,75 @@
+name: 新型号与兼容性回报
+description: 分享耳机在你的手机上哪些功能可用，部分实测也欢迎。
+title: "[兼容性] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **这里是公开反馈。请勿填写序列号、蓝牙或其他地址、密钥、通知正文，也不要上传原始转储。**
+        无需日志、截图或个人信息。每次只填一组手机和耳机，不要按同代型号推测。不清楚的项目填“未知”，没有测试填“未测”，不涉及填“不适用”。
+  - type: input
+    id: app-version
+    attributes:
+      label: MiGo 版本
+      placeholder: 例如 v0.3.0-preview
+    validations:
+      required: true
+  - type: input
+    id: phone
+    attributes:
+      label: 手机型号与系统版本
+      placeholder: 手机型号、Android 版本、厂商系统及版本
+    validations:
+      required: true
+  - type: input
+    id: headphones
+    attributes:
+      label: 耳机型号、型号编号与固件版本
+      description: 型号编号通常以 A 开头，不是序列号。
+      placeholder: 例如 AirPods Pro 2，A3049，固件未知
+    validations:
+      required: true
+  - type: dropdown
+    id: enhancement
+    attributes:
+      label: 测试时的系统增强状态
+      options:
+        - 已启用且就绪
+        - 已启用但未就绪
+        - 已关闭或暂停
+        - 未测
+        - 不适用
+        - 未知
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 实测项目与操作步骤
+      description: 只写实际做过的操作，测一项也可以。
+      placeholder: 例如连接耳机，查看左右耳和盒电量，切换降噪模式，再断开重连。
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 预期结果
+      placeholder: 例如能分别看到左右耳和充电盒的电量。
+    validations:
+      required: true
+  - type: textarea
+    id: app-result
+    attributes:
+      label: MiGo App 实际结果
+      description: 按步骤说明看到了什么、耳机是否真的响应。
+      placeholder: 例如左右耳电量可见，盒电量未显示。
+    validations:
+      required: true
+  - type: textarea
+    id: settings-result
+    attributes:
+      label: 系统设置页实际结果
+      description: 对照同一项操作。找过但没有对应入口请写“无入口”，没打开过请写“未测”。
+      placeholder: 例如蓝牙详情页只显示一个电量值。
+    validations:
+      required: true

@@ -1,0 +1,86 @@
+name: 可复现故障
+description: 报告能重复出现的问题，说明怎样触发以及两个入口的表现。
+title: "[故障] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **这里是公开反馈。请勿填写序列号、蓝牙或其他地址、密钥、通知正文，也不要上传原始转储。**
+        无需日志、截图或个人信息。一次只报一个问题。不清楚的项目填“未知”，没有测试填“未测”，不涉及填“不适用”。
+  - type: input
+    id: app-version
+    attributes:
+      label: MiGo 版本
+      placeholder: 例如 v0.3.0-preview
+    validations:
+      required: true
+  - type: input
+    id: phone
+    attributes:
+      label: 手机型号与系统版本
+      placeholder: 手机型号、Android 版本、厂商系统及版本
+    validations:
+      required: true
+  - type: input
+    id: headphones
+    attributes:
+      label: 耳机型号、型号编号与固件版本
+      description: 型号编号通常以 A 开头，不是序列号。
+      placeholder: 例如 AirPods Pro 2，A3049，固件未知
+    validations:
+      required: true
+  - type: dropdown
+    id: enhancement
+    attributes:
+      label: 测试时的系统增强状态
+      options:
+        - 已启用且就绪
+        - 已启用但未就绪
+        - 已关闭或暂停
+        - 未测
+        - 不适用
+        - 未知
+    validations:
+      required: true
+  - type: dropdown
+    id: frequency
+    attributes:
+      label: 复现频率
+      options:
+        - 每次
+        - 偶尔
+        - 只遇到一次，尚未重试
+        - 未知
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 从问题出现前的状态写起，按顺序说明在哪个入口做了什么。
+      placeholder: 例如连接耳机，切换到通透模式，断开再重连。
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 预期结果
+      placeholder: 例如重连后显示的模式与耳机实际模式一致。
+    validations:
+      required: true
+  - type: textarea
+    id: app-result
+    attributes:
+      label: MiGo App 实际结果
+      description: 按步骤说明看到了什么、耳机是否真的响应。
+      placeholder: 例如重连后 App 显示降噪，耳机仍处于通透模式。
+    validations:
+      required: true
+  - type: textarea
+    id: settings-result
+    attributes:
+      label: 系统设置页实际结果
+      description: 对照同一项操作。找过但没有对应入口请写“无入口”，没打开过请写“未测”。
+      placeholder: 例如蓝牙详情页显示通透，与耳机一致。
+    validations:
+      required: true
