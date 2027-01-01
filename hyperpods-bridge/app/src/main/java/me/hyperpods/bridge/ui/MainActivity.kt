@@ -1455,7 +1455,7 @@ open class MainActivity : AppCompatActivity(), IosHost {
                     m.iconRes
                 )
                 row.isEnabled = HpControlBus.isConnected && m.bit in gate.liveBits && gate.liveBits.size >= 2
-                row.alpha = if (row.isEnabled) 1f else 0.35f
+                row.alpha = 1f
             }
             modeFooter.setText(
                 if (current == null && ListeningModeMask.countSupported(displayed, gate.supportedMask) == 1)
@@ -1490,7 +1490,7 @@ open class MainActivity : AppCompatActivity(), IosHost {
             actionRows.forEachIndexed { i, r ->
                 r.bind(labels[i], i == actionIndex, row.sharedValueStatus().takeIf { i == actionIndex })
                 r.isEnabled = actionEnabled
-                r.alpha = if (actionEnabled) 1f else 0.35f
+                r.alpha = 1f
             }
         }
         refreshAction = { applyState() }
@@ -2150,7 +2150,7 @@ open class MainActivity : AppCompatActivity(), IosHost {
                 options.forEachIndexed { i, option ->
                     option.bind(labels[i], current >= 0 && i == current, row.sharedValueStatus().takeIf { i == current })
                     option.isEnabled = target != null && row.isChoiceAvailable()
-                    option.alpha = if (option.isEnabled) 1f else 0.35f
+                    option.alpha = 1f
                 }
             }
         }
@@ -2167,7 +2167,7 @@ open class MainActivity : AppCompatActivity(), IosHost {
             setSingleLine(true)
             // 保留完整草稿；先截断再 trim 会把合法名称（含前后空格）悄悄改短。
             // 导航按钮与 commitRename 按相同的 trim 后字符/UTF-8 上限校验。
-            background = null
+            setBackgroundResource(R.drawable.hp_rename_input_bg)
             setTextColor(ContextCompat.getColor(context, R.color.hp_label))
             setHintTextColor(ContextCompat.getColor(context, R.color.hp_label3))
             setTextSize(TypedValue.COMPLEX_UNIT_PX, resources.getDimension(R.dimen.hp_text_body))
@@ -2502,6 +2502,15 @@ open class MainActivity : AppCompatActivity(), IosHost {
                 listeningModeCard = view.findViewById(R.id.listeningModeCard)
                 volumeSectionHeader = view.findViewById(R.id.volumeSectionHeader)
                 volumeCard = view.findViewById(R.id.volumeCard)
+                val volume = view.findViewById<IosRow>(R.id.rowVolume)
+                val percent = view.findViewById<TextView>(R.id.volumePercent)
+                val displayPercent: (Int?) -> Unit = { known ->
+                    percent.visibility = if (known == null) View.GONE else View.VISIBLE
+                    percent.text = known?.let { getString(R.string.ui_volume_percent, it) }.orEmpty()
+                }
+                volume.onMediaVolumeDisplayed = displayPercent
+                displayPercent(volume.displayedMediaVolumePercent)
+                recoveryView?.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> syncHomeRecoveryClearance() }
                 // Hide live-only controls on frame 0 before async Binder refresh arrives.
                 val initialDisconnected = !HpControlBus.isConnected
                 val initialControlsVis = if (initialDisconnected) View.GONE else View.VISIBLE
@@ -2605,7 +2614,7 @@ open class MainActivity : AppCompatActivity(), IosHost {
                 row.bind(labels.getOrNull(index).orEmpty(), current >= 0 && index == current, status.takeIf { index == current })
                 row.isEnabled = HpControlBus.isConnected && HpControlBus.supportsFeature(choice.choiceId) &&
                     (choice.choiceId != "volume_swipe_interval" || HpControlBus.confirmedSettingBoolean("volume_swipe") == true)
-                row.alpha = if (row.isEnabled) 1f else 0.35f
+                row.alpha = 1f
                 row.onSelected = {
                     val code = HpControlBus.applyChoice(target, choice.choiceId, index)
                     if (code != 0) toast(getString(R.string.toast_set_failed, code))
@@ -2856,6 +2865,18 @@ open class MainActivity : AppCompatActivity(), IosHost {
         showBatterySnapshot(shared)
     }
 
+    private fun syncHomeRecoveryClearance() {
+        val content = homeScrollContent ?: return
+        val bar = recoveryView ?: return
+        val extra = if (bar.visibility == View.VISIBLE) {
+            maxOf(bar.height, bar.minimumHeight) +
+                ((bar.layoutParams as? ViewGroup.MarginLayoutParams)?.bottomMargin ?: 0) +
+                resources.getDimensionPixelSize(R.dimen.hp_page_margin)
+        } else 0
+        val bottom = resources.getDimensionPixelSize(R.dimen.hp_page_bottom_padding) + extra
+        if (content.paddingBottom != bottom) content.setPadding(content.paddingLeft, content.paddingTop, content.paddingRight, bottom)
+    }
+
     private fun showBatterySnapshot(shared: ControlUiSnapshot?) {
         val report = me.hyperpods.bridge.backend.BatteryDisplaySnapshot.from(shared)
         val left = report.left.level
@@ -2920,14 +2941,7 @@ open class MainActivity : AppCompatActivity(), IosHost {
         volumeSectionHeader?.visibility = liveControlsVisibility
         volumeCard?.visibility = liveControlsVisibility
 
-        homeScrollContent?.let { content ->
-            val baseBottom = resources.getDimensionPixelSize(R.dimen.hp_page_bottom_padding)
-            val extra = if (disconnected) resources.getDimensionPixelSize(R.dimen.hp_floating_bar_clearance) else 0
-            val targetBottom = baseBottom + extra
-            if (content.paddingBottom != targetBottom) {
-                content.setPadding(content.paddingLeft, content.paddingTop, content.paddingRight, targetBottom)
-            }
-        }
+        syncHomeRecoveryClearance()
 
         homeHeroStage?.let { stage ->
             val tapToSettings = recovery == ConnectionRecovery.State.DISCONNECTED
@@ -3075,7 +3089,7 @@ open class MainActivity : AppCompatActivity(), IosHost {
         val available = connected && HpControlBus.supportsFeature("eq_enabled") && HpControlBus.eqSnapshot() != null
         for (option in listOfNotNull(eqOptRecommended, eqOptCustom)) {
             option.isEnabled = available
-            option.alpha = if (available) 1f else 0.35f
+            option.alpha = 1f
         }
         val state = eqPresentation.show(readEqSnapshot(), session)
         val scope = HpControlBus.eqSnapshot()
@@ -3101,6 +3115,9 @@ open class MainActivity : AppCompatActivity(), IosHost {
     }
 
     private fun refreshFindRows() {
+        val art = AppleDeviceArt.of(HpControlBus.visibleModelNumber())
+        rowFindLeft?.setHeadsetArt(art?.left ?: 0)
+        rowFindRight?.setHeadsetArt(art?.right ?: 0)
         val phase = findPlaybackPhase()
         findPresentedPhase = phase
         val playingText = when (phase) {

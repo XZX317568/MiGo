@@ -50,11 +50,13 @@
         <item name="android:paddingEnd">@dimen/hp_footer_h_padding</item>
         <item name="android:paddingTop">@dimen/hp_footer_top_gap</item>
         <item name="android:paddingBottom">@dimen/hp_footer_bottom_gap</item>
+        <item name="android:lineSpacingMultiplier">1.15</item>
     </style>
 
     <!-- 17 / Regular（行标题、正文） -->
     <style name="HpText.Body">
         <item name="android:textSize">@dimen/hp_text_body</item>
+        <item name="android:lineSpacingMultiplier">1.12</item>
     </style>
 
     <!-- 17 / Regular 次要色（行的当前值、说明） -->
@@ -79,12 +81,14 @@
     <style name="HpText.Subheadline">
         <item name="android:textSize">@dimen/hp_text_subheadline</item>
         <item name="android:textColor">@color/hp_label2</item>
+        <item name="android:lineSpacingMultiplier">1.15</item>
     </style>
 
     <!-- 13 / Regular 次要色（行副标题、说明） -->
     <style name="HpText.Footnote">
         <item name="android:textSize">@dimen/hp_text_footnote</item>
         <item name="android:textColor">@color/hp_label2</item>
+        <item name="android:lineSpacingMultiplier">1.15</item>
     </style>
 
     <!-- 13sp readable supporting labels. -->
@@ -96,7 +100,8 @@
     <!-- 分区表头：13 / Regular 次要色，与行标题左对齐 -->
     <style name="HpText.SectionHeader">
         <item name="android:textSize">@dimen/hp_text_section_header</item>
-        <item name="android:textColor">@color/hp_label2</item>
+        <item name="android:textColor">@color/hp_text_primary</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:paddingStart">@dimen/hp_row_h_padding</item>
@@ -127,7 +132,11 @@
     </style>
     <style name="HpText.Battery" parent="HpText.Footnote">
         <item name="android:scrollHorizontally">false</item>
-        <item name="android:textColor">@color/hp_label2</item>
+        <item name="android:textColor">@color/hp_text_primary</item>
+        <item name="android:textSize">@dimen/hp_text_body</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:fontFeatureSettings">tnum</item>
+        <item name="android:layout_marginTop">@dimen/hp_hero_pct_gap</item>
     </style>
 
     <style name="HpFloatingBottomSheet" parent="Widget.Design.BottomSheet.Modal">

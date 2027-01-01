@@ -396,7 +396,7 @@ internal class UpdateCard(activity: FragmentActivity) : LinearLayout(activity) {
     }
 
     private val detail = label(R.style.HpText_Subheadline).apply {
-        setLineSpacing(0f, 1.25f)
+        setLineSpacing(0f, 1.15f)
     }
 
     private val notesTitle = TextView(context, null, 0, R.style.HpText_Footnote).apply {
@@ -411,7 +411,7 @@ internal class UpdateCard(activity: FragmentActivity) : LinearLayout(activity) {
 
     private val notes = label(R.style.HpText_Subheadline).apply {
         gravity = Gravity.START
-        setLineSpacing(0f, 1.28f)
+        setLineSpacing(0f, 1.15f)
         setTextIsSelectable(true)
     }
 

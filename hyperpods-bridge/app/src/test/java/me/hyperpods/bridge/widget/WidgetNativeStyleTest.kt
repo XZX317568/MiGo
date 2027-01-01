@@ -41,11 +41,30 @@ class WidgetNativeStyleTest {
         assertTrue("图标应在 18–24dp（命中 $iconSizes 处）", iconSizes >= 4)
         assertTrue("图标默认可见", !layout.contains("invisible"))
         val ring = res("drawable/widget_ring_progress.xml")
-        // 42dp 直径下要 ~9dp 环厚：thicknessRatio = 外半径/环厚 = 21/9 ≈ 2.33
-        assertTrue("环加粗", ring.contains("android:thicknessRatio=\"2.33\""))
-        assertTrue("内半径匹配", ring.contains("android:innerRadiusRatio=\"1.75\""))
+        verifyGeometry(ring, 3)
+        verifyGeometry(res("drawable/widget_ring_empty.xml"), 1)
         assertTrue("原生绿", ring.contains("#FF3DDC5B"))
         assertTrue("深灰底", ring.contains("#FF3A3A3C"))
+    }
+
+    private fun verifyGeometry(xml: String, expectedLayers: Int) {
+        val document = javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder()
+            .parse(org.xml.sax.InputSource(java.io.StringReader(xml)))
+        val shapes = document.getElementsByTagName("shape")
+        val rings = (0 until shapes.length).map { shapes.item(it) as org.w3c.dom.Element }
+            .filter { it.getAttribute("android:shape") == "ring" }
+        org.junit.Assert.assertEquals("Every track/progress/empty ring is covered", expectedLayers, rings.size)
+        for (shape in rings) {
+            fun dimension(name: String, ratio: String): Float = shape.getAttribute("android:$name")
+                .takeIf { it.endsWith("dp") }?.removeSuffix("dp")?.toFloat()
+                ?: (42f / shape.getAttribute("android:$ratio").toFloat())
+            val inner = dimension("innerRadius", "innerRadiusRatio")
+            val thickness = dimension("thickness", "thicknessRatio")
+            org.junit.Assert.assertEquals("12dp inner radius", 12f, inner, .02f)
+            org.junit.Assert.assertEquals("9dp native thickness", 9f, thickness, .02f)
+            assertTrue("22dp icon fits in the central opening", inner * 2 >= 22f)
+            assertTrue("Outer radius stays within the 42dp View", inner + thickness <= 21.02f)
+        }
     }
 
     /** 深底上图标必须是浅色，否则看不见。 */

@@ -92,6 +92,9 @@ class AirPodsModeWidgetProvider : AppWidgetProvider() {
             // 原来这种状态只能落到「待命」或「未连接」二选一 —— 明明连着，磁贴却写没连上。
             val reading = fresh && snapshot.connected && supportsModes && !usable
             views.setImageViewResource(R.id.widget_mode_icon, iconOf(mode))
+            // RemoteViews are inflated by a framework launcher, not an AppCompat Factory2.
+            // Tint this desktop instance only; shared mode artwork and state remain untouched.
+            views.setInt(R.id.widget_mode_icon, "setColorFilter", context.getColor(R.color.widget_mode_foreground))
             views.setTextViewText(
                 R.id.widget_mode_label,
                 context.getString(

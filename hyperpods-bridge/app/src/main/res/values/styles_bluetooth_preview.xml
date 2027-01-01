@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <dimen name="hp_bt_preview_headline">32sp</dimen>
+    <dimen name="hp_bt_preview_headline">26sp</dimen>
     <color name="hp_bt_preview_bg">#F7F6F2</color>
     <color name="hp_bt_preview_card">#FFFFFF</color>
     <color name="hp_bt_preview_circle">#EBEBEB</color>

@@ -34,6 +34,7 @@ class IosOptionRow @JvmOverloads constructor(
     private val checkView = ImageView(context)
     private val dividerPaint: Paint = IosDivider.newPaint(context)
     private var representsChoice = true
+    private var appearanceReady = false
 
     /** 点这一行要干什么（页面负责写值 / 切换选中 / 返回）。 */
     /** @return true = 这次选择真的被接受了（宿主据此决定是否给"成功"反馈）。 */
@@ -46,7 +47,7 @@ class IosOptionRow @JvmOverloads constructor(
         val padH = resources.getDimensionPixelSize(R.dimen.hp_row_h_padding)
         val padV = resources.getDimensionPixelSize(R.dimen.hp_row_v_padding)
         setPadding(padH, padV, padH, padV)
-        setBackgroundResource(R.drawable.hp_ios_row_bg)
+        setBackgroundResource(R.drawable.hp_ios_option_row_bg)
         isClickable = true
         isFocusable = true
 
@@ -84,6 +85,23 @@ class IosOptionRow @JvmOverloads constructor(
             val accepted = onSelected?.invoke() ?: false
             if (accepted) performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK)
         }
+        appearanceReady = true
+        updateAppearance()
+    }
+
+    override fun drawableStateChanged() {
+        super.drawableStateChanged()
+        if (appearanceReady) updateAppearance()
+    }
+
+    private fun updateAppearance() {
+        titleView.setTextColor(ContextCompat.getColor(context,
+            if (isSelected || !representsChoice) R.color.hp_action_text else R.color.hp_text_primary))
+        titleView.typeface = android.graphics.Typeface.create(
+            if (isSelected || !representsChoice) "sans-serif-medium" else "sans-serif", android.graphics.Typeface.NORMAL)
+        // Values/status remain readable. Only the non-operable glyphs lose emphasis.
+        checkView.alpha = if (isEnabled) 1f else .35f
+        iconView.alpha = if (isEnabled) 1f else .35f
     }
 
     fun bind(
@@ -117,6 +135,7 @@ class IosOptionRow @JvmOverloads constructor(
         // One target includes the meaning of the option, not only its short title.
         contentDescription = listOfNotNull(title.toString(), subtitle?.toString()?.takeIf { it.isNotBlank() })
             .joinToString("，")
+        updateAppearance()
     }
 
     /** Update only check state without touching an attached application icon or triggering relayout. */
@@ -130,6 +149,7 @@ class IosOptionRow @JvmOverloads constructor(
     fun bindAction(title: CharSequence, subtitle: CharSequence? = null) {
         bind(title, checked = false, subtitle = subtitle)
         representsChoice = false
+        updateAppearance()
     }
 
     override fun performClick(): Boolean = isEnabled && super.performClick()
