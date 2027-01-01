@@ -21,8 +21,7 @@ object BatterySnapshotStore {
     private const val FILE = "hyperpods_widget_battery.json"
     private const val TAG = "HyperPods/Widget"
 
-    /** 本进程上一次读成功的快照：文件读坏时退回它，别把"读不出来"当成"已断开"。 */
-    @Volatile
+    /** 读写共用同一把锁，避免旧读在新文件提交后才回填缓存。 */
     private var lastGood: Snapshot? = null
 
     data class Snapshot(
@@ -57,6 +56,7 @@ object BatterySnapshotStore {
     )
 
     @JvmOverloads
+    @Synchronized
     fun write(
         context: Context,
         connected: Boolean,
@@ -89,7 +89,6 @@ object BatterySnapshotStore {
             .put("device_address", deviceAddress)
             .put("boot_count", currentBoot(context))
             .put("elapsed_ms", elapsed ?: JSONObject.NULL)
-            .toString()
         val dir = context.applicationContext.filesDir
         val target = File(dir, FILE)
         val tmp = File(dir, "$FILE.tmp")
@@ -97,10 +96,12 @@ object BatterySnapshotStore {
         // 而读侧一撞 JSONException 就整体退化成"未连接"——小部件于是把"读不出来"画成"已断开"。
         // 写失败只是这一帧没更新（下次状态变化会再写），绝不留坏文件。
         try {
-            tmp.writeText(json)
+            val snapshot = json.toSnapshot()
+            tmp.writeText(json.toString())
             // Explicit atomic replacement also works on hosts where File.renameTo cannot replace
             // an existing file. Never fall back to an in-place write of the visible snapshot.
             Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            lastGood = snapshot
         } catch (t: Throwable) {
             Log.w(TAG, "snapshot write failed: ${t.message}")
             runCatching { tmp.delete() }
@@ -115,6 +116,24 @@ object BatterySnapshotStore {
     private fun currentBoot(context: Context): Int =
         Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
 
+    private fun JSONObject.toSnapshot() = Snapshot(
+        connected = optBoolean("connected", false),
+        left = optInt("left", -1),
+        right = optInt("right", -1),
+        caseBatt = optInt("case", -1),
+        name = optString("name", ""),
+        status = optString("status", ""),
+        updatedMs = optLong("updated_ms", 0L),
+        mode = optInt("mode", -1),
+        systemLinkUp = optBoolean("system_link_up", false),
+        supportsAdaptive = optBoolean("supports_adaptive", false),
+        modelNumber = optString("model_number", ""),
+        deviceAddress = optString("device_address", ""),
+        bootCount = optInt("boot_count", -1),
+        elapsedMs = if (isNull("elapsed_ms")) null else optLong("elapsed_ms", -1L)
+    )
+
+    @Synchronized
     fun read(context: Context): Snapshot {
         val empty = Snapshot(
             connected = false,
@@ -128,26 +147,17 @@ object BatterySnapshotStore {
         val boot = currentBoot(context)
         return try {
             val f = File(context.applicationContext.filesDir, FILE)
-            if (!f.isFile) return empty
+            // 只有确认缺失才清空；无法判断文件是否存在时仍尝试读取。
+            if (Files.notExists(f.toPath())) {
+                lastGood = null
+                return empty
+            }
             val o = JSONObject(f.readText())
-            Snapshot(
-                connected = o.optBoolean("connected", false),
-                left = o.optInt("left", -1),
-                right = o.optInt("right", -1),
-                caseBatt = o.optInt("case", -1),
-                name = o.optString("name", ""),
-                status = o.optString("status", ""),
-                updatedMs = o.optLong("updated_ms", 0L),
-                mode = o.optInt("mode", -1),
-                systemLinkUp = o.optBoolean("system_link_up", false),
-                supportsAdaptive = o.optBoolean("supports_adaptive", false),
-                modelNumber = o.optString("model_number", ""),
-                deviceAddress = o.optString("device_address", ""),
-                bootCount = o.optInt("boot_count", -1),
-                elapsedMs = if (o.isNull("elapsed_ms")) null else o.optLong("elapsed_ms", -1L)
-            ).takeIf { boot >= 0 && it.bootCount == boot && o.has("elapsed_ms") }?.also { lastGood = it } ?: empty
+            val snapshot = o.toSnapshot().takeIf { boot >= 0 && it.bootCount == boot && o.has("elapsed_ms") }
+            lastGood = snapshot
+            snapshot ?: empty
         } catch (t: Throwable) {
-            // 读失败**不等于**断开：回退到本进程上一次读成功的快照，别把磁贴清成"未连接"。
+            // 读失败不等于断开：保留同一开机周期内最后成功读到或提交的快照及其原始时间。
             Log.w(TAG, "snapshot unreadable: ${t.message}")
             lastGood?.takeIf { boot >= 0 && it.bootCount == boot } ?: empty
         }
