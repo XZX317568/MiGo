@@ -41,6 +41,33 @@ class HeadGestureDetectorTest {
         assertEquals(listOf(HeadGesture.SHAKE), replay(detector, wave(false, start = 7300)))
     }
 
+    @Test fun largeMotionAndCalibrationBreakQuietTimeBeforeASecondGesture() {
+        for (peak in listOf(6000, 6001)) for (vertical in listOf(true, false)) {
+            val detector = HeadGestureDetector()
+            assertEquals(listOf(HeadGesture.NOD), replay(detector, wave(true, count = 100)))
+            val quiet = wave(true, amplitude = 0, count = 5, start = 6000).toMutableList()
+            quiet[2] = if (vertical) quiet[2].copy(vertical = -peak) else quiet[2].copy(horizontal = peak)
+            assertTrue(replay(detector, quiet).isEmpty())
+            // Only 50 ms of quiet after the peak, plus the wave's first neutral sample.
+            assertEquals(emptyList<HeadGesture>(), replay(detector, wave(vertical, start = 6250)))
+
+            assertTrue(replay(detector, wave(true, amplitude = 0, count = 5, start = 8650)).isEmpty())
+            val expected = if (vertical) HeadGesture.NOD else HeadGesture.SHAKE
+            assertEquals(listOf(expected), replay(detector, wave(vertical, start = 8850).drop(1)))
+        }
+    }
+
+    @Test fun duplicateAndExpiredCalibrationDoNotInterruptQuietTime() {
+        val detector = HeadGestureDetector()
+        assertEquals(listOf(HeadGesture.NOD), replay(detector, wave(true, count = 100)))
+        val quiet = HeadTrackingSample(address, 1, 6000, 0, 0)
+        assertNull(detector.accept(quiet, 6000))
+        assertNull(detector.accept(quiet.copy(horizontal = 6001), 6000))
+        assertNull(detector.accept(quiet.copy(timestampMs = 6050, vertical = -6001), 6351))
+        assertNull(detector.accept(quiet.copy(timestampMs = 6350), 6351))
+        assertEquals(listOf(HeadGesture.SHAKE), replay(detector, wave(false, start = 6400)))
+    }
+
     @Test fun repeatedTimestampsAndOldOrFutureSamplesDoNotBuildMotionHistory() {
         val samples = wave(true)
         val old = HeadGestureDetector()

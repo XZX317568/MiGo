@@ -26,17 +26,23 @@ data class HeadTrackingSample(
     val horizontal: Int,
     val vertical: Int,
     val wearGeneration: Long = 0,
+    internal val lastCalibrationAtMs: Long? = null,
 )
 
 enum class HeadGesture { NOD, SHAKE }
 
 /** The supported 0x17 sensor envelopes carry signed LE16 acceleration at 51/53.
- * These are not the three orientation fields at 43/45/47. Calibration values are ignored.
+ * These are not the three orientation fields at 43/45/47. Calibration values are never emitted as samples.
  */
 internal object HeadTrackingPacketParser {
     private val prefix = byteArrayOf(4, 0, 4, 0, 0x17, 0, 0, 0, 0x10, 0)
 
-    fun parse(packet: ByteArray, state: HeadTrackingState, nowMs: Long): HeadTrackingSample? {
+    fun parse(
+        packet: ByteArray,
+        state: HeadTrackingState,
+        nowMs: Long,
+        onCalibration: () -> Unit = {},
+    ): HeadTrackingSample? {
         if (packet.size < 12 || !prefix.indices.all { packet[it] == prefix[it] }) return null
         val length = (packet[10].toInt() and 255) or ((packet[11].toInt() and 255) shl 8)
         if (length !in 0x44..0x45 || packet.size != length + 12) return null
@@ -44,7 +50,10 @@ internal object HeadTrackingPacketParser {
             ((packet[offset + 1].toInt() and 255) shl 8)).toShort().toInt()
         val horizontal = signedLe(51)
         val vertical = signedLe(53)
-        if (abs(horizontal) > 6000 || abs(vertical) > 6000) return null
+        if (abs(horizontal) > 6000 || abs(vertical) > 6000) {
+            onCalibration()
+            return null
+        }
         return HeadTrackingSample(state.address, state.sessionId, nowMs, horizontal, vertical,
             state.wearGeneration)
     }
@@ -59,6 +68,7 @@ internal class HeadTrackingController(
     private var wornMask = 0
     private var wearGeneration = 0L
     private var active: HeadTrackingState? = null
+    private var lastCalibrationAtMs: Long? = null
     private var pendingStopRetry = false
     private var lastStopAttemptAtMs: Long = Long.MIN_VALUE
     val isActive: Boolean get() = active != null
@@ -98,6 +108,7 @@ internal class HeadTrackingController(
         if (active == null) return
         // Revoke before the wire operation, including when the stream-stop write fails.
         active = null
+        lastCalibrationAtMs = null
         pendingStopRetry = !sendStop()
         lastStopAttemptAtMs = Long.MIN_VALUE
     }
@@ -117,7 +128,11 @@ internal class HeadTrackingController(
             return
         }
         if (!eligible(state) || !sameTracking(current, state)) { invalidate(); return }
-        HeadTrackingPacketParser.parse(packet, state, nowMs)?.let { listener?.invoke(it) }
+        val sample = HeadTrackingPacketParser.parse(packet, state, nowMs) {
+            lastCalibrationAtMs = maxOf(lastCalibrationAtMs ?: nowMs, nowMs)
+        } ?: return
+        // Keep the timestamp until the stream ends: the listener can discard this sample.
+        listener?.invoke(sample.copy(lastCalibrationAtMs = lastCalibrationAtMs))
     }
 
     private fun eligible(state: HeadTrackingState) = state.address.isNotBlank() &&
