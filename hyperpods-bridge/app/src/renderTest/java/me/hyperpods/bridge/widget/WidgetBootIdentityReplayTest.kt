@@ -30,6 +30,7 @@ import java.time.ZoneOffset
 @Config(sdk = [29, 35], manifest = Config.NONE, application = Application::class)
 class WidgetBootIdentityReplayTest {
     private val context: Context get() = RuntimeEnvironment.getApplication()
+    private val snapshotFile get() = File(context.filesDir, "hyperpods_widget_battery.json")
 
     @Before fun prepare() {
         WidgetPresentation.clock = Clock.fixed(Instant.ofEpochMilli(1_700_000_000_000L), ZoneOffset.UTC)
@@ -76,24 +77,87 @@ class WidgetBootIdentityReplayTest {
         write()
         assertTrue(usable())
         Settings.Global.putInt(context.contentResolver, Settings.Global.BOOT_COUNT, 8)
-        File(context.filesDir, "hyperpods_widget_battery.json").writeText("{")
+        snapshotFile.writeText("{")
         assertFalse(usable())
     }
 
     @Test fun unreadableFileCanStillUseLastGoodWithinTheSameBoot() {
         write()
         assertTrue(usable())
-        File(context.filesDir, "hyperpods_widget_battery.json").writeText("{")
+        val original = snapshot()
+        snapshotFile.writeText("{")
         assertTrue("同一开机周期内读坏文件，退回本进程上一次成功读数", usable())
+        assertEquals(original, snapshot())
+        org.robolectric.shadows.ShadowSystemClock.simulateDeepSleep(
+            Duration.ofMillis(WidgetPresentation.STALE_AFTER_MS + 1))
+        assertEquals("回退不改写采样时间", original, snapshot())
+        assertFalse("回退不能续期", usable())
+    }
+
+    @Test fun unreadableFileAfterInvalidateCannotReviveThePreviousReading() {
+        write()
+        assertTrue(usable())
+        BatterySnapshotStore.invalidate(context)
+        snapshotFile.writeText("{")
+        assertEquals("首次读失败也须保留已提交的作废状态", 0L, snapshot().updatedMs)
+        assertFalse(usable())
+    }
+
+    @Test fun unreadableFileAfterSwitchUsesTheCommittedDeviceNotThePreviousOne() {
+        write()
+        assertTrue(usable())
+        val nextAddress = "02:00:00:00:00:02"
+        BatterySnapshotStore.write(context, true, 11, 12, 13, "Fixture B", "",
+            NoiseMode.NOISE_CANCELLATION, modelNumber = "A3049", deviceAddress = nextAddress)
+        snapshotFile.writeText("{")
+        val fallback = snapshot()
+        assertEquals(nextAddress, fallback.deviceAddress)
+        assertEquals(11, fallback.left)
+    }
+
+    @Test fun unreadableFileAfterDisconnectUsesTheCommittedLinkState() {
+        write()
+        assertTrue(usable())
+        BatterySnapshotStore.write(context, false, -1, -1, -1, "", "system only", systemLinkUp = true)
+        snapshotFile.writeText("{")
+        val fallback = snapshot()
+        assertFalse("不能恢复已断开的控制通道", fallback.connected)
+        assertTrue("不能把系统蓝牙仍在线误判为全部断开", fallback.systemLinkUp)
+        assertEquals(-1, fallback.left)
+    }
+
+    @Test fun unreadableFileAfterObservedAbsenceCannotReviveThePreviousReading() {
+        write()
+        assertTrue(usable())
+        assertTrue(snapshotFile.delete())
+        val missing = snapshot()
+        assertFalse(missing.connected)
+        assertEquals(0L, missing.updatedMs)
+        snapshotFile.writeText("{")
+        assertEquals(missing, snapshot())
+    }
+
+    @Test fun failedReplacementDoesNotChangeTheLastCommittedReading() {
+        write()
+        val original = snapshot()
+        val committed = snapshotFile.readText()
+        assertTrue(File(snapshotFile.parentFile, "${snapshotFile.name}.tmp").mkdir())
+        BatterySnapshotStore.invalidate(context)
+        assertEquals(committed, snapshotFile.readText())
+        snapshotFile.writeText("{")
+        assertEquals(original, snapshot())
     }
 
     @Test fun legacyFileWithoutBootIdentityWaitsForANewServiceReport() {
         write()
         assertTrue(usable())
-        val file = File(context.filesDir, "hyperpods_widget_battery.json")
-        val legacy = org.json.JSONObject(file.readText()).apply { remove("boot_count") }
-        file.writeText(legacy.toString())
-        assertFalse("没有 boot 身份的旧文件不许当成本次连接", usable())
+        val legacy = org.json.JSONObject(snapshotFile.readText()).apply { remove("boot_count") }
+        snapshotFile.writeText(legacy.toString())
+        val rejected = snapshot()
+        assertFalse("没有 boot 身份的旧文件不许当成本次连接", rejected.connected)
+        assertEquals(0L, rejected.updatedMs)
+        snapshotFile.writeText("{")
+        assertEquals(rejected, snapshot())
         write()
         assertTrue(usable())
     }
