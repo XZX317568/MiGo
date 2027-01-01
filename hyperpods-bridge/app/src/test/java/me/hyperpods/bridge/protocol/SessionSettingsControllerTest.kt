@@ -2,7 +2,9 @@ package me.hyperpods.bridge.protocol
 
 import android.content.SharedPreferences
 import me.hyperpods.bridge.AirPodsResult
+import me.hyperpods.bridge.backend.ControlUiSnapshot
 import me.hyperpods.bridge.backend.SharedEqEdit
+import me.hyperpods.bridge.backend.SharedEqSnapshot
 import me.hyperpods.bridge.backend.SharedEqValue
 import me.hyperpods.bridge.protocol.bluetooth.AACPManager
 import me.hyperpods.bridge.protocol.data.CustomEq
@@ -371,6 +373,47 @@ class SessionSettingsControllerTest {
         assertEquals(AirPodsResult.OK, f.controller.setCustomEqEnabled(true))
         assertEquals(CustomEq(2, 50, 50, 50), f.wire.eq.last())
         assertEquals(AirPodsResult.ERR_NOT_READY, f.controller.applySharedEqEdit(edit))
+    }
+
+    private fun Fixture.failSecondEqEditWithoutEcho() {
+        prepareCompositeReadbacks()
+        val sent = SharedEqValue(true, 20, 40, 80)
+        assertEquals(AirPodsResult.OK, controller.applySharedEqEdit(eqEdit(sent)))
+        wire.accepted = false
+        assertEquals(AirPodsResult.ERR_PROTOCOL,
+            controller.applySharedEqEdit(eqEdit(sent.copy(mid = 65), sent)))
+        wire.accepted = true
+        assertEquals(2, wire.eq.size)
+        assertEquals(1, prefs.commits)
+    }
+
+    @Test fun failedFollowUpEqEditCannotTurnCompleteResetIntoNoOp() {
+        val f = Fixture()
+        f.failSecondEqEditWithoutEcho()
+        val frame = ControlUiSnapshot(f.sessionId, 1, f.deviceAddress, true, 0,
+            textValues = f.controller.settingStatusFields())
+        assertNull(SharedEqSnapshot.from(frame))
+        // With no usable snapshot the app requests a complete reset, even without a readback.
+        assertEquals(AirPodsResult.OK, f.controller.applySharedEqEdit(f.eqEdit(SharedEqValue.RECOMMENDED)))
+        assertEquals(listOf(CustomEq(1, 50, 50, 50)), f.wire.eq.drop(2))
+        assertEquals(2, f.prefs.commits)
+    }
+
+    @Test fun failedFollowUpEqEditCannotReviveBandsFromBeforeTheAcceptedWrite() {
+        val f = Fixture()
+        f.failSecondEqEditWithoutEcho()
+        val c = f.controller
+        val code = c.setCustomEqEnabled(true)
+        assertEquals("Unexpected EQ packets: ${f.wire.eq.drop(2)}", AirPodsResult.ERR_NOT_READY, code)
+        assertEquals(AirPodsResult.ERR_NOT_READY,
+            c.applySharedEqEdit(f.eqEdit(SharedEqValue.RECOMMENDED.copy(low = 35))))
+        assertEquals(2, f.wire.eq.size)
+        assertEquals(1, f.prefs.commits)
+
+        c.applyCustomEqFromHeadset(CustomEq(2, 20, 55, 75))
+        val reported = SharedEqValue(true, 20, 55, 75)
+        assertEquals(AirPodsResult.OK, c.applySharedEqEdit(f.eqEdit(reported.copy(low = 35), reported)))
+        assertEquals(listOf(CustomEq(2, 35, 55, 75)), f.wire.eq.drop(2))
     }
 
     @Test fun acceptedEqFromReplacedSessionCannotSaveOrConfirm() {

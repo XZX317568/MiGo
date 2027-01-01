@@ -264,8 +264,9 @@ class UiStatePolishRenderTest {
         assertTrue(activity.findViewById<IosOptionRow>(R.id.eqOptCustom).isSelected)
     }
 
-    @Test fun unreadEqDraftIsUncheckedAndCannotSubmitEvenOnReset() {
+    @Test fun unreadEqBlocksPartialEditsButAllowsOneExplicitScopedReset() {
         val device = PolishControl().apply {
+            physicalSession = 17L
             failEqReads = true
             settingOverrides = listOf("eq_enabled", "eq_low", "eq_mid", "eq_high")
                 .associate { "setting_${it}_state" to "unknown" }
@@ -273,14 +274,45 @@ class UiStatePolishRenderTest {
         val activity = launch(device)
         activity.openPage("eq"); settle(); layout(activity, 400, 800)
         capture(activity, "eq-unread-draft", 400, 800)
-        assertFalse(activity.findViewById<IosOptionRow>(R.id.eqOptRecommended).isSelected)
-        assertFalse(activity.findViewById<IosOptionRow>(R.id.eqOptCustom).isSelected)
+        val graph = activity.findViewById<IosEqGraph>(R.id.eqGraph)
+        val recommended = activity.findViewById<IosOptionRow>(R.id.eqOptRecommended)
+        val custom = activity.findViewById<IosOptionRow>(R.id.eqOptCustom)
+        fun assertUnavailable(message: Int) {
+            assertNull(HpControlBus.eqSnapshot())
+            assertEquals(activity.getString(message), graph.contentDescription.toString())
+            assertFalse(graph.graphEnabled)
+            for (option in listOf(recommended, custom)) {
+                assertFalse(option.isSelected)
+                assertFalse(option.isEnabled)
+            }
+        }
+
+        assertUnavailable(R.string.device_info_unread)
+        recommended.performClick()
+        custom.performClick()
+        graph.onKeyDown(KeyEvent.KEYCODE_DPAD_UP, KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_UP))
+        settle()
+        assertEquals(0, device.eqWrites)
+        assertTrue(device.eqEdits.isEmpty())
+        assertTrue(device.eqBandWrites.isEmpty())
+
         descendants(livePage(activity)).filterIsInstance<IosRow>()
             .single { it.rowFeatureName() == "eq_reset" }.performClick()
         settle()
-        assertFalse(activity.findViewById<IosOptionRow>(R.id.eqOptRecommended).isEnabled)
-        assertFalse(activity.findViewById<IosOptionRow>(R.id.eqOptCustom).isEnabled)
-        assertTrue(device.eqEdits.isEmpty())
+        val reset = me.hyperpods.bridge.backend.SharedEqValue.RECOMMENDED
+        assertEquals(listOf(me.hyperpods.bridge.backend.SharedEqEdit(
+            device.address, device.physicalSession, reset, reset)), device.eqEdits)
+        assertEquals("No separate mode write", 1, device.eqWrites)
+        assertTrue(device.eqBandWrites.isEmpty())
+        device.publishState(); settle()
+        assertUnavailable(R.string.setting_value_sent)
+
+        device.failEqReads = false
+        device.acceptEqReadback(); device.publishState(); settle()
+        assertEquals(reset, HpControlBus.eqSnapshot()?.value)
+        assertTrue(recommended.isSelected)
+        assertFalse(custom.isSelected)
+        assertEquals(1, device.eqWrites)
         assertTrue(device.eqBandWrites.isEmpty())
     }
 

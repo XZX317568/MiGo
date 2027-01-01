@@ -493,8 +493,13 @@ internal class SessionSettingsController(
             prefs.edit().putBoolean(KEY_CUSTOM_EQ_ON, enabled).putInt(KEY_CUSTOM_EQ_LOW, low)
                 .putInt(KEY_CUSTOM_EQ_MID, mid).putInt(KEY_CUSTOM_EQ_HIGH, high).apply()
         })
-        result("eq_enabled", enabled, code)
-        result("eq_low", low, code); result("eq_mid", mid, code); result("eq_high", high, code)
+        // A failed follow-up must not revive a report superseded by an unechoed EQ write.
+        // Decide once for the whole packet before result() changes any field.
+        val preserveConfirmed = code == AirPodsResult.OK || settledEq() != null
+        result("eq_enabled", enabled, code, preserveConfirmed)
+        result("eq_low", low, code, preserveConfirmed)
+        result("eq_mid", mid, code, preserveConfirmed)
+        result("eq_high", high, code, preserveConfirmed)
         statusMessage = when {
             code != AirPodsResult.OK -> me.hyperpods.bridge.xposed.ModuleStrings.resolve(appContext, "status_write_failed_keep", "均衡器")
             else -> me.hyperpods.bridge.xposed.ModuleStrings.resolve(appContext, "status_cmd_sent", "均衡器")
