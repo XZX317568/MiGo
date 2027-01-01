@@ -51,6 +51,30 @@ class DiagnosticExportTest {
         assertTrue(DiagnosticExport.safeMetadata("x".repeat(1000)).length <= 96)
     }
 
+    @Test fun addressesAreRedactedEvenWhenTheyCrossTheMetadataLimit() {
+        val prefix = "Synthetic model ".padEnd(88, 'x')
+        for (separator in listOf(":", "-")) {
+            val address = listOf("A2", "b3", "C4", "d5", "E6", "f7").joinToString(separator)
+            val report = DiagnosticExport.render(snapshot().copy(phoneModel = prefix + address))
+            // Only eight characters fit, so even the replacement must be truncated.
+            assertEquals("phone_model=$prefix[redacte", report.lineSequence().single { it.startsWith("phone_model=") })
+        }
+    }
+
+    @Test fun longHexIsRedactedWhenFewerThan24DigitsFitBeforeTheLimit() {
+        val prefix = "Synthetic build ".padEnd(73, 'x')
+        val report = DiagnosticExport.render(snapshot().copy(systemBuild = prefix + "0123456789abcdEF01234567"))
+        assertEquals("system_build=$prefix[redacted]", report.lineSequence().single { it.startsWith("system_build=") })
+    }
+
+    @Test fun ordinaryMetadataRemainsReadableAtAndBelowTheLimit() {
+        val model = "Synthetic Phone Model 17 Pro ".padEnd(95, 'x')
+        val version = "2.4.1+preview ".padEnd(96, 'v')
+        val report = DiagnosticExport.render(snapshot().copy(phoneModel = model, appVersion = version))
+        assertEquals("phone_model=$model", report.lineSequence().single { it.startsWith("phone_model=") })
+        assertEquals("app_version=$version", report.lineSequence().single { it.startsWith("app_version=") })
+    }
+
     @Test fun eventHistoryIsBoundedDeduplicatedAndContainsNoFreeText() {
         repeat(50) { index ->
             DiagnosticEventHistory.observe(if (index % 2 == 0) SupportConnection.OFFLINE else SupportConnection.CONTROL_READY,
