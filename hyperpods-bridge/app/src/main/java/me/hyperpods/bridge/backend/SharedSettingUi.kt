@@ -53,28 +53,30 @@ data class SharedSettingUi(
             val addressMatches = address.isNotEmpty() &&
                 (expectedAddress == null || (expected != null && expected.isNotEmpty() &&
                     address.equals(expected, true)))
+            if (!addressMatches) return SharedSettingUi()
             val prefix = "setting_${id}_"
             val state = snapshot.textValues[prefix + "state"]
             val target = snapshot.textValues[prefix + "target"]
             val confirmed = snapshot.textValues[prefix + "confirmed"]
+            // 长按动作只写入一部分时，失败标记可跨重连保留，即使本机没有旧值。
+            val writeFailed = snapshot.textValues[prefix + "write_failed"] == "true"
+            if (state == "unknown") return SharedSettingUi(writeFailed = writeFailed)
             // 本机记录的值只要求「还是同一台耳机」：耳机在盒里、控制通道掉线时照样要能显示，
             // 否则整页又退回「未读取」。
             if (state == "remembered") {
-                if (!addressMatches || confirmed.isNullOrBlank()) return SharedSettingUi()
+                if (confirmed.isNullOrBlank()) return SharedSettingUi()
                 val recalled = snapshot.textValues[prefix + "recalled"]
                 if (recalled != "a" && recalled != "d") return SharedSettingUi()
                 return SharedSettingUi(Phase.RECALLED, confirmed = confirmed,
-                    recalledApplied = recalled == "a",
-                    writeFailed = snapshot.textValues[prefix + "write_failed"] == "true")
+                    recalledApplied = recalled == "a", writeFailed = writeFailed)
             }
             // 当前无回报时可展示已有本机档案，副标题写明来源。
             if (state == "local") {
-                if (!addressMatches) return SharedSettingUi()
                 val local = snapshot.textValues[prefix + "local"]?.takeIf { it.isNotBlank() }
                     ?: return SharedSettingUi()
-                return SharedSettingUi(Phase.LOCAL, local = local)
+                return SharedSettingUi(Phase.LOCAL, local = local, writeFailed = writeFailed)
             }
-            if (!snapshot.connected || snapshot.sessionId <= 0 || !addressMatches ||
+            if (!snapshot.connected || snapshot.sessionId <= 0 ||
                 (expectedSession != null && snapshot.sessionId != expectedSession)) return SharedSettingUi()
             return when (state) {
                 "confirmed" -> if (confirmed != null && target == null)
