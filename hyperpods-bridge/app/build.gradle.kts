@@ -113,6 +113,9 @@ android {
     testOptions {
         unitTests.isReturnDefaultValues = true
         unitTests.all {
+            // Recheck the model registry when only the compatibility table changes.
+            it.inputs.file(rootProject.layout.projectDirectory.file("../COMPATIBILITY.md"))
+                .withPathSensitivity(PathSensitivity.RELATIVE)
             it.jvmArgs("-Dfile.encoding=UTF-8")
             if (project.hasProperty("hpUiRender")) {
                 it.systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
