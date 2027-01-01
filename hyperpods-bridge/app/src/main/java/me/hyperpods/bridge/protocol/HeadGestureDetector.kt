@@ -84,6 +84,7 @@ class HeadGestureDetector {
     private val vertical = Axis()
     private var identity: Triple<String, Long, Long>? = null
     private var lastAt = -1L
+    private var lastCalibrationAtMs: Long? = null
     private var cooldownUntil = 0L
     private var quietSince = -1L
     private var armed = true
@@ -92,6 +93,7 @@ class HeadGestureDetector {
         clearMotion()
         identity = null
         lastAt = -1
+        lastCalibrationAtMs = null
         cooldownUntil = 0
         quietSince = -1
         armed = true
@@ -109,7 +111,11 @@ class HeadGestureDetector {
             lastAt = sample.timestampMs
             return null
         }
-        if (lastAt >= 0 && sample.timestampMs - lastAt > MAX_SAMPLE_GAP_MS) {
+        val crossedCalibration = sample.lastCalibrationAtMs?.let {
+            it != lastCalibrationAtMs && it in lastAt..sample.timestampMs
+        } == true
+        if (crossedCalibration) lastCalibrationAtMs = sample.lastCalibrationAtMs
+        if (crossedCalibration || (lastAt >= 0 && sample.timestampMs - lastAt > MAX_SAMPLE_GAP_MS)) {
             clearMotion(); quietSince = -1
         }
         lastAt = sample.timestampMs

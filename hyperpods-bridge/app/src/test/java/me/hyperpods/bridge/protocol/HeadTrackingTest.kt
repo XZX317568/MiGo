@@ -1,5 +1,7 @@
 package me.hyperpods.bridge.protocol
 
+import kotlin.math.PI
+import kotlin.math.sin
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -53,6 +55,100 @@ class HeadTrackingTest {
             .also { it.listener = { sample -> samples += sample } }
         var current = controller.observe(state, 3)
         fun receive() = controller.receive(packet(), current, 100)
+    }
+
+    private inner class Replay {
+        val fixture = Fixture()
+        val detector = HeadGestureDetector()
+        val gestures = mutableListOf<HeadGesture>()
+        var deliveryDelay = 0L
+
+        init {
+            fixture.controller.listener = { sample ->
+                fixture.samples += sample
+                detector.accept(sample, sample.timestampMs + deliveryDelay)?.let { gestures += it }
+            }
+            assertTrue(fixture.controller.start(fixture.current))
+        }
+
+        fun send(at: Long, horizontal: Int = 0, vertical: Int = 0) =
+            fixture.controller.receive(packet(horizontal, vertical), fixture.current, at)
+
+        fun wave(start: Long, indices: IntRange, vertical: Boolean = true) {
+            for (i in indices) {
+                val value = (sin(i * PI / 6) * 1800).toInt()
+                if (vertical) send(start + i * 50, vertical = value)
+                else send(start + i * 50, horizontal = value)
+            }
+        }
+
+        fun calibration(at: Long) {
+            val samplesBefore = fixture.samples.size
+            val gesturesBefore = gestures.size
+            send(at, vertical = -6001)
+            assertEquals(samplesBefore, fixture.samples.size)
+            assertEquals(gesturesBefore, gestures.size)
+        }
+    }
+
+    @Test fun calibrationPacketBreaksQuietTimeBeforeAnotherGesture() {
+        val r = Replay()
+        r.wave(1000, 0..99)
+        assertEquals(listOf(HeadGesture.NOD), r.gestures)
+        r.send(6000)
+        r.send(6050)
+        r.calibration(6100)
+        r.send(6150)
+        r.send(6200)
+        r.wave(6250, 0..47, vertical = false)
+        assertEquals(listOf(HeadGesture.NOD), r.gestures)
+
+        for (at in 8650L..8850L step 50) r.send(at)
+        r.wave(8850, 1..47, vertical = false)
+        assertEquals(listOf(HeadGesture.NOD, HeadGesture.SHAKE), r.gestures)
+    }
+
+    @Test fun calibrationPacketPreventsJoiningPartialGestures() {
+        val r = Replay()
+        r.wave(1000, 0..9)
+        assertTrue(r.gestures.isEmpty())
+        r.calibration(1475)
+        r.wave(1000, 10..18)
+        assertEquals(emptyList<HeadGesture>(), r.gestures)
+
+        r.wave(2400, 0..47)
+        assertEquals(listOf(HeadGesture.NOD), r.gestures)
+    }
+
+    @Test fun discardedCallbacksDoNotConsumeTheCalibrationBoundary() {
+        val r = Replay()
+        r.wave(1000, 0..99)
+        r.send(6000)
+        // The clock is in milliseconds; distinct packets can share a timestamp.
+        r.calibration(6000)
+        r.send(6000) // duplicate
+        r.deliveryDelay = 301
+        r.send(6050) // expired when delivered
+        r.deliveryDelay = 0
+        r.send(6200)
+        r.wave(6250, 0..47, vertical = false)
+        assertEquals(listOf(HeadGesture.NOD), r.gestures)
+    }
+
+    @Test fun stoppedStreamsDoNotCarryCalibrationIntoTheNextStart() {
+        for (newSession in listOf(false, true)) {
+            val r = Replay()
+            val f = r.fixture
+            r.calibration(1000)
+            f.controller.stop(f.current.address, f.current.sessionId)
+            r.send(1050)
+            assertTrue(f.samples.isEmpty())
+            if (newSession) f.current = f.controller.observe(state.copy(sessionId = 8), 3)
+            assertTrue(f.controller.start(f.current))
+            r.wave(1100, 0..47)
+            assertTrue(f.samples.all { it.lastCalibrationAtMs == null })
+            assertEquals(listOf(HeadGesture.NOD), r.gestures)
+        }
     }
 
     @Test fun onlyReadySupportedWornSessionsWithoutKnownPeerAudioCanStart() {
