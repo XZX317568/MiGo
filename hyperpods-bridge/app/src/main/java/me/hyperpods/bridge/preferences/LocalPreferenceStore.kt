@@ -58,18 +58,19 @@ internal class LocalPreferenceStore(
                 CaseBatteryAlertPreferences.enabled(context), multiDevice,
                 automaticReturn, PeerIslandPreferences.enabled(context)),
             head = HeadPreferences(head.calls, head.notifications, head.reversed, head.lockMode, head.apps),
-            device = address?.let(::readDevice)
+            device = address?.let { readDevice(it, choices) }
         ).also(LocalPreferenceCodec::validate)
     }
 
     /** Reading an old profile must not run migration or borrow another headset's values. */
-    internal fun readDevice(address: String): DevicePreferences? {
-        val target = profile(address)
-        val legacy = phone.takeIf {
-            !target.getBoolean("profile_initialized", false) &&
-                address.equals(it.getString("device_mac", ""), ignoreCase = true)
+    internal fun readDevice(address: String, phoneValues: Map<String, *> = phone.all): DevicePreferences? {
+        // A single import can replace all four choices between two preference reads.
+        val target = profile(address).all
+        val legacy = phoneValues.takeIf {
+            target["profile_initialized"] as Boolean? != true &&
+                address.equals(it["device_mac"] as String?, ignoreCase = true)
         }
-        fun value(key: String): Any? = if (target.contains(key)) target.all[key] else legacy?.all?.get(key)
+        fun value(key: String): Any? = if (target.containsKey(key)) target[key] else legacy?.get(key)
         val result = DevicePreferences(value("automatic_connection") as? Boolean,
             value("stem_single") as? Int, value("stem_double") as? Int, value("stem_triple") as? Int)
         return result.takeIf { it.values().isNotEmpty() }
