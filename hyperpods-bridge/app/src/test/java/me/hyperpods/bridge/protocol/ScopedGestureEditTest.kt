@@ -5,6 +5,7 @@ import me.hyperpods.bridge.backend.ControlUiSnapshot
 import me.hyperpods.bridge.backend.HoldActionSource
 import me.hyperpods.bridge.backend.HoldActionValue
 import me.hyperpods.bridge.backend.ScopedGestureEdit
+import me.hyperpods.bridge.backend.SharedSettingUi
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -166,13 +167,39 @@ class ScopedGestureEditTest {
         val afterReconnect = snapshot(f)
         assertEquals("local", afterReconnect.textValues["setting_press_hold_left_state"])
         assertEquals("true", afterReconnect.textValues["setting_press_hold_left_write_failed"])
+        for ((setting, savedValue) in listOf("press_hold_left" to 1, "press_hold_right" to 0)) {
+            val decoded = SharedSettingUi.from(afterReconnect, setting)
+            assertEquals(SharedSettingUi.Phase.LOCAL, decoded.phase)
+            assertEquals(savedValue, decoded.intValue())
+            assertEquals("setting_value_failed", decoded.statusKey)
+            assertFalse(decoded.settled)
+            assertFalse(SharedSettingUi.from(afterReconnect, setting,
+                expectedAddress = "11:22:33:44:55:66").writeFailed)
+        }
         assertNull(HoldActionValue.from(afterReconnect, true))
         assertNull(HoldActionValue.from(afterReconnect, false))
         f.report(0x16, 5, 1)
+        assertFalse(SharedSettingUi.from(snapshot(f), "press_hold_left").writeFailed)
         assertEquals(HoldActionValue(1, HoldActionSource.CONFIRMED),
             HoldActionValue.from(snapshot(f), true))
         assertEquals(HoldActionValue(0, HoldActionSource.CONFIRMED),
             HoldActionValue.from(snapshot(f), false))
+    }
+
+    @Test fun partialWriteWithoutSavedActionsSurvivesReconnectAsFailureNotAReading() {
+        val f = SessionSettingsControllerTest.Fixture()
+        f.wire.stemAccepted = false
+        assertEquals(AirPodsResult.ERR_PROTOCOL, f.controller.applyScopedGestureEdit(
+            ScopedGestureEdit.Actions(f.deviceAddress, f.sessionId, 1, 0)))
+        f.sessionId++
+        val frame = snapshot(f)
+        val setting = SharedSettingUi.from(frame, "press_hold_right")
+        assertEquals(SharedSettingUi.Phase.UNKNOWN, setting.phase)
+        assertEquals("setting_value_failed", setting.statusKey)
+        assertNull(setting.display)
+        assertFalse(setting.settled)
+        assertFalse(SharedSettingUi.from(frame.copy(deviceAddress = ""), "press_hold_right").writeFailed)
+        assertNull(HoldActionValue.from(frame, false))
     }
 
     @Test fun sessionChangingDuringSideWriteDoesNotSaveOrSendTheFollowup() {
