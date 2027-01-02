@@ -10,8 +10,11 @@ internal class AacpFrameDecoder {
 
     fun feed(bytes: ByteArray): List<ByteArray> = feed(bytes, bytes.size)
 
-    /** Copy only the bytes read; callers may immediately reuse their socket buffer. */
-    fun feed(bytes: ByteArray, length: Int): List<ByteArray> {
+    /** Copy only the bytes read; callers may immediately reuse their socket buffer.
+     * Incremental callers may supply chunks of ONE record. At its end, discard any
+     * incomplete frame or header: a later independent record must never complete it.
+     */
+    fun feed(bytes: ByteArray, length: Int, endOfRecord: Boolean = false): List<ByteArray> {
         require(length in 0..bytes.size)
         append(bytes, length)
         val frames = mutableListOf<ByteArray>()
@@ -39,7 +42,7 @@ internal class AacpFrameDecoder {
             frames += buffer.copyOfRange(start, start + size)
             start += size
         }
-        if (start == end) { start = 0; end = 0 }
+        if (endOfRecord || start == end) { start = 0; end = 0 }
         return frames
     }
 

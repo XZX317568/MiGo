@@ -30,6 +30,8 @@ internal interface SessionSocketIo<S : Any> {
     fun create(adapter: BluetoothAdapter, device: BluetoothDevice): S
     fun connect(socket: S)
     fun input(socket: S): InputStream
+    /** The read buffer must hold a whole L2CAP SDU; its maximum length is unsigned 16-bit. */
+    fun maxReceivePacketSize(socket: S): Int = 0xffff
     fun close(socket: S)
     fun publish(socket: S?)
 }
@@ -43,6 +45,7 @@ internal class BluetoothSessionSocketIo : SessionSocketIo<BluetoothSocket> {
     @android.annotation.SuppressLint("MissingPermission")
     override fun connect(socket: BluetoothSocket) = socket.connect()
     override fun input(socket: BluetoothSocket): InputStream = socket.inputStream
+    override fun maxReceivePacketSize(socket: BluetoothSocket): Int = socket.maxReceivePacketSize
     override fun close(socket: BluetoothSocket) = socket.close()
     override fun publish(socket: BluetoothSocket?) { BluetoothConnectionManager.aacpSocket = socket }
 }
@@ -320,13 +323,15 @@ internal class AacpSessionTransport<S : Any>(
                 host.onFailure(sock, sessionId, LinkDropReason.CONTROL_EOF, "AACP disconnected")
                 return@launch
             }
-            val buf = ByteArray(2048)
+            // BluetoothSocket.read returns only bytes from its current L2CAP record. A small
+            // buffer splits that record across reads; the negotiated RX MTU avoids that split.
+            val buf = ByteArray(io.maxReceivePacketSize(sock))
             val decoder = AacpFrameDecoder()
             while (host.isCurrent(sock, sessionId)) {
                 try {
                     val n = input.read(buf)
                     if (n <= 0) { Log.w(TAG, "AACP read EOF"); break }
-                    val packets = decoder.feed(buf, n)
+                    val packets = decoder.feed(buf, n, endOfRecord = true)
                     synchronized(monitor) {
                         if (!host.isCurrent(sock, sessionId)) return@launch
                         if (!host.isAdmitted(sock, sessionId)) {

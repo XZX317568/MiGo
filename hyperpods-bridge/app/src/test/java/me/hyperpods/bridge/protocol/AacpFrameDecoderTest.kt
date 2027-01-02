@@ -8,6 +8,59 @@ class AacpFrameDecoderTest {
     private val source = hex("04 00 04 00 0E 00 04 00 04 00 55 66 02")
     private val mode = hex("04 00 04 00 09 00 0D 03 00 00 00")
 
+    @Test fun truncatedBatteryAtRecordEndCannotBecomeFourPercentOrSwallowMode() {
+        val decoder = AacpFrameDecoder()
+        val truncated = hex("04 00 04 00 04 00 01 04 01")
+        assertTrue(decoder.feed(truncated, truncated.size, endOfRecord = true).isEmpty())
+        assertArrayEquals(mode, decoder.feed(mode, mode.size, endOfRecord = true).single())
+    }
+
+    @Test fun everyTruncatedFrameAndHeaderIsDiscardedAtRecordEnd() {
+        val battery = hex("04 00 04 00 04 00 01 04 01 64 02 01")
+        val variable = hex("04 00 04 00 17 00 00 00 10 00 04 00 04 00 04 00")
+        val key = hex("04 00 04 00 31 00 01 01 00 04 00 04 00 04 00")
+        for (packet in listOf(battery, mode, source, variable, key)) {
+            for (cut in 1 until packet.size) {
+                val decoder = AacpFrameDecoder()
+                val record = source + packet.copyOf(cut)
+                assertArrayEquals(source, decoder.feed(record, record.size, endOfRecord = true).single())
+                assertArrayEquals(mode, decoder.feed(mode, mode.size, endOfRecord = true).single())
+            }
+        }
+    }
+
+    @Test fun sameRecordChunksRetainFramesAndPayloadMagicUntilTheFinalChunk() {
+        val record = source + mode
+        for (cut in 1 until record.size) {
+            val decoder = AacpFrameDecoder()
+            val first = record.copyOf(cut)
+            val last = record.copyOfRange(cut, record.size)
+            val frames = decoder.feed(first, first.size, endOfRecord = false) +
+                decoder.feed(last, last.size, endOfRecord = true)
+            assertEquals("cut=$cut", 2, frames.size)
+            assertArrayEquals(source, frames[0])
+            assertArrayEquals(mode, frames[1])
+        }
+    }
+
+    @Test fun opaqueRecordKeepsPayloadMagicAndDoesNotConsumeTheFollowingRecord() {
+        val decoder = AacpFrameDecoder()
+        val unknown = hex("04 00 04 00 7F 00 01 04 00 04 00 02")
+        assertArrayEquals(unknown, decoder.feed(unknown, unknown.size, endOfRecord = true).single())
+        assertArrayEquals(mode, decoder.feed(mode, mode.size, endOfRecord = true).single())
+    }
+
+    @Test fun recordEndIgnoresUnusedSocketBytesAndEmptyEndDiscardsTheTail() {
+        val decoder = AacpFrameDecoder()
+        val truncated = hex("04 00 04 00 04 00 01 04 01")
+        val socket = truncated + mode
+        assertTrue(decoder.feed(socket, truncated.size, endOfRecord = true).isEmpty())
+        assertArrayEquals(mode, decoder.feed(mode, mode.size, endOfRecord = true).single())
+        assertTrue(decoder.feed(truncated).isEmpty())
+        assertTrue(decoder.feed(byteArrayOf(), 0, endOfRecord = true).isEmpty())
+        assertArrayEquals(mode, decoder.feed(mode, mode.size, endOfRecord = true).single())
+    }
+
     @Test fun payloadMagicIsNotAFrameBoundary() {
         val frames = AacpFrameDecoder().feed(source + mode)
         assertEquals(2, frames.size)

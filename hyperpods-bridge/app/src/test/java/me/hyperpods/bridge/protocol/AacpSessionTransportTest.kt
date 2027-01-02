@@ -12,8 +12,30 @@ import java.util.concurrent.TimeUnit
 
 /** Execute the real extracted transport with plain handles, recorded writes and owner callbacks. */
 class AacpSessionTransportTest {
+    private fun hex(s: String) = s.split(" ").map { it.toInt(16).toByte() }.toByteArray()
+
+    /** Like BluetoothInputStream: a read can split one SDU, but never crosses into the next. */
+    private class L2capInputStream(private vararg val records: ByteArray) : InputStream() {
+        private var record = 0
+        private var offset = 0
+        val readSizes = mutableListOf<Int>()
+        override fun read(): Int = error("bulk reads only")
+        override fun read(b: ByteArray, off: Int, len: Int): Int {
+            if (len == 0) return 0
+            if (record == records.size) return -1
+            val current = records[record]
+            val count = minOf(len, current.size - offset)
+            current.copyInto(b, off, offset, offset + count)
+            offset += count
+            if (offset == current.size) { record++; offset = 0 }
+            readSizes += count
+            return count
+        }
+    }
+
     internal class Socket {
         var input: InputStream = ByteArrayInputStream(byteArrayOf())
+        var maxReceivePacketSize = 0xffff
         var closes = 0
         var connects = 0
         var connectAction: () -> Unit = {}
@@ -55,6 +77,7 @@ class AacpSessionTransportTest {
         override fun create(adapter: BluetoothAdapter, device: BluetoothDevice): Socket = error("not requested")
         override fun connect(socket: Socket) { socket.connects++; socket.connectAction() }
         override fun input(socket: Socket) = socket.input
+        override fun maxReceivePacketSize(socket: Socket) = socket.maxReceivePacketSize
         override fun close(socket: Socket) { socket.closes++; socket.closeAction() }
         override fun publish(socket: Socket?) { published = socket }
         private fun write(name: String): Boolean { commands += name; onWrite(name); return commands.size != failAt }
@@ -357,6 +380,54 @@ class AacpSessionTransportTest {
         f.jobs.getValue("HyperPods-aacp-read")()
         assertArrayEquals(frame, f.packets.single())
         assertEquals(listOf(LinkDropReason.CONTROL_EOF), f.failures); assertEquals(1, sock.closes)
+    }
+
+    @Test fun truncatedBatteryRecordCannotConsumeTheNextModeRecord() {
+        val f = Fixture(); val sock = f.active!!
+        val truncated = hex("04 00 04 00 04 00 01 04 01")
+        val mode = hex("04 00 04 00 09 00 0D 03 00 00 00")
+        sock.input = L2capInputStream(truncated, mode)
+        f.transport.admit(sock); f.transport.startReader(sock, f.session)
+        f.jobs.getValue("HyperPods-aacp-read")()
+        assertEquals("only the intact mode record may be delivered", 1, f.packets.size)
+        assertArrayEquals(mode, f.packets.single())
+        assertEquals(listOf(LinkDropReason.CONTROL_EOF), f.failures)
+        assertEquals(1, sock.closes)
+    }
+
+    @Test fun completeFrameBeforeATruncatedTailSurvivesWithoutContaminatingTheNextRecord() {
+        val f = Fixture(); val sock = f.active!!
+        val source = hex("04 00 04 00 0E 00 04 00 04 00 55 66 02")
+        val truncated = hex("04 00 04 00 04 00 01 04 01")
+        val mode = hex("04 00 04 00 09 00 0D 03 00 00 00")
+        sock.input = L2capInputStream(source + truncated, mode)
+        f.transport.admit(sock); f.transport.startReader(sock, f.session)
+        f.jobs.getValue("HyperPods-aacp-read")()
+        assertEquals(2, f.packets.size)
+        assertArrayEquals(source, f.packets[0])
+        assertArrayEquals(mode, f.packets[1])
+    }
+
+    @Test fun negotiatedReceiveBufferReadsLongSduAndAllItsFramesWithoutSplitting() {
+        val f = Fixture(); val sock = f.active!!
+        val mode = hex("04 00 04 00 09 00 0D 03 00 00 00")
+        val source = hex("04 00 04 00 0E 00 04 00 04 00 55 66 02")
+        val payload = ByteArray(8180) { (it % 251).toByte() }
+        hex("04 00 04 00").copyInto(payload, 2040)
+        val longFrame = hex("04 00 04 00 17 00 00 00 10 00 F4 1F") + payload
+        val record = longFrame + source + mode
+        sock.maxReceivePacketSize = record.size
+        val input = L2capInputStream(record, mode)
+        sock.input = input
+        f.transport.admit(sock); f.transport.startReader(sock, f.session)
+        f.jobs.getValue("HyperPods-aacp-read")()
+        assertEquals(listOf(record.size, mode.size), input.readSizes)
+        assertEquals(4, f.packets.size)
+        assertArrayEquals(longFrame, f.packets[0])
+        assertArrayEquals(source, f.packets[1])
+        assertArrayEquals(mode, f.packets[2])
+        assertArrayEquals(mode, f.packets[3])
+        assertEquals(listOf(LinkDropReason.CONTROL_EOF), f.failures)
     }
 
     @Test fun expiredConnectBudgetClosesSocketOnceWithoutStartingIo() {
