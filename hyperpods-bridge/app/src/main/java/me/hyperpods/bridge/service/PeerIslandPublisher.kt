@@ -234,10 +234,11 @@ internal class PeerIslandPublisher(
             .putExtra("clear", true).putExtra("sent", SystemClock.elapsedRealtime())
         pending.token?.attachTo(clear)
         pending.attempts++
-        if (runCatching { context.sendBroadcast(clear) }.isSuccess) { abandonClear(); return }
+        val failure = runCatching { context.sendBroadcast(clear) }.exceptionOrNull()
+        if (failure == null) { abandonClear(); return }
         if (final || pending.attempts >= MAX_CLEAR_ATTEMPTS) {
             // Report the truth instead of looping: the host's own 120s timeout is the backstop.
-            Log.w("HyperPods/PeerIsland", "withdraw ${pending.key} gave up after ${pending.attempts} attempts")
+            Log.w("HyperPods/PeerIsland", "withdraw session=${pending.token?.session} gave up after ${pending.attempts} attempts; error=${failure.javaClass.simpleName}")
             abandonClear()
             return
         }
