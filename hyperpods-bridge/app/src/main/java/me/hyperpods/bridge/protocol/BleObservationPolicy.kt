@@ -92,11 +92,23 @@ internal object BleObservationAdmission {
 /** App-process cache for the service's shared snapshot, not an alternative control backend. */
 internal object AppBleBatteryStore {
     private var reading: VerifiedBleBattery? = null
+    private var owner: Any? = null
     @Volatile var onChanged: (() -> Unit)? = null
     @Volatile var onLidObserved: ((target: String, lidOpen: Boolean, observedAtMs: Long) -> Unit)? = null
 
     @Synchronized fun update(state: BleObservationState) {
-        if (reading != state.reading) { reading = state.reading; onChanged?.invoke() }
+        val next = state.reading
+        val previous = reading
+        if (next == null) {
+            // Leaving/closing an old page must not withdraw another observer's evidence.
+            if (owner === state.observerId) clear()
+        } else if (previous == null || previous.targetAddress != next.targetAddress ||
+            next.observedAtElapsedMs > previous.observedAtElapsedMs ||
+            (owner === state.observerId && next.observedAtElapsedMs == previous.observedAtElapsedMs)) {
+            // Only a newer same-device sample can transfer ownership, never a delayed replay.
+            owner = state.observerId
+            if (previous != next) { reading = next; onChanged?.invoke() }
+        }
         val target = state.targetAddress
         val lidOpen = state.lidOpen
         val lidAt = state.lidObservedAtElapsedMs
@@ -112,7 +124,9 @@ internal object AppBleBatteryStore {
         hasFreshAacpReport: Boolean): VerifiedBleBattery? =
         if (hasFreshAacpReport) null else reading?.takeIf { it.isFreshFor(target, nowElapsedMs) }
 
+    /** Explicit device selection or revoked access invalidates the cache regardless of owner. */
     @Synchronized fun clear() {
+        owner = null
         if (reading != null) { reading = null; onChanged?.invoke() }
     }
 }

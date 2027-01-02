@@ -15,7 +15,9 @@ internal data class BleObservationState(
     val reading: VerifiedBleBattery? = null,
     val retryAfterMs: Long = 0,
     val lidOpen: Boolean? = null,
-    val lidObservedAtElapsedMs: Long = 0L
+    val lidObservedAtElapsedMs: Long = 0L,
+    /** Opaque process-local observer identity; state copies retain ownership across scan runs. */
+    val observerId: Any = Any()
 )
 
 internal fun interface BleObservationCancellation { fun cancel() }
@@ -56,7 +58,8 @@ internal class ForegroundBleObservationController(
     private var foreground = false
     private var closed = false
     private var lastStartMs: Long? = null
-    private var state = BleObservationState()
+    private val observerId = Any()
+    private var state = BleObservationState(observerId = observerId)
 
     fun snapshot(): BleObservationState = state.copy(
         reading = state.reading?.takeIf { it.isFreshFor(state.targetAddress, scheduler.nowMs()) },
@@ -68,7 +71,7 @@ internal class ForegroundBleObservationController(
         val normalized = BleObservationIdentity.normalizeAddress(address)
         if (state.targetAddress == normalized) return
         stopResources()
-        state = BleObservationState(targetAddress = normalized,
+        state = BleObservationState(targetAddress = normalized, observerId = observerId,
             reason = if (normalized == null) BleObservationReason.NO_TARGET else BleObservationReason.TARGET_CHANGED)
         publish()
     }

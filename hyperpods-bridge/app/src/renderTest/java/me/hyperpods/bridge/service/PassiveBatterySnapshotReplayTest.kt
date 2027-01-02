@@ -29,6 +29,7 @@ import org.robolectric.annotation.LooperMode
 class PassiveBatterySnapshotReplayTest {
     private val app get() = RuntimeEnvironment.getApplication()
     private val target = "00:11:22:33:44:55"
+    private val observation = BleObservationState(targetAddress = target)
     private val device get() = app.getSystemService(BluetoothManager::class.java).adapter.getRemoteDevice(target)
 
     @Before fun setup() {
@@ -49,7 +50,7 @@ class PassiveBatterySnapshotReplayTest {
         version = ControlSnapshotVersion("service", 3))
 
     private fun record(case: Int = 30) {
-        AppBleBatteryStore.update(BleObservationState(reading = VerifiedBleBattery(target, 9_000,
+        AppBleBatteryStore.update(observation.copy(reading = VerifiedBleBattery(target, 9_000,
             BleProximityBattery.Reading(BleProximityBattery.Slot(0, true),
                 BleProximityBattery.Slot(-1, false), BleProximityBattery.Slot(case, false)))))
     }

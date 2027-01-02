@@ -1,9 +1,14 @@
 package me.hyperpods.bridge.protocol
 
 import org.junit.Assert.*
+import org.junit.After
+import org.junit.Before
 import org.junit.Test
 
 class ForegroundBleObservationControllerTest {
+    @Before fun resetStore() { AppBleBatteryStore.clear() }
+    @After fun cleanupStore() { AppBleBatteryStore.clear() }
+
     private class Clock : BleObservationScheduler {
         data class Job(val at: Long, val block: () -> Unit, var cancelled: Boolean = false)
         var now = 1000L
@@ -36,7 +41,7 @@ class ForegroundBleObservationControllerTest {
             return BleObservationCancellation { stops++ }
         }
     }
-    private class Fixture {
+    private class Fixture(changed: (BleObservationState) -> Unit = {}) {
         val target = "AA:BB:CC:DD:EE:FF"
         val clock = Clock()
         val scanner = Scanner()
@@ -49,7 +54,7 @@ class ForegroundBleObservationControllerTest {
             if (!hasIdentity) null else BleObservationIdentity.fromPairedTarget(selected, target, true,
                 "ec0234a357c8ad05341010a60a397d9b".chunked(2).map { it.toInt(16).toByte() }
                     .toByteArray().reversedArray())
-        }, { updates += it })
+        }, { updates += it; changed(it) })
         init { controller.setTarget(target) }
         fun begin() = controller.setForeground(true)
         fun emit(listener: Int = scanner.listeners.lastIndex, address: String = "70:81:94:0D:FB:AA",
@@ -231,5 +236,47 @@ class ForegroundBleObservationControllerTest {
         val f = Fixture(); f.begin(); f.emit(); f.clock.advance(BatteryFreshness.STALE_AFTER_MS + 1)
         assertNull(f.controller.snapshot().reading)
         assertEquals(1, f.scanner.listeners.size)
+    }
+
+    @Test fun oldPageLeavingAndClosingCannotOverwriteOrClearNewPagesReading() {
+        val a = Fixture(AppBleBatteryStore::update); a.begin(); a.emit(level = 6)
+        val b = Fixture(AppBleBatteryStore::update); b.clock.now = 2000; b.begin(); b.emit(level = 8)
+        assertNotSame(a.controller.snapshot().observerId, b.controller.snapshot().observerId)
+        a.controller.setForeground(false)
+        assertEquals(80, AppBleBatteryStore.fallback(a.target, 2000, false)?.battery?.left?.level)
+        a.controller.close()
+        assertEquals(80, AppBleBatteryStore.fallback(a.target, 2000, false)?.battery?.left?.level)
+        b.controller.close()
+        assertNull(AppBleBatteryStore.fallback(a.target, 2000, false))
+    }
+
+    @Test fun delayedActivePageCallbackCannotRegressAnotherPagesSharedSample() {
+        val a = Fixture(AppBleBatteryStore::update); a.begin()
+        val b = Fixture(AppBleBatteryStore::update); b.clock.now = 2000; b.begin(); b.emit(level = 8)
+        a.clock.now = 2000; a.emit(at = 1000, level = 6)
+        assertEquals(60, a.controller.snapshot().reading?.battery?.left?.level)
+        assertEquals(80, AppBleBatteryStore.fallback(a.target, 2000, false)?.battery?.left?.level)
+    }
+
+    @Test fun ownerTargetChangeAndPermissionRevocationStillClearSharedReading() {
+        val changed = Fixture(AppBleBatteryStore::update); changed.begin(); changed.emit()
+        val observer = changed.controller.snapshot().observerId
+        changed.controller.setTarget("BB:BB:CC:DD:EE:FF")
+        assertSame(observer, changed.controller.snapshot().observerId)
+        assertNull(AppBleBatteryStore.fallback(changed.target, 1000, false))
+        val revoked = Fixture(AppBleBatteryStore::update); revoked.begin(); revoked.emit()
+        revoked.blocked = BleObservationReason.PERMISSION; revoked.controller.recheckAccess()
+        assertNull(AppBleBatteryStore.fallback(revoked.target, 1000, false))
+    }
+
+    @Test fun observerOwnershipSurvivesTimeoutAndRefreshUntilClose() {
+        val f = Fixture(AppBleBatteryStore::update); f.begin(); f.emit()
+        val observer = f.controller.snapshot().observerId
+        f.clock.advance(ForegroundBleObservationController.SCAN_WINDOW_MS)
+        f.controller.refresh()
+        assertSame(observer, f.controller.snapshot().observerId)
+        assertNotNull(AppBleBatteryStore.fallback(f.target, f.clock.now, false))
+        f.controller.close()
+        assertNull(AppBleBatteryStore.fallback(f.target, f.clock.now, false))
     }
 }
