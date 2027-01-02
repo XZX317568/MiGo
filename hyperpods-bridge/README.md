@@ -84,7 +84,7 @@ MiGo 是一款免费开源的 AirPods 伴侣。独立 App **免 Root** 就能查
 <details>
 <summary><strong>隐私、权限与手动更新</strong></summary>
 
-全部功能均免费开放。只有你在「关于 MiGo」中手动检查或下载更新时，MiGo 才会访问 GitHub Releases。安装前，应用会核对包名、构建类型、签名和版本，再交由系统确认。诊断报告会脱敏，分享前仍请检查内容。不要公开序列号、蓝牙地址、自定义设备名、通知或原始系统日志。
+全部功能均免费开放。只有你在「关于 MiGo」中手动点按「检查更新」时，MiGo 才会访问 GitHub Releases 查询版本信息；当前不提供应用内下载与安装。请到 Releases 页面手动下载 APK 并安装。诊断报告会脱敏，分享前仍请检查内容。不要公开序列号、蓝牙地址、自定义设备名、通知或原始系统日志。
 
 授予精确位置权限后，App 进入前台会自动执行有限 BLE 观察，补充充电盒等广播电量；退到后台停止观察。蓝牙连接服务与 BLE 扫描是两件事。
 
@@ -93,7 +93,7 @@ MiGo 是一款免费开源的 AirPods 伴侣。独立 App **免 Root** 就能查
 | 已配对设备、连接与前台蓝牙观察 | `BLUETOOTH`、`BLUETOOTH_ADMIN`、`BLUETOOTH_CONNECT`、`BLUETOOTH_SCAN`、`ACCESS_FINE_LOCATION`、`ACCESS_COARSE_LOCATION` |
 | 维持连接、开机恢复和低电量通知 | `FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_CONNECTED_DEVICE`、`RECEIVE_BOOT_COMPLETED`、`POST_NOTIFICATIONS` |
 | 查找时的音频路由、可选开盖弹窗 | `MODIFY_AUDIO_SETTINGS`、`SYSTEM_ALERT_WINDOW` |
-| 手动检查更新、下载和请求安装 | `INTERNET`、`REQUEST_INSTALL_PACKAGES` |
+| 手动检查更新（安装权限已声明，当前未启用应用内安装） | `INTERNET`、`REQUEST_INSTALL_PACKAGES` |
 
 </details>
 

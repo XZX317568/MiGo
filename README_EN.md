@@ -84,7 +84,7 @@ When [reporting a problem](CONTRIBUTING.md), include your phone model, OS versio
 <details>
 <summary><strong>Privacy, permissions and manual updates</strong></summary>
 
-All features are free. MiGo contacts GitHub Releases only when you check for or download an update in About MiGo. MiGo checks the package, build type, signing certificate and version before asking Android to confirm installation. Review redacted reports before sharing. Never post serial numbers, Bluetooth addresses, custom device names, notifications or raw logs.
+All features are free. MiGo contacts GitHub Releases to check version metadata only when you tap Check for updates in About MiGo. In-app downloading and installation are not available in this version. Download the APK from the Releases page and install it manually. Review redacted reports before sharing. Never post serial numbers, Bluetooth addresses, custom device names, notifications or raw logs.
 
 With precise Location permission, the app automatically runs bounded BLE observation in the foreground to supplement readings such as the case battery. Observation stops in the background. Keeping a connection alive is separate from scanning.
 
@@ -93,7 +93,7 @@ With precise Location permission, the app automatically runs bounded BLE observa
 | Paired devices, connection and foreground observation | `BLUETOOTH`, `BLUETOOTH_ADMIN`, `BLUETOOTH_CONNECT`, `BLUETOOTH_SCAN`, `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION` |
 | Connection service, boot recovery and low battery notifications | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_CONNECTED_DEVICE`, `RECEIVE_BOOT_COMPLETED`, `POST_NOTIFICATIONS` |
 | Audio routing for find tones and optional case popup | `MODIFY_AUDIO_SETTINGS`, `SYSTEM_ALERT_WINDOW` |
-| Manual updates and installer requests | `INTERNET`, `REQUEST_INSTALL_PACKAGES` |
+| Manual update checks (install permission declared; in-app installation not enabled) | `INTERNET`, `REQUEST_INSTALL_PACKAGES` |
 
 </details>
 
