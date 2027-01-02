@@ -166,6 +166,54 @@ class PeerAudioReturnTest {
         assertTrue(f.resumedTokens.isEmpty())
     }
 
+    @Test fun shortCallOnStaleEvidenceStillCancelsCurrentReturn() {
+        val f = SessionMediaCoordinatorTest.Fixture(); f.wearOne(); remote(f)
+        f.coordinator.onOwnershipChangeReceived(false)
+        val token = requireNotNull(f.state.peerAudio.interruption)
+        assertEquals(AirPodsResult.OK, request(f))
+        f.coordinator.onOwnershipChangeReceived(true)
+        f.activeRoute = true
+        f.routeQuery = { reply ->
+            f.routeQuery = null
+            f.onSleep = {
+                f.onSleep = {}
+                // The same peer clears evidence without replacing the request or its token.
+                remote(f)
+                f.call = true
+                reply(true)
+                f.call = false
+                // Fresh ownership after the short call must not revive the old return.
+                f.coordinator.onOwnershipChangeReceived(true)
+            }
+        }
+        f.run("peer-return")
+
+        assertEquals("resume commands after the short call", 0, f.resumedTokens.size)
+        assertTrue(token in f.cancelledTokens)
+        assertNull(f.state.peerAudio.interruption)
+        assertEquals("idle", f.state.peerAudio.phase)
+    }
+
+    @Test fun callSeenByRouteReplyRestoresPassiveProtectionBeforeNextMediaCallback() {
+        val f = SessionMediaCoordinatorTest.Fixture(); remote(f)
+        f.music = false
+        assertEquals(AirPodsResult.OK, request(f))
+        f.audioSource = AudioSource(f.state.localMac, AudioSourceType.MEDIA)
+        f.coordinator.onAudioSourceReceived(byteArrayOf())
+        assertFalse(f.state.peerHoldsAudio)
+        assertEquals("peer:false:false", f.events.last { it.startsWith("peer:") })
+        f.routeQuery = { reply ->
+            f.call = true
+            reply(true)
+            f.call = false
+        }
+        f.run("peer-return")
+
+        assertEquals("idle", f.state.peerAudio.phase)
+        assertTrue(f.resumedTokens.isEmpty())
+        assertEquals("peer:false:true", f.events.last { it.startsWith("peer:") })
+    }
+
     @Test fun noResumeForOriginallyPausedUnobservedRemovedOrChangedSession() {
         for (change in listOf("paused", "unobserved", "ear", "session", "call")) {
             val f = SessionMediaCoordinatorTest.Fixture(); f.wearOne(); remote(f)

@@ -222,6 +222,7 @@ internal class SessionMediaCoordinator(
             // final passive read can retire stale failure state; it cannot revive this request
             // or its exact-player resume. Publish the result only after that read is scheduled.
             if (!cancelled) reconcileObservedLocalAudio(recoverEndedRequest = true)
+            if (cancelled) syncPeerHoldsAudioToBridge()
             notifyState()
         }
         val routeRequest = AudioReturnRouteRequest.create(address, sessionId, generation, startedAt, peerAudio.deadline)
@@ -311,16 +312,17 @@ internal class SessionMediaCoordinator(
                     if (evidence != null) routes.queryActiveRoute(address) { active ->
                         synchronized(pendingControls) {
                             routeQueryInFlight = false
-                            if (!current() || evidence != peerAudio.localEvidence) return@synchronized
-                            if (lastRouteResult != active) {
-                                lastRouteResult = active
-                                Log.i(TAG, "peer return route id=$id active=$active elapsed=${now() - startedAt}ms")
-                            }
+                            if (!current()) return@synchronized
                             // A short call can end before the next poll. Retire the request and
                             // its exact-player resume now, rather than just skipping this reply.
                             if (isCallAudioActive()) {
                                 endUnconfirmed("切回已取消，请重新操作", cancelled = true)
                                 return@synchronized
+                            }
+                            if (evidence != peerAudio.localEvidence) return@synchronized
+                            if (lastRouteResult != active) {
+                                lastRouteResult = active
+                                Log.i(TAG, "peer return route id=$id active=$active elapsed=${now() - startedAt}ms")
                             }
                             if (peerAudio.confirm(id, active, now())) {
                                 Log.i(TAG, "peer return confirmed id=$id elapsed=${now() - startedAt}ms")
