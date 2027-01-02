@@ -6,6 +6,7 @@ import android.content.ContextWrapper
 import android.content.Intent
 import android.os.Looper
 import android.os.SystemClock
+import android.util.Log
 import java.time.Duration
 import me.hyperpods.bridge.backend.ControlUiSnapshot
 import me.hyperpods.bridge.protocol.DeviceSupportChannel
@@ -17,6 +18,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
+import org.robolectric.shadows.ShadowLog
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], manifest = Config.NONE, application = Application::class)
@@ -33,10 +35,11 @@ class PeerIslandPublisherIsolationTest {
         val attempts = mutableListOf<Intent>()
         var failNext = false
         var failAll = false
+        var failureMessage = "transport failure"
         override fun sendBroadcast(intent: Intent) {
             attempts += Intent(intent)
-            if (failAll) throw IllegalStateException("transport failure")
-            if (failNext) { failNext = false; throw IllegalStateException("transport failure") }
+            if (failAll) throw IllegalStateException(failureMessage)
+            if (failNext) { failNext = false; throw IllegalStateException(failureMessage) }
             sent += Intent(intent)
         }
     }
@@ -186,6 +189,46 @@ class PeerIslandPublisherIsolationTest {
         assertEquals("no budget is left for a final attempt either", 3, clears(sender).size)
     }
 
+    @Test fun exhaustedWithdrawalWarningKeepsFailureDetailsWithoutDeviceIdentity() {
+        val sender = Sender(RuntimeEnvironment.getApplication())
+        val support = Support().apply { admit(41) }
+        val publisher = PeerIslandPublisher(sender, support::token) {}
+        val deviceName = "Private earbuds"
+        val peerName = "Private phone"
+        val publication = snapshot(41).let {
+            it.copy(textValues = it.textValues + mapOf("device_name" to deviceName, "peer_name" to peerName))
+        }
+        publisher.update(publication); idle()
+        val key = sender.sent.single().getStringExtra("key")!!
+        sender.failureMessage = "transport failure for $key ($deviceName, $peerName)"
+        sender.failAll = true
+        ShadowLog.clear()
+        fun warnings() = ShadowLog.getLogsForTag("HyperPods/PeerIsland").filter { it.type == Log.WARN }
+        publisher.clear(); idle()
+        assertEquals(1, clears(sender).size)
+        assertTrue(warnings().isEmpty())
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(PeerIslandPublisher.CLEAR_RETRY_DELAY_MS))
+        assertEquals(2, clears(sender).size)
+        assertTrue(warnings().isEmpty())
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(PeerIslandPublisher.CLEAR_RETRY_DELAY_MS))
+        assertEquals(3, clears(sender).size)
+        val warning = warnings().single()
+        assertTrue("warning must explain the exhausted retry budget", warning.msg.contains("gave up after 3 attempts"))
+        assertFalse("warning must not expose the synthetic MAC", warning.msg.contains(A))
+        assertFalse("warning must not expose the publication key", warning.msg.contains(key))
+        assertFalse("warning must not expose the device name", warning.msg.contains(deviceName))
+        assertFalse("warning must not expose the peer name", warning.msg.contains(peerName))
+        assertFalse("warning must not expose the exception message", warning.msg.contains(sender.failureMessage))
+        assertNull("exception messages and stack traces must not enter the log", warning.throwable)
+        assertTrue("warning must identify the saved session", warning.msg.contains("session=41"))
+        assertTrue("warning must retain the exception type", warning.msg.contains("IllegalStateException"))
+        assertEquals("withdraw session=41 gave up after 3 attempts; error=IllegalStateException", warning.msg)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(6))
+        publisher.stop(); idle()
+        assertEquals("exhaustion must not restart retries", 3, clears(sender).size)
+        assertEquals("exhaustion is reported only once", 1, warnings().size)
+    }
+
     @Test fun repeatedWithdrawOfTheSameIslandReusesThePendingRetryWithoutExtendingIt() {
         val sender = Sender(RuntimeEnvironment.getApplication())
         val support = Support().apply { admit(41) }
@@ -242,8 +285,12 @@ class PeerIslandPublisherIsolationTest {
         sender.failAll = true
         publisher.clear(); idle()
         assertEquals(1, clears(sender).size)
+        ShadowLog.clear()
         publisher.stop(); idle()
         assertEquals("a failing stop adds exactly one final attempt", 2, clears(sender).size)
+        val warning = ShadowLog.getLogsForTag("HyperPods/PeerIsland").single { it.type == Log.WARN }
+        assertEquals("withdraw session=41 gave up after 2 attempts; error=IllegalStateException", warning.msg)
+        assertNull("shutdown must not log an exception message or stack trace", warning.throwable)
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(10))
         assertEquals("stop must not leave a retry loop behind", 2, clears(sender).size)
         assertEquals(A, clears(sender).last().getStringExtra("address"))
