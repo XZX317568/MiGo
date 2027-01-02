@@ -19,6 +19,9 @@
 #include <android/log.h>
 #include <cerrno>
 #include <cstring>
+#include <memory>
+#include <mutex>
+#include <new>
 #include <string>
 #include <vector>
 #include <fcntl.h>
@@ -102,56 +105,80 @@ uint8_t fake_l2c_fcr_chk_chan_modes(void *p_ccb) {
 }
 
 static bool decompressXZ(const uint8_t *input, size_t input_size, std::vector<uint8_t> &output) {
-
     LOGI("decompressXZ called with input_size: %zu", input_size);
 
-    xz_crc32_init();
-#ifdef XZ_USE_CRC64
-    xz_crc64_init();
-#endif
+    // The dictionary limit does not bound decompressed .gnu_debugdata output.
+    constexpr size_t kMaxOutputSize = 64U << 20;
+    constexpr size_t kInitialOutputSize = 4096;
+    std::vector<uint8_t>().swap(output);
+    if (!input || input_size == 0) return false;
 
-    struct xz_dec *dec = xz_dec_init(XZ_DYNALLOC, 64U << 20);
+    // Symbol resolution runs before the hook installation claims are acquired.
+    static std::once_flag crcInitOnce;
+    std::call_once(crcInitOnce, [] {
+        xz_crc32_init();
+#ifdef XZ_USE_CRC64
+        xz_crc64_init();
+#endif
+    });
+
+    std::unique_ptr<xz_dec, decltype(&xz_dec_end)> dec(
+        xz_dec_init(XZ_DYNALLOC, 64U << 20), &xz_dec_end);
     if (!dec) {
         LOGE("decompressXZ: xz_dec_init failed");
         return false;
     }
     LOGI("decompressXZ: xz_dec_init succeeded");
 
-    struct xz_buf buf{};
-    buf.in = input;
-    buf.in_pos = 0;
-    buf.in_size = input_size;
+    // Publish only a complete stream; all failures free the buffer and decoder.
+    try {
+        std::vector<uint8_t> decoded(kInitialOutputSize);
+        struct xz_buf buf{};
+        buf.in = input;
+        buf.in_size = input_size;
+        buf.out = decoded.data();
+        buf.out_size = decoded.size();
+        uint8_t overflowByte = 0;
+        bool checkingLimit = false;
 
-    output.resize(input_size * 4);
+        while (true) {
+            const enum xz_ret ret = xz_dec_run(dec.get(), &buf);
+            if (checkingLimit && buf.out_pos != 0) {
+                LOGE("decompressXZ: output exceeds %zu bytes", kMaxOutputSize);
+                return false;
+            }
+            if (ret == XZ_STREAM_END) {
+                decoded.resize(checkingLimit ? kMaxOutputSize : buf.out_pos);
+                output.swap(decoded);
+                LOGI("decompressXZ: decompression successful, output size: %zu", output.size());
+                return true;
+            }
+            if (ret != XZ_OK) {
+                LOGE("decompressXZ: xz_dec_run error (%d)", ret);
+                return false;
+            }
 
-    buf.out = output.data();
-    buf.out_pos = 0;
-    buf.out_size = output.size();
-
-    while (true) {
-        enum xz_ret ret = xz_dec_run(dec, &buf);
-
-        if (ret == XZ_STREAM_END)
-            break;
-
-        if (ret != XZ_OK) {
-            LOGE("decompressXZ: xz_dec_run error (%d)", ret);
-            xz_dec_end(dec);
-            return false;
+            if (buf.out_pos == buf.out_size) {
+                const size_t old = decoded.size();
+                if (old == kMaxOutputSize) {
+                    // Allow the trailer of an exactly-at-limit stream to finish,
+                    // but reject even one additional byte without growing the vector.
+                    checkingLimit = true;
+                    buf.out = &overflowByte;
+                    buf.out_pos = 0;
+                    buf.out_size = 1;
+                } else {
+                    const size_t next = old > kMaxOutputSize / 2 ? kMaxOutputSize : old * 2;
+                    decoded.resize(next);
+                    buf.out = decoded.data();
+                    buf.out_size = decoded.size();
+                }
+            }
         }
-
-        if (buf.out_pos == buf.out_size) {
-            size_t old = output.size();
-            output.resize(old * 2);
-            buf.out = output.data();
-            buf.out_size = output.size();
-        }
+    } catch (const std::bad_alloc &) {
+        LOGE("decompressXZ: output allocation failed");
+        return false;
     }
-
-    output.resize(buf.out_pos);
-    xz_dec_end(dec);
-    LOGI("decompressXZ: decompression successful, output size: %zu", output.size());
-    return true;
 }
 
 static bool getLibraryPath(const char *name, std::string &out) {
