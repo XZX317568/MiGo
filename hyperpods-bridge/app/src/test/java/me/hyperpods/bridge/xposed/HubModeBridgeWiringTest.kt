@@ -54,7 +54,9 @@ class HubModeBridgeWiringTest {
             NativeHubTrace.record(root, "admission", "no-lease"); return null
         }"""))
         assertTrue("接管后仍需核实当前增强授权", injector.contains("DeviceSupport.isCurrentEnhanced(it)"))
-        assertTrue("下发前必须核实同一地址、型号及会话", injector.contains("val target = DeviceSupport.snapshot(api, support) ?: return"))
+        assertTrue("后台下发前必须核实同一地址、型号及会话", injector.contains("val target = DeviceSupport.snapshot(api, lease)"))
+        assertTrue("读取后主线程再次核对窗口身份", injector.contains("val current = currentModeRoot(work) ?: return@captureResult"))
+        assertTrue("模式写入必须进入有界后台执行器", injector.contains("if (!binderDispatch(send))"))
         assertFalse("宿主点击不能启动无地址自动重连", injector.contains("api.requestConnect()"))
         assertTrue("只对未连接做有界重试", injector.contains("ModeRetryPolicy.nextDelayMs("))
         assertFalse("Binder 失联不能退回无地址广播", injector.contains("ModeBridgeReceiver.ACTION"))

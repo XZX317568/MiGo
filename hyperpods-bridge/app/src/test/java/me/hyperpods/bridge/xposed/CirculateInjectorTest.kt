@@ -34,9 +34,9 @@ class CirculateInjectorTest {
             NativeHubTrace.record(root, "admission", "no-lease"); return null
         }"""))
         val admission = injector.substringAfter("private fun readAdmission(").substringBefore("private fun owns(")
-        assertTrue("接管前核实地址、型号和会话一致，失败仍退出", admission.contains("""val snapshot = DeviceSupport.snapshot(api, support) ?: run {
-            NativeHubTrace.record(root, "admission", "no-matching-snapshot"); return null
-        }"""))
+        assertTrue("准入只消费后台读取器的已验证快照", admission.contains("val snapshot = read.snapshot ?: run {"))
+        assertFalse("准入不得在主线程查询 Binder", admission.contains("DeviceSupport.snapshot("))
+        assertTrue("准入复用现有读取器", injector.contains("subscription = peerSnapshotReader.subscribe(api)"))
         assertTrue("读取后授权和卡片目标仍必须匹配", admission.contains(
             "DeviceSupport.isCurrentEnhanced(it) && NativeHubArt.targetAddress(root) == it.address"))
         assertTrue("模式通过带意图 token 的 Binder 下发", injector.contains("api.setExtendedConfigJson(me.hyperpods.bridge.backend.ScopedNoiseModeEditCodec.encode("))

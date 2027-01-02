@@ -40,7 +40,9 @@ class ModeBridgeReceiverTest {
     @Test
     fun theInjectorUsesTheAdmittedBinderSessionWithoutTheAddresslessRelay() {
         val injector = source("src/main/java/me/hyperpods/bridge/xposed/CirculateInjector.kt")
-        assertTrue("先核实卡片原始会话的原子快照", injector.contains("val target = DeviceSupport.snapshot(api, support) ?: return"))
+        assertTrue("后台先核实卡片原始会话的原子快照", injector.contains("val target = DeviceSupport.snapshot(api, lease)"))
+        assertTrue("读取后主线程再次核对当前卡片", injector.contains("val current = currentModeRoot(work) ?: return@captureResult"))
+        assertTrue("模式写入不能回到宿主主线程", injector.contains("if (!binderDispatch(send))"))
         assertTrue("点击通过带意图 token 的 Binder 下发", injector.contains("api.setExtendedConfigJson(me.hyperpods.bridge.backend.ScopedNoiseModeEditCodec.encode("))
         assertFalse("Binder 失联不能发送无地址中转命令", injector.contains("ModeBridgeReceiver.ACTION"))
         assertFalse("注入侧不发送模式广播", injector.contains("sendBroadcast("))

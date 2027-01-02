@@ -63,8 +63,16 @@ class CirculateBindingLifecycleReplayTest {
     private fun ensure(host: Context) = ReflectionHelpers.callInstanceMethod<Unit>(
         CirculateInjector, "ensureControl", ClassParameter.from(Context::class.java, host))
     private fun control(): IAirPodsControl? = ReflectionHelpers.getField(CirculateInjector, "control")
+    private var originalDispatch: ((Runnable) -> Boolean)? = null
+    private fun drain() = shadowOf(Looper.getMainLooper()).idle()
 
     @Before fun reset() {
+        if (originalDispatch == null) originalDispatch = ReflectionHelpers.getField(CirculateInjector, "binderDispatch")
+        ReflectionHelpers.setField(CirculateInjector, "binderDispatch", { task: Runnable ->
+            Handler(Looper.getMainLooper()).post {
+                Thread(task, "replay-hub-registration").apply { start(); join(5_000); check(!isAlive) }
+            }; true
+        })
         ReflectionHelpers.getField<Handler>(CirculateInjector, "handler").removeCallbacksAndMessages(null)
         ReflectionHelpers.setField(CirculateInjector, "control", null)
         ReflectionHelpers.getField<AtomicBoolean>(CirculateInjector, "binding").set(false)
@@ -73,13 +81,14 @@ class CirculateBindingLifecycleReplayTest {
         // The per-registration holder is new state; a leftover one would mask a missing rebind.
         ReflectionHelpers.setField(CirculateInjector, "activeBinding", null)
     }
-    @After fun cleanup() = reset()
+    @After fun cleanup() { reset(); ReflectionHelpers.setField(CirculateInjector, "binderDispatch", originalDispatch) }
 
     @Test fun ordinaryConnectionStillRegistersPushAndAvoidsDuplicateBinding() {
         val host = Host(RuntimeEnvironment.getApplication())
         val api = Control()
         ensure(host)
         host.binds.single().onServiceConnected(component, api.asBinder())
+        drain()
         ensure(host)
         assertSame(api, control())
         assertEquals(1, api.registrations)
@@ -92,6 +101,7 @@ class CirculateBindingLifecycleReplayTest {
         ensure(host)
         val connection = host.binds.single()
         connection.onServiceConnected(component, old.asBinder())
+        drain()
         assertSame(old, control())
         // Unlike onServiceDisconnected, this callback will never reconnect by itself.
         connection.onBindingDied(component)
@@ -102,10 +112,12 @@ class CirculateBindingLifecycleReplayTest {
         assertEquals("next use must create a fresh service binding", 2, host.binds.size)
         val current = Control()
         host.binds.last().onServiceConnected(component, current.asBinder())
+        drain()
         assertSame(current, control())
         assertEquals(1, current.registrations)
         // A delayed callback belonging to the retired registration cannot replace the new control.
         connection.onServiceConnected(component, old.asBinder())
+        drain()
         assertSame(current, control())
         // Nor can its late death tear the new registration down.
         connection.onBindingDied(component)
@@ -120,6 +132,7 @@ class CirculateBindingLifecycleReplayTest {
         ensure(host)
         val connection = host.binds.single()
         connection.onServiceConnected(component, api.asBinder())
+        drain()
         connection.onServiceDisconnected(component)
         assertNull(control())
         assertFalse(ReflectionHelpers.getField(CirculateInjector, "pushRegistered"))
@@ -136,6 +149,7 @@ class CirculateBindingLifecycleReplayTest {
         // The system reconnects through the very same ServiceConnection.
         val recovered = Control()
         connection.onServiceConnected(component, recovered.asBinder())
+        drain()
         assertSame(recovered, control())
         assertEquals(1, recovered.registrations)
         assertTrue(ReflectionHelpers.getField(CirculateInjector, "pushRegistered"))
@@ -157,6 +171,7 @@ class CirculateBindingLifecycleReplayTest {
         assertEquals("no leftover registration may block a fresh bind", 2, host.binds.size)
         val api = Control()
         host.binds.last().onServiceConnected(component, api.asBinder())
+        drain()
         assertSame(api, control())
         assertEquals(1, api.registrations)
         assertEquals("the interleaved retirement never unbinds twice", 1, host.unbinds.size)
@@ -171,11 +186,15 @@ class CirculateBindingLifecycleReplayTest {
         // registerCallback is a Binder call: the host can lose and rebuild the registration while
         // it is still on the stack. The stale result must not land on the new channel.
         old.onRegister = {
-            connection.onBindingDied(component)
-            ensure(host)
-            host.binds.last().onServiceConnected(component, fresh.asBinder())
+            Handler(Looper.getMainLooper()).post {
+                connection.onBindingDied(component)
+                ensure(host)
+                host.binds.last().onServiceConnected(component, fresh.asBinder())
+                drain()
+            }
         }
         connection.onServiceConnected(component, old.asBinder())
+        drain()
         assertSame(fresh, control())
         assertSame(fresh, ReflectionHelpers.getField<IAirPodsControl>(CirculateInjector, "callbackRegisteredOn"))
         assertTrue(ReflectionHelpers.getField(CirculateInjector, "pushRegistered"))
@@ -188,6 +207,7 @@ class CirculateBindingLifecycleReplayTest {
         ensure(host)
         val connection = host.binds.single()
         connection.onServiceConnected(component, null)
+        drain()
         assertNull(control())
         assertFalse(ReflectionHelpers.getField<AtomicBoolean>(CirculateInjector, "binding").get())
         assertEquals(listOf(connection), host.unbinds)
@@ -195,6 +215,7 @@ class CirculateBindingLifecycleReplayTest {
         assertEquals(2, host.binds.size)
         val api = Control()
         host.binds.last().onServiceConnected(component, api.asBinder())
+        drain()
         assertSame(api, control())
         assertEquals(1, api.registrations)
     }
@@ -211,10 +232,12 @@ class CirculateBindingLifecycleReplayTest {
         assertEquals(2, host.binds.size)
         val api = Control()
         host.binds.last().onServiceConnected(component, api.asBinder())
+        drain()
         assertSame(api, control())
         // The stalled registration's late callback cannot install itself over the fresh one.
         val late = Control()
         stalled.onServiceConnected(component, late.asBinder())
+        drain()
         assertSame(api, control())
         assertEquals(0, late.registrations)
         assertEquals(1, api.registrations)
