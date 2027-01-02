@@ -1,9 +1,17 @@
 package me.hyperpods.bridge.protocol
 
 import org.junit.Assert.*
+import org.junit.After
+import org.junit.Before
 import org.junit.Test
 
 class BleObservationPolicyTest {
+    @Before fun resetStore() { AppBleBatteryStore.clear() }
+    @After fun cleanupStore() {
+        AppBleBatteryStore.onChanged = null
+        AppBleBatteryStore.clear()
+    }
+
     private val target = "AA:BB:CC:DD:EE:FF"
     private val rpa = "70:81:94:0D:FB:AA"
     private fun key() = "ec0234a357c8ad05341010a60a397d9b".chunked(2)
@@ -105,5 +113,105 @@ class BleObservationPolicyTest {
         assertNull(AppBleBatteryStore.fallback(target, 1201 + BatteryFreshness.STALE_AFTER_MS, false))
         AppBleBatteryStore.clear()
         assertNull(AppBleBatteryStore.fallback(target, 1200, false))
+    }
+
+    private fun reading(at: Long, level: Int) = VerifiedBleBattery(target, at,
+        BleProximityBattery.Reading(BleProximityBattery.Slot(level),
+            BleProximityBattery.Slot(), BleProximityBattery.Slot()))
+
+    @Test fun olderObserverCannotOverwriteNewerSharedReading() {
+        val a = BleObservationState(targetAddress = target)
+        val b = BleObservationState(targetAddress = target)
+        val newer = reading(2000, 80)
+        AppBleBatteryStore.update(b.copy(reading = newer))
+        AppBleBatteryStore.update(a.copy(reading = reading(1000, 60)))
+        assertEquals(newer, AppBleBatteryStore.fallback(target, 2000, false))
+    }
+
+    @Test fun sameObserverCannotMoveSharedSampleTimeBackwards() {
+        val observer = BleObservationState(targetAddress = target)
+        val newer = reading(2000, 80)
+        AppBleBatteryStore.update(observer.copy(reading = newer))
+        AppBleBatteryStore.update(observer.copy(reading = reading(1000, 60)))
+        assertEquals(newer, AppBleBatteryStore.fallback(target, 2000, false))
+    }
+
+    @Test fun equalSampleTimeCannotTransferOwnershipToAnotherObserver() {
+        val a = BleObservationState(targetAddress = target)
+        val b = BleObservationState(targetAddress = target)
+        val current = reading(2000, 80)
+        AppBleBatteryStore.update(b.copy(reading = current))
+        AppBleBatteryStore.update(a.copy(reading = reading(2000, 60)))
+        AppBleBatteryStore.update(a.copy(reason = BleObservationReason.CLOSED))
+        assertEquals(current, AppBleBatteryStore.fallback(target, 2000, false))
+    }
+
+    @Test fun rejectedUpdatesDoNotNotifyOrStealOwnership() {
+        val a = BleObservationState(targetAddress = target)
+        val b = BleObservationState(targetAddress = target)
+        val current = reading(2000, 80)
+        var changes = 0
+        AppBleBatteryStore.onChanged = { changes++ }
+        AppBleBatteryStore.update(b.copy(reading = current))
+        AppBleBatteryStore.update(a.copy(reading = reading(1000, 60)))
+        AppBleBatteryStore.update(a.copy(reading = current))
+        AppBleBatteryStore.update(a)
+        assertEquals(1, changes)
+        assertEquals(current, AppBleBatteryStore.fallback(target, 2000, false))
+        AppBleBatteryStore.update(b)
+        assertEquals(2, changes)
+        assertNull(AppBleBatteryStore.fallback(target, 2000, false))
+    }
+
+    @Test fun otherObserverNullCannotWithdrawTheCurrentOwnersReading() {
+        val a = BleObservationState(targetAddress = target)
+        val b = BleObservationState(targetAddress = target)
+        val newer = reading(2000, 80)
+        AppBleBatteryStore.update(a.copy(reading = reading(1000, 60)))
+        AppBleBatteryStore.update(b.copy(reading = newer))
+        AppBleBatteryStore.update(a)
+        assertEquals(newer, AppBleBatteryStore.fallback(target, 2000, false))
+        AppBleBatteryStore.update(b)
+        assertNull(AppBleBatteryStore.fallback(target, 2000, false))
+    }
+
+    @Test fun otherObserverCloseCannotWithdrawTheCurrentOwnersReading() {
+        val a = BleObservationState(targetAddress = target)
+        val b = BleObservationState(targetAddress = target)
+        val newer = reading(2000, 80)
+        AppBleBatteryStore.update(a.copy(reading = reading(1000, 60)))
+        AppBleBatteryStore.update(b.copy(reading = newer))
+        AppBleBatteryStore.update(a.copy(reason = BleObservationReason.CLOSED))
+        assertEquals(newer, AppBleBatteryStore.fallback(target, 2000, false))
+    }
+
+    @Test fun newObserverWithoutEvidenceCannotClearAnExistingReading() {
+        AppBleBatteryStore.update(BleObservationState(targetAddress = target, reading = reading(2000, 80)))
+        AppBleBatteryStore.update(BleObservationState(targetAddress = target,
+            scanning = true, reason = BleObservationReason.TARGET_CHANGED))
+        assertEquals(80, AppBleBatteryStore.fallback(target, 2000, false)?.battery?.left?.level)
+    }
+
+    @Test fun ownerCloseTargetChangeAndAccessLossStillWithdrawItsReading() {
+        for (reason in listOf(BleObservationReason.CLOSED, BleObservationReason.TARGET_CHANGED,
+            BleObservationReason.NO_TARGET, BleObservationReason.PERMISSION,
+            BleObservationReason.BLUETOOTH_OFF, BleObservationReason.LOCATION_OFF,
+            BleObservationReason.NOT_PAIRED)) {
+            val owner = BleObservationState(targetAddress = target)
+            AppBleBatteryStore.update(owner.copy(reading = reading(2000, 80)))
+            AppBleBatteryStore.update(owner.copy(reading = null, reason = reason,
+                targetAddress = when (reason) {
+                    BleObservationReason.TARGET_CHANGED -> "BB:BB:CC:DD:EE:FF"
+                    BleObservationReason.NO_TARGET -> null
+                    else -> target
+                }))
+            assertNull("Owner must withdraw on $reason", AppBleBatteryStore.fallback(target, 2000, false))
+        }
+    }
+
+    @Test fun explicitGlobalClearStillWithdrawsAnyObserversReading() {
+        AppBleBatteryStore.update(BleObservationState(targetAddress = target, reading = reading(2000, 80)))
+        AppBleBatteryStore.clear()
+        assertNull(AppBleBatteryStore.fallback(target, 2000, false))
     }
 }
