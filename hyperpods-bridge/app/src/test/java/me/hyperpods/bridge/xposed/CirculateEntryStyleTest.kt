@@ -52,8 +52,9 @@ class CirculateEntryStyleTest {
         val mirror = text.substringAfter("private fun mirrorOnce(root: View)")
             .substringBefore("private fun showPendingMode(")
         assertTrue("只镜像该卡片原会话的原子模式快照",
-            mirror.contains("val support = ownedRoots[root] ?: return") &&
-                mirror.contains("val snapshot = DeviceSupport.snapshot(api, support)"))
+            mirror.contains("mirrorPollers[root]?.requestFromPush()") &&
+                text.contains("val snapshot = matchingSnapshot(captured, support)"))
+        assertFalse("心跳不得在主线程查询 Binder", mirror.contains("DeviceSupport.snapshot("))
         assertTrue("读取后仍须属于原绑定和接管代次",
             mirror.contains("control !== api || ownershipEpochs[root] != epoch"))
         assertTrue("产品图复用本次已接受的身份验证",
@@ -76,7 +77,8 @@ class CirculateEntryStyleTest {
             text.contains("initialMode(root, admission.snapshot)") && text.contains("lastKnownMode")
         )
         val admission = text.substringAfter("private fun readAdmission(").substringBefore("private fun owns(")
-        assertTrue("准入仍验证当前物理会话", admission.contains("DeviceSupport.snapshot(api, support)"))
+        assertTrue("准入消费当前物理会话的缓存", admission.contains("val snapshot = read.snapshot"))
+        assertFalse("准入不得在主线程查询 Binder", admission.contains("DeviceSupport.snapshot("))
         val initial = text.substringAfter("private fun initialMode(").substringBefore("private var modeTapGeneration")
         assertFalse("首帧不得再次查询服务", initial.contains("DeviceSupport.snapshot("))
     }

@@ -190,7 +190,9 @@ class HubMirrorPolicyTest {
             return src.substringAfter(signature).substringBefore("\n    }\n")
         }
         // Both heartbeat and authenticated worker delivery use exactly the same renderer.
-        assertTrue(body("private fun mirrorOnce(root: View) {").contains("paintModeSnapshot(root, api, support, epoch, snapshot)"))
+        val heartbeat = body("private fun mirrorOnce(root: View) {")
+        assertTrue(heartbeat.contains("mirrorPollers[root]?.requestFromPush()"))
+        assertFalse("heartbeat must never synchronously query Binder", heartbeat.contains("DeviceSupport.snapshot("))
         val request = body("fun requestFromPush() {")
         assertTrue("push must use the background reader", request.contains("peerSnapshotReader.subscribe(api)"))
         assertTrue("accepted push capture must use the shared renderer", request.contains("paintModeSnapshot(current, api, support, epoch, snapshot)"))

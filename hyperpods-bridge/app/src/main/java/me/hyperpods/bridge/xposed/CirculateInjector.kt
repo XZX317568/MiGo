@@ -65,13 +65,48 @@ internal object CirculateInjector {
 
     private var lastWiringReportAt = 0L
     private var lastWiringReport: Boolean? = null
-    private fun reportWiring(wired: Boolean) {
+    private class WiringReport(root: View, val api: IAirPodsControl,
+        val support: DeviceSupportRegistry.Lease, val epoch: Long, val wired: Boolean) {
+        val root = java.lang.ref.WeakReference(root)
+    }
+    private var wiringInFlight = false
+    private var pendingWiring: WiringReport? = null
+    private var lastWiringApi: IAirPodsControl? = null
+    private fun reportWiring(root: View, wired: Boolean) {
+        val api = control ?: return
+        val support = ownedRoots[root] ?: return
+        val epoch = ownershipEpochs[root] ?: return
         val now = android.os.SystemClock.elapsedRealtime()
-        if (lastWiringReport == wired && now - lastWiringReportAt < 60_000L) return
-        if (runCatching { control?.reportHostWiring(wired,
-                me.hyperpods.bridge.service.NativeHubAvailability.report(android.os.SystemClock.elapsedRealtime(), "card")) }.getOrNull() == true) {
-            lastWiringReport = wired
-            lastWiringReportAt = now
+        if (lastWiringApi === api && lastWiringReport == wired && now - lastWiringReportAt < 60_000L) return
+        val report = WiringReport(root, api, support, epoch, wired)
+        if (wiringInFlight) { pendingWiring = report; return }
+        wiringInFlight = true
+        if (!binderDispatch(Runnable {
+            val ok = control === api && DeviceSupport.isCurrentEnhanced(support) && runCatching {
+                api.reportHostWiring(wired, me.hyperpods.bridge.service.NativeHubAvailability.report(
+                    android.os.SystemClock.elapsedRealtime(), "card"))
+            }.getOrDefault(false)
+            handler.post {
+                wiringInFlight = false
+                report.root.get()?.let { current ->
+                    if (control == null && ownedRoots[current] == support && ownershipEpochs[current] == epoch)
+                        withdraw(current)
+                    if (ok && control === api && ownedRoots[current] == support &&
+                        ownershipEpochs[current] == epoch && owns(current) && isVisible(current)) {
+                        lastWiringReport = wired; lastWiringApi = api
+                        lastWiringReportAt = android.os.SystemClock.elapsedRealtime()
+                    }
+                }
+                val next = pendingWiring; pendingWiring = null
+                next?.root?.get()?.let { current ->
+                    if (control === next.api && ownedRoots[current] == next.support &&
+                        ownershipEpochs[current] == next.epoch && owns(current) && isVisible(current))
+                        reportWiring(current, next.wired)
+                }
+            }
+        })) {
+            wiringInFlight = false
+            Log.w(TAG, "wiring report deferred: Binder worker is full")
         }
     }
 
@@ -108,8 +143,8 @@ internal object CirculateInjector {
     private val peerCards = java.util.WeakHashMap<View, NativeHubPeerAudio>()
     private var peerSnapshotReader = NativeUiSnapshotReader.shared
     private val pendingRootTasks = java.util.WeakHashMap<View, MutableSet<Runnable>>()
-    private fun postForRoot(root: View, delay: Long, action: () -> Unit) {
-        val epoch = ownershipEpochs[root] ?: return
+    private fun postForRoot(root: View, delay: Long, action: () -> Unit): Runnable? {
+        val epoch = ownershipEpochs[root] ?: return null
         lateinit var task: Runnable
         task = Runnable {
             pendingRootTasks[root]?.let { tasks ->
@@ -120,10 +155,60 @@ internal object CirculateInjector {
         }
         pendingRootTasks.getOrPut(root) { mutableSetOf() }.add(task)
         handler.postDelayed(task, delay)
+        return task
     }
     private var removeSupportListener: (() -> Unit)? = null
     private class Admission(val support: DeviceSupportRegistry.Lease,
         val snapshot: me.hyperpods.bridge.backend.ControlUiSnapshot)
+
+    private val admissionReads = java.util.WeakHashMap<View, AdmissionRead>()
+    private fun matchingSnapshot(snapshot: me.hyperpods.bridge.backend.ControlUiSnapshot?,
+        support: DeviceSupportRegistry.Lease) = snapshot?.takeIf {
+        it.connected && it.sessionId == support.session && it.deviceAddress.equals(support.address, true) &&
+            it.textValues["model_number"] == support.model
+    }
+
+    /** Admission has no command authority. A weak, window-scoped subscription feeds main only. */
+    private class AdmissionRead(root: View, val api: IAirPodsControl,
+        val support: DeviceSupportRegistry.Lease, var epoch: Long?) {
+        private val rootRef = java.lang.ref.WeakReference(root)
+        private val wasAttached = root.isAttachedToWindow
+        private var subscription: NativeUiSnapshotReader.Subscription? = null
+        var needsAdmission = false
+        val snapshot get() = matchingSnapshot(subscription?.snapshot, support)
+        private val visibility = PageVisibilityWake(
+            refresh = { subscription?.setActive(true); subscription?.request() },
+            hidden = {
+                subscription?.setActive(false)
+                rootRef.get()?.takeIf { !it.isAttachedToWindow }?.let {
+                    close()
+                    if (ownedRoots.containsKey(it)) withdraw(it)
+                }
+            })
+
+        fun start(root: View) {
+            subscription = peerSnapshotReader.subscribe(api) { captured ->
+                val current = rootRef.get() ?: run { close(); return@subscribe }
+                if (admissionReads[current] !== this || control !== api || ownershipEpochs[current] != epoch) return@subscribe
+                if (!DeviceSupport.isCurrentEnhanced(support) || NativeHubArt.targetAddress(current) != support.address) {
+                    if (ownedRoots[current] == support) withdraw(current) else close()
+                    return@subscribe
+                }
+                if ((wasAttached || current.isAttachedToWindow) && !isVisible(current)) return@subscribe
+                if (matchingSnapshot(captured, support) != null && (needsAdmission || !ownedRoots.containsKey(current))) {
+                    needsAdmission = false
+                    attachTo(current, current.context, "snapshot-admission")
+                }
+            }
+            visibility.observe(root)
+        }
+        fun request() = subscription?.request()
+        fun close() {
+            subscription?.close(); subscription = null
+            visibility.clear()
+            rootRef.get()?.let { if (admissionReads[it] === this) admissionReads.remove(it) }
+        }
+    }
 
     private fun readAdmission(root: View, api: IAirPodsControl?): Admission? {
         val target = NativeHubArt.targetAddress(root) ?: run {
@@ -135,9 +220,19 @@ internal object CirculateInjector {
         if (api == null) {
             NativeHubTrace.record(root, "admission", "no-binder"); return null
         }
-        val snapshot = DeviceSupport.snapshot(api, support) ?: run {
+        var read = admissionReads[root]
+        if (read == null || read.api !== api || read.support != support || read.epoch != ownershipEpochs[root]) {
+            read?.close()
+            read = AdmissionRead(root, api, support, ownershipEpochs[root])
+            admissionReads[root] = read
+            read.start(root)
+        }
+        val snapshot = read.snapshot ?: run {
+            read.needsAdmission = true
+            read.request()
             NativeHubTrace.record(root, "admission", "no-matching-snapshot"); return null
         }
+        read.request() // Layout consumes the last verified observation and coalesces a fresh one.
         val current = support.takeIf {
             DeviceSupport.isCurrentEnhanced(it) && NativeHubArt.targetAddress(root) == it.address
         }
@@ -160,6 +255,9 @@ internal object CirculateInjector {
     private fun withdraw(root: View) {
         // Drop authority before restoring host views: reentrant hooks and old clicks stay inert.
         ownedRoots.remove(root); ownershipEpochs.remove(root)
+        admissionReads.remove(root)?.close()
+        cancelModeWork()
+        modeConfirmations.remove(root)
         peerCards.remove(root)?.close()
         modeTapGeneration++; lastKnownMode = -1
         pendingRootTasks.remove(root)?.forEach(handler::removeCallbacks)
@@ -167,6 +265,7 @@ internal object CirculateInjector {
         lastMode.remove(root); lastTapAt.remove(root)
         modeOperations.remove(root)?.clear()
         showPendingMode(root, null)
+        NativeDeviceArt.restoreHub(root)
         HubTwoModeRow.restore(root); removeFallbackSection(root)
         HostViewRestore.restore(root)
         wiredCells.keys.toList().filter { !ownsCell(it) }.forEach { wiredCells.remove(it); viewOrigins.remove(it) }
@@ -181,6 +280,16 @@ internal object CirculateInjector {
     @Volatile private var activeBinding: Binding? = null
     private val bindLock = Any()
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    // One process-local serial worker, eight waiting calls, no caller-runs fallback. Idle threads
+    // expire; queued work holds weak Views/application contexts, never a window/Activity tree.
+    private val binderExecutor = java.util.concurrent.ThreadPoolExecutor(1, 1, 30L,
+        java.util.concurrent.TimeUnit.SECONDS, java.util.concurrent.ArrayBlockingQueue<Runnable>(8),
+        { task -> Thread(task, "HyperPods-hub-binder").apply { isDaemon = true } },
+        java.util.concurrent.ThreadPoolExecutor.AbortPolicy()).apply { allowCoreThreadTimeOut(true) }
+    private var binderDispatch: (Runnable) -> Boolean = { task ->
+        try { binderExecutor.execute(task); true }
+        catch (_: java.util.concurrent.RejectedExecutionException) { false }
+    }
 
     /**
      * 阶段 1B（2026-10-25）：让服务**推**模式变化过来，而不是每 1.2 秒在主线程上问一次。
@@ -411,6 +520,7 @@ internal object CirculateInjector {
             binding.set(false)
             pushRegistered = false
             callbackRegisteredOn = null
+            pushRegistration = null
         }
         return true
     }
@@ -434,6 +544,7 @@ internal object CirculateInjector {
                 binding.set(false)
                 pushRegistered = false
                 callbackRegisteredOn = null
+                pushRegistration = null
             }
             entry.bindReturned.also { entry.bindReturned = false }
         }
@@ -684,6 +795,7 @@ internal object CirculateInjector {
             reportRootMiss(root, "entitlement")
             return
         }
+        if (ownedRoots.containsKey(root) && !owns(root)) withdraw(root)
         val api = control
         val observedEpoch = ownershipEpochs[root]
         val readTicket = ++nextAdmissionRead
@@ -693,13 +805,14 @@ internal object CirculateInjector {
             (admissionCommits[root] ?: 0L) > readTicket) return
         if ((wasAttached || root.isAttachedToWindow) && !isVisible(root)) return
         admissionCommits[root] = readTicket
-        if (admission == null) { if (ownedRoots.containsKey(root)) withdraw(root); ensureControl(context); return }
+        if (admission == null) { ensureControl(context); return }
         val support = admission.support
         if (ownedRoots[root] != null && ownedRoots[root] != support) withdraw(root)
         HostViewRestore.capture(root)
         if (ownedRoots[root] == null) ownershipEpochs[root] = ++nextOwnershipEpoch
         ownedRoots[root] = support
         val epoch = ownershipEpochs[root]
+        admissionReads[root]?.epoch = epoch
         ensurePeerCard(root, support)
         // Peer audio is independent of ANC; non-ANC AirPods keep the host's mode row unchanged.
         if (!me.hyperpods.bridge.protocol.AirPodsModels.of(support.model).supports(
@@ -716,7 +829,7 @@ internal object CirculateInjector {
             restyleCells(container)
             cells = collectModeCells(container)
             if (!HubNoiseRow.complete(cells)) {
-                reportWiring(false)
+                reportWiring(root, false)
                 reportRootMiss(root, "host-cells-incomplete")
                 return
             }
@@ -730,7 +843,7 @@ internal object CirculateInjector {
             }
             cells = collectModeCells(section)
             if (!HubNoiseRow.complete(cells)) {
-                reportWiring(false)
+                reportWiring(root, false)
                 reportRootMiss(root, "fallback-cells-incomplete")
                 return
             }
@@ -744,13 +857,13 @@ internal object CirculateInjector {
         val freshCells = cells.any { wiredCells[it.second] != NoiseRowLabels.modeFor(it.first) }
         wireCells(root, context, cells, source)
         NativeHubTrace.record(root, "cells", "count=${cells.size} wired=${cells.all { wiredCells.containsKey(it.second) }}")
-        reportWiring(cells.isNotEmpty() && cells.all { wiredCells.containsKey(it.second) })
+        reportWiring(root, cells.isNotEmpty() && cells.all { wiredCells.containsKey(it.second) })
         if (admissionCommits[root] != readTicket) return
         if (control !== api || ownershipEpochs[root] != epoch || !owns(root)) {
             if (ownershipEpochs[root] == epoch) withdraw(root)
             return
         }
-        // Paint the admission observation synchronously; the queued mirror reads fresh later.
+        // Paint an already authenticated admission; no layout turn waits for a fresh Binder read.
         val withinTapGrace = android.os.SystemClock.elapsedRealtime() - (lastTapAt[root] ?: 0L) < MIRROR_TAP_GRACE_MS
         val initial = if (withinTapGrace || !freshCells) lastMode[root] ?: -1 else initialMode(root, admission.snapshot)
         if (initial in 0..3) {
@@ -939,6 +1052,10 @@ internal object CirculateInjector {
 
     /** Reuse admission for the first frame; a missing mode retains the existing known value. */
     private fun initialMode(root: View, snapshot: me.hyperpods.bridge.backend.ControlUiSnapshot): Int {
+        currentModeWork?.takeIf { currentModeRoot(it) === root }?.let {
+            showPendingMode(root, it.mode)
+            return it.mode
+        }
         val shared = modeOperations.getOrPut(root) { me.hyperpods.bridge.ui.ModeOperationFeedback() }
             .observe(snapshot, android.os.SystemClock.uptimeMillis())
         showPendingMode(root, shared?.mode?.takeIf { shared.pending })
@@ -951,7 +1068,7 @@ internal object CirculateInjector {
     }
 
     /** 每次点击递增；延迟重试只认自己那一代，避免旧意图事后覆盖新选择。 */
-    private var modeTapGeneration = 0
+    @Volatile private var modeTapGeneration = 0
 
     /** 绑定超时：`bindService` 返回 true 但服务起不来时，onServiceConnected 永远不会来。 */
     private const val BIND_TIMEOUT_MS = 4_000L
@@ -973,6 +1090,8 @@ internal object CirculateInjector {
         if (!owns(root)) return
         // A click supersedes this host's old retry even when the Binder is currently gone.
         val generation = ++modeTapGeneration
+        cancelModeWork()
+        modeConfirmations.remove(root)
         val token = java.util.UUID.randomUUID().toString()
         // 没有控制通道时**不要先把高亮画成选中**：广播按本文件自己的注释会被 MIUI 的用户态
         // 拉起限制挡掉，而唯一能纠正高亮的镜像轮询又因为 control 为空直接 return ——
@@ -987,6 +1106,7 @@ internal object CirculateInjector {
         lastKnownMode = mode
         lastTapAt[root] = android.os.SystemClock.elapsedRealtime()
         mirrorSelection(cells, mode)
+        showPendingMode(root, mode)
         // 每次点击是一个新意图。旧的重试链必须作废，否则它会在几秒后把耳机扳回先点的模式。
         applyMode(root, context, mode, generation, token)
     }
@@ -1044,9 +1164,7 @@ internal object CirculateInjector {
                     val current = rootRef.get()
                     if (current != null && mirrorPollers[current] === this && pushApi === api &&
                         pushSupport == support && pushEpoch == epoch) {
-                        val snapshot = captured?.takeIf { it.connected && it.sessionId == support.session &&
-                            it.deviceAddress.equals(support.address, true) &&
-                            it.textValues["model_number"] == support.model }
+                        val snapshot = matchingSnapshot(captured, support)
                         paintModeSnapshot(current, api, support, epoch, snapshot)
                     }
                 }
@@ -1086,7 +1204,6 @@ internal object CirculateInjector {
     private fun mirrorOnce(root: View) {
         if (!owns(root)) { if (ownedRoots.containsKey(root)) withdraw(root); return }
         if (!isVisible(root)) return
-        peerCards[root]?.refresh()
         if (HubTwoModeRow.has(root) != twoModeModel(root)) attachTo(root, root.context, "model-profile")
         val api = control
         if (api == null) {
@@ -1095,10 +1212,8 @@ internal object CirculateInjector {
             showPendingMode(root, null)
             return
         }
-        val support = ownedRoots[root] ?: return
-        val epoch = ownershipEpochs[root] ?: return
-        val snapshot = DeviceSupport.snapshot(api, support)
-        paintModeSnapshot(root, api, support, epoch, snapshot)
+        // Heartbeat and push share the reader's single in-flight capture and bounded dirty bit.
+        mirrorPollers[root]?.requestFromPush()
     }
 
     /** Render only an authenticated capture whose root, binding and ownership epoch still match. */
@@ -1116,7 +1231,11 @@ internal object CirculateInjector {
         if (control !== api || ownershipEpochs[root] != epoch || !owns(root) || !isVisible(root)) return
         val feedback = modeOperations.getOrPut(root) { me.hyperpods.bridge.ui.ModeOperationFeedback() }
         val shared = feedback.observe(snapshot, android.os.SystemClock.uptimeMillis())
-        showPendingMode(root, shared?.mode?.takeIf { shared.pending })
+        val sending = currentModeWork?.takeIf { currentModeRoot(it) === root }
+        showPendingMode(root, sending?.mode ?: shared?.mode?.takeIf { shared.pending })
+        confirmModeSnapshot(root, snapshot)
+        // A preceding queued write's shared operation cannot undo a newer still-dispatching tap.
+        if (sending != null && me.hyperpods.bridge.backend.SharedModeOperation.from(snapshot)?.token != sending.token) return
         if (shared == null && since < MIRROR_TAP_GRACE_MS) return
         feedback.takeFailure()?.let { failure ->
             val reason = when (failure) {
@@ -1167,6 +1286,39 @@ internal object CirculateInjector {
      * 下发模式：**优先直接 Binder 调我们的控制服务**。
      * 广播会被 MIUI 的用户态拉起限制挡掉（`process is not permitted to auto start`），只作兜底。
      */
+    private class ModeWork(root: View, val api: IAirPodsControl, val support: DeviceSupportRegistry.Lease,
+        val epoch: Long, val mode: Int, val generation: Int, val token: String, val attempt: Int) {
+        val root = java.lang.ref.WeakReference(root)
+        @Volatile var cancelled = false
+        var task: Runnable? = null
+        var timeout: Runnable? = null
+        fun canCall() = !cancelled && generation == modeTapGeneration && control === api &&
+            DeviceSupport.isCurrentEnhanced(support)
+    }
+    private var currentModeWork: ModeWork? = null
+    private const val MODE_BINDER_WAIT_MS = 8_000L
+    private class ModeConfirmation(val api: IAirPodsControl, val support: DeviceSupportRegistry.Lease,
+        val epoch: Long, val generation: Int, val mode: Int)
+    private val modeConfirmations = java.util.WeakHashMap<View, ModeConfirmation>()
+
+    /** Main-thread check, both between capture/write and before any result reaches a card. */
+    private fun currentModeRoot(work: ModeWork): View? {
+        if (currentModeWork !== work || !work.canCall()) return null
+        val root = work.root.get() ?: return null
+        return root.takeIf { it.isAttachedToWindow && owns(it) && ownedRoots[it] == work.support &&
+            ownershipEpochs[it] == work.epoch }
+    }
+    private fun cancelModeWork() {
+        val work = currentModeWork ?: return
+        currentModeWork = null
+        work.cancelled = true
+        work.task?.let(binderExecutor::remove)
+        work.timeout?.let { timeout ->
+            handler.removeCallbacks(timeout)
+            work.root.get()?.let { pendingRootTasks[it]?.remove(timeout) }
+        }
+    }
+
     private fun applyMode(
         root: View,
         context: Context,
@@ -1192,15 +1344,58 @@ internal object CirculateInjector {
             }
             return
         }
-        val target = DeviceSupport.snapshot(api, support) ?: return
-        val feedback = modeOperations.getOrPut(root) { me.hyperpods.bridge.ui.ModeOperationFeedback() }
-        feedback.begin(target, token, mode, android.os.SystemClock.uptimeMillis())
-        val code = runCatching {
-            api.setExtendedConfigJson(me.hyperpods.bridge.backend.ScopedNoiseModeEditCodec.encode(
-                me.hyperpods.bridge.backend.ScopedNoiseModeEdit(target.deviceAddress, target.sessionId,
-                    mode, token, prior != null)))
+        val lease = support ?: return
+        val epoch = ownershipEpochs[root] ?: return
+        cancelModeWork()
+        val work = ModeWork(root, api, lease, epoch, mode, generation, token, attempt)
+        currentModeWork = work
+        admissionReads[root]?.snapshot?.let { cached ->
+            modeOperations.getOrPut(root) { me.hyperpods.bridge.ui.ModeOperationFeedback() }
+                .begin(cached, token, mode, android.os.SystemClock.uptimeMillis())
         }
-            .getOrDefault(AirPodsResult.ERR_NOT_READY)
+        showPendingMode(root, mode)
+        // A stuck synchronous transaction cannot be interrupted. Expire only its UI authority;
+        // never retry an unknown write outcome or claim success, and drop any eventual old result.
+        work.timeout = postForRoot(root, MODE_BINDER_WAIT_MS) {
+            finishMode(work, AirPodsResult.ERR_NOT_READY)
+        }
+        val capture = Runnable {
+            if (!work.canCall()) return@Runnable
+            val target = DeviceSupport.snapshot(api, lease)
+            handler.post captureResult@{
+                val current = currentModeRoot(work) ?: return@captureResult
+                if (target == null) { finishMode(work, AirPodsResult.ERR_NOT_READY); return@captureResult }
+                modeOperations.getOrPut(current) { me.hyperpods.bridge.ui.ModeOperationFeedback() }
+                    .begin(target, token, mode, android.os.SystemClock.uptimeMillis())
+                // Revalidate the window/card identity on main after the potentially blocked read,
+                // before sending the original physical session's scoped command on the worker.
+                val send = Runnable {
+                    if (!work.canCall()) return@Runnable
+                    val code = runCatching {
+                        api.setExtendedConfigJson(me.hyperpods.bridge.backend.ScopedNoiseModeEditCodec.encode(
+                            me.hyperpods.bridge.backend.ScopedNoiseModeEdit(target.deviceAddress, target.sessionId,
+                                mode, token, prior != null)))
+                    }.getOrDefault(AirPodsResult.ERR_NOT_READY)
+                    handler.post { finishMode(work, code) }
+                }
+                work.task = send
+                if (!binderDispatch(send)) finishMode(work, AirPodsResult.ERR_NOT_READY)
+            }
+        }
+        work.task = capture
+        if (!binderDispatch(capture)) finishMode(work, AirPodsResult.ERR_NOT_READY)
+    }
+
+    private fun finishMode(work: ModeWork, code: Int) {
+        val root = currentModeRoot(work) ?: run {
+            if (currentModeWork === work) cancelModeWork()
+            return
+        }
+        val context = root.context
+        val mode = work.mode; val generation = work.generation; val token = work.token
+        val attempt = work.attempt; val support = work.support
+        cancelModeWork()
+        val feedback = modeOperations.getOrPut(root) { me.hyperpods.bridge.ui.ModeOperationFeedback() }
         Log.i(TAG, "native noise tap: mode=$mode binder code=$code attempt=$attempt")
         val delay = ModeRetryPolicy.nextDelayMs(attempt, code)
         feedback.complete(token, code == AirPodsResult.OK)
@@ -1214,27 +1409,45 @@ internal object CirculateInjector {
             // "闪一下又变回去"，没有任何解释。
             postForRoot(root, MODE_CONFIRM_CHECK_MS) {
                 if (!owns(root) || support != ownedRoots[root] || generation != modeTapGeneration) return@postForRoot
-                val snapshot = DeviceSupport.snapshot(control, support) ?: return@postForRoot
-                if (me.hyperpods.bridge.backend.SharedModeOperation.from(snapshot) != null) {
-                    mirrorOnce(root)
-                    return@postForRoot
-                }
-                val confirmed = snapshot.intValues["noise_mode"] ?: return@postForRoot
-                if (confirmed in 0..3 && confirmed != mode) {
-                    Log.w(TAG, "native noise tap unconfirmed: asked=$mode confirmed=$confirmed")
-                    toast(root, context, UiCopy.modeUnconfirmed(context))
-                }
+                modeConfirmations[root] = ModeConfirmation(work.api, support, work.epoch, generation, mode)
+                mirrorOnce(root)
             }
         } else {
             // 重试用尽：高亮已经先画上去了，这里让镜像轮询立刻按真实模式纠正，并说明原因。
             Log.w(TAG, "native noise tap failed: mode=$mode code=$code")
-            lastMode[root] = -1
+            // The snapshot channel may be blocked behind the same write. Revert to this binding's
+            // last authenticated physical reading (or no selection), never leave a failed intent
+            // looking confirmed while waiting for another Binder result.
+            val confirmed = admissionReads[root]?.takeIf { it.api === work.api && it.support == support &&
+                it.epoch == work.epoch }?.snapshot?.intValues?.get("noise_mode")?.takeIf { it in 0..3 }
+            lastMode[root] = confirmed ?: -1
+            lastKnownMode = confirmed ?: -1
             lastTapAt[root] = 0L
+            showPendingMode(root, null)
+            mirrorSelection(mirrorCells(root), confirmed ?: -1)
+            mirrorOnce(root)
             val message = when (code) {
                 AirPodsResult.ERR_NOT_CONNECTED, AirPodsResult.ERR_NOT_READY -> UiCopy.modeStandbyRetry(context)
                 else -> UiCopy.scopedFailure(context, code)
             }
             toast(root, context, message)
+        }
+    }
+
+    private fun confirmModeSnapshot(root: View, snapshot: me.hyperpods.bridge.backend.ControlUiSnapshot?) {
+        val confirmation = modeConfirmations[root] ?: return
+        if (control !== confirmation.api || ownedRoots[root] != confirmation.support ||
+            ownershipEpochs[root] != confirmation.epoch || modeTapGeneration != confirmation.generation) {
+            modeConfirmations.remove(root); return
+        }
+        if (snapshot == null) return
+        modeConfirmations.remove(root)
+        if (me.hyperpods.bridge.backend.SharedModeOperation.from(snapshot) != null) return
+        val confirmed = snapshot.intValues["noise_mode"] ?: return
+        if (confirmed in 0..3 && confirmed != confirmation.mode) {
+            val context = root.context
+            Log.w(TAG, "native noise tap unconfirmed: asked=${confirmation.mode} confirmed=$confirmed")
+            toast(root, context, UiCopy.modeUnconfirmed(context))
         }
     }
 
@@ -1249,24 +1462,40 @@ internal object CirculateInjector {
      * Binder 调用（`registerCallback`）必须在锁外做，但**结果写回要在 `bindLock` 里复核**：
      * 这次调用期间宿主可能已经退休了 [entry] 并新建了另一份注册，旧结果不许覆盖新状态。
      */
+    private class PushRegistration(val api: IAirPodsControl, val entry: Binding)
+    private var pushRegistration: PushRegistration? = null
     private fun registerPush(api: IAirPodsControl, entry: Binding) {
         if (callbackRegisteredOn === api && pushRegistered) return
-        val ok = runCatching {
-            api.registerCallback(stateCallback)
-            true
-        }.getOrDefault(false)
+        if (pushRegistration?.let { it.api === api && it.entry === entry } == true) return
+        val registration = PushRegistration(api, entry)
+        pushRegistration = registration
+        if (!binderDispatch(Runnable {
+            if (entry.retired || activeBinding !== entry || control !== api) return@Runnable
+            val ok = runCatching { api.registerCallback(stateCallback); true }.getOrDefault(false)
+            handler.post { completePushRegistration(registration, ok) }
+        })) completePushRegistration(registration, false)
+    }
+    private fun completePushRegistration(registration: PushRegistration, ok: Boolean) {
+        val api = registration.api; val entry = registration.entry
         // ⚠️ 状态从 HubMirrorPolicy.fromAttempt() 派生，注入器只做赋值：
         // 任何分支都无法"假装注册成功"（第一版 if/else 各赋一次，变异逃过了守卫）。
         val state = HubMirrorPolicy.fromAttempt(ok)
         val current = synchronized(bindLock) {
-            if (entry.retired || activeBinding !== entry || control !== api) false
+            if (entry.retired || activeBinding !== entry || control !== api || pushRegistration !== registration) false
             else {
+                pushRegistration = null
                 pushRegistered = state.registered
                 callbackRegisteredOn = if (state.callbackBound) api else null
                 true
             }
         }
         if (!current) {
+            // The shared callback carries no View/context; remove a late registration from a
+            // replaced physical channel on the same bounded worker, not from the host main.
+            if (ok && control?.asBinder() !== api.asBinder()) binderDispatch(Runnable {
+                // Reconnects can create a new proxy for the same physical Binder/callback slot.
+                if (control?.asBinder() !== api.asBinder()) runCatching { api.unregisterCallback(stateCallback) }
+            })
             Log.w(TAG, "state push result dropped: control channel was replaced while registering")
             return
         }
